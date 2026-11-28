@@ -24,6 +24,9 @@ const PART_CAPTIONS := {
 }
 ## Метка модели: габариты кузова для точек выносок (считаются один раз).
 const ANCHOR_META := "garage_anchor_data"
+## Узел брелока на зеркале: его геометрия не входит в габариты кузова
+## (имя узла — как в car_visual_customization.gd).
+const CHARM_NODE_NAME := "CharmPivot"
 
 ## Ширина карточки, пиксели.
 @export_range(160.0, 480.0, 1.0) var card_width: float = 250.0
@@ -261,7 +264,7 @@ func anchor_data(target: Node3D) -> Dictionary:
 	var points := PackedVector3Array()
 	for node in target.find_children("*", "MeshInstance3D", true, false):
 		var mesh_node := node as MeshInstance3D
-		if mesh_node.mesh == null or _is_wheel_part(mesh_node, wheel_nodes):
+		if mesh_node.mesh == null or _is_wheel_part(mesh_node, wheel_nodes) or _is_charm_part(mesh_node, target):
 			continue
 		var xform := to_model * mesh_node.global_transform
 		for v in mesh_node.mesh.get_faces():
@@ -291,6 +294,17 @@ func _is_wheel_part(node: Node, wheel_nodes: Array[Node]) -> bool:
 	for wheel in wheel_nodes:
 		if node == wheel or wheel.is_ancestor_of(node):
 			return true
+	return false
+
+
+## Брелок на зеркале (с верёвкой и фигурками) висит внутри кузова и не
+## должен растягивать габариты для выносок.
+func _is_charm_part(node: Node, target: Node) -> bool:
+	var current: Node = node
+	while current != null and current != target:
+		if String(current.name) == CHARM_NODE_NAME:
+			return true
+		current = current.get_parent()
 	return false
 
 

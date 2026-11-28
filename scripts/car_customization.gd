@@ -3,7 +3,7 @@
 extends RefCounted
 
 const GROUPS := [
-	{"id": "appearance", "title": "ВНЕШНОСТЬ", "note": "Ливрея, краска и колёса сразу видны на витрине. Цвет и яркость фар проявятся на трассе."},
+	{"id": "appearance", "title": "ВНЕШНОСТЬ", "note": "Ливрея, краска, колёса и брелок сразу видны на витрине. Цвет и яркость фар проявятся на трассе."},
 	{"id": "engine", "title": "МОТОР", "note": "Характер момента и передаточные числа меняют разгон, а не только подписи в меню."},
 	{"id": "drivetrain", "title": "ПРИВОД", "note": "Привод и распределение тяги между осями. Коробку передач выбирают в главном меню, рядом с погодой и временем суток."},
 	{"id": "suspension", "title": "ПОДВЕСКА", "note": "Передняя и задняя оси настраиваются отдельно. Более жёсткий стабилизатор уменьшает крен."},
@@ -18,6 +18,7 @@ const FIELDS := [
 	{"group":"appearance", "key":"wheel_color", "label":"Тон колёс", "kind":"color", "tip":"Окрашивается вся общая текстура колеса, не только диск."},
 	{"group":"appearance", "key":"headlight_color", "label":"Цвет света фар", "kind":"color", "tip":"Цвет пучка фар в заезде."},
 	{"group":"appearance", "key":"headlight_energy", "label":"Яркость фар", "kind":"number", "min":0.0, "max":12.0, "step":0.25, "unit":"×", "tip":"Яркость освещения дороги фарами в заезде."},
+	{"group":"appearance", "key":"charm", "label":"Брелок на зеркале", "kind":"choice", "options":[], "tip":"Фигурка-брелок на зеркале заднего вида. Виды задаются в инспекторе сцены машины: узел CharmPivot → Брелоки."},
 
 	{"group":"engine", "key":"max_torque", "node":"Torque", "label":"Пиковый момент", "kind":"number", "min":100.0, "max":900.0, "step":5.0, "unit":"Н·м", "tip":"Максимальный крутящий момент двигателя."},
 	{"group":"engine", "key":"max_rpm", "label":"Отсечка", "kind":"number", "min":3000.0, "max":10000.0, "step":100.0, "unit":"об/мин", "tip":"Максимальные обороты двигателя."},
@@ -71,9 +72,13 @@ static func sanitize_value(field: Dictionary, value: Variant, fallback: Variant)
 		"choice":
 			if not value is int:
 				return fallback
-			# Список ливрей зависит от машины и может иметь любую длину.
-			if field.get("key") == "livery":
+			# Списки ливрей и брелоков зависят от машины и могут иметь любую длину.
+			var key: String = String(field.get("key", ""))
+			if key == "livery":
 				return clampi(int(value), 0, 4095)
+			if key == "charm":
+				# -1 — «без брелока», остальные значения — индекс вида.
+				return -1 if int(value) < 0 else clampi(int(value), 0, 4095)
 			return clampi(int(value), 0, field["options"].size() - 1)
 		"toggle":
 			return value if value is bool else fallback

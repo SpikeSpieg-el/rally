@@ -1043,6 +1043,8 @@ func _apply_visual_setup() -> void:
 		# и покрытие ложатся на заводскую краску кузова (см. apply_body).
 		CarVisuals.apply_body(model, active_setup, livery_textures)
 		CarVisuals.apply_headlights(self, active_setup)
+		# Брелок на зеркале — из пресета (индекс вида; -1 — без брелока).
+		CarVisuals.apply_charm(self, active_setup)
 	elif not livery_textures.is_empty():
 		CarVisuals.ensure_body_material(model)
 	_apply_brake_light_energy()

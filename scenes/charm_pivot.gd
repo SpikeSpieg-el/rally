@@ -1,4 +1,24 @@
+## Брелок на зеркале заднего вида: фигурка на гибкой верёвке, которая болтается
+## от ускорений и поворотов.
+##
+## Виды брелоков задаются в инспекторе Godot: перетащите узлы-фигурки в список
+## «Виды брелоков» (charm_variants) узла CharmPivot. Каждая фигурка — дочерний
+## узел CharmPivot (или robe) с любой геометрией; имя узла станет подписью в
+## настройках внешности гаража. Пустой список включает штатный FigureHook из
+## сцены. Выбор вида — set_charm(): его вызывают настройки внешности гаража и
+## машина заезда (см. scripts/car_visual_customization.gd).
+class_name RallyCharmPivot
 extends Node3D
+
+## Штатный брелок (FigureHook) в списке видов подписывается так.
+const STOCK_LABEL := "Штатный"
+
+@export_group("Брелоки")
+## Виды брелоков: перетащите сюда узлы-фигурки (дети CharmPivot или robe).
+## Имя узла — подпись в настройках внешности. Пустой список — штатный FigureHook.
+@export var charm_variants: Array[Node3D] = []
+## Вид по умолчанию: индекс в списке видов, -1 — не показывать брелок.
+@export var selected_charm: int = 0
 
 @export_group("Физика самой верёвки")
 @export var rope_stiffness: float = 75.0     # Натяжение верёвки
@@ -29,55 +49,65 @@ var fig_angle: Vector3 = Vector3.ZERO
 var is_ready_first_frame: bool = true
 var local_attach_pos: Vector3 = Vector3.ZERO
 var rope_length: float = 0.08
-var hook_node: Node3D = null
-var saved_hook_basis: Basis = Basis.IDENTITY # Хранит родные пропорции фигурки из редактора!
+## Фигурки видов брелока: висят на конце верёвки, двигаются все сразу,
+## видна только выбранная (см. set_charm).
+var _figures: Array[Node3D] = []
+## Родные пропорции фигурок из редактора — хранятся для каждой фигурки.
+var _figure_bases: Array[Basis] = []
+## Длина верёвки до каждой фигурки: у видов она может быть разной.
+var _figure_rope: Array[float] = []
+## Выбранный вид: индекс в _figures, -1 — без брелока.
+var _active_charm: int = 0
+var _rope_cyl: CylinderMesh = null
 var rope_segments: Array[MeshInstance3D] = []
 const SEG_COUNT: int = 8
 
 func _ready() -> void:
 	var parent_node: Node3D = get_parent_node_3d()
 	var rope_node: MeshInstance3D = find_child("robe", true, false) as MeshInstance3D
-	hook_node = find_child("FigureHook", true, false)
+	var legacy_hook: Node3D = find_child("FigureHook", true, false) as Node3D
+	_collect_figures(legacy_hook)
 
-	# 1. Запоминаем точные мировые пропорции и поворот фигурки ДО любых изменений!
-	var hook_initial_global: Transform3D
-	if hook_node:
-		hook_initial_global = hook_node.global_transform
-		if parent_node:
-			var clean_parent: Basis = parent_node.global_transform.basis.orthonormalized()
-			saved_hook_basis = clean_parent.inverse() * hook_initial_global.basis
-		else:
-			saved_hook_basis = hook_initial_global.basis
+	# 1. Запоминаем точные мировые пропорции и поворот фигурок ДО любых изменений!
+	var clean_parent: Basis = Basis.IDENTITY
+	if parent_node:
+		clean_parent = parent_node.global_transform.basis.orthonormalized()
+	var initial: Array[Transform3D] = []
+	_figure_bases.clear()
+	_figure_rope.clear()
+	for fig in _figures:
+		var fig_initial: Transform3D = fig.global_transform
+		initial.append(fig_initial)
+		_figure_bases.append(clean_parent.inverse() * fig_initial.basis)
 
 	var mat: Material = null
 	var radius: float = 0.004
 
 	# 2. Вычисляем длину и толщину верёвки
+	var top_world: Vector3 = global_position
 	if rope_node and rope_node.mesh:
 		var rope_aabb: AABB = rope_node.mesh.get_aabb()
-		var top_world: Vector3 = rope_node.to_global(Vector3(0.0, rope_aabb.position.y + rope_aabb.size.y, 0.0))
-		var bot_world: Vector3 = rope_node.to_global(Vector3(0.0, rope_aabb.position.y, 0.0))
-
+		top_world = rope_node.to_global(Vector3(0.0, rope_aabb.position.y + rope_aabb.size.y, 0.0))
 		var side_world: Vector3 = rope_node.to_global(Vector3(rope_aabb.size.x * 0.5, 0.0, 0.0)) - rope_node.global_position
 		radius = clampf(side_world.length(), 0.0015, 0.025)
 		mat = rope_node.get_active_material(0)
 
 		global_position = top_world
-		if hook_node:
-			rope_length = top_world.distance_to(hook_initial_global.origin)
-		else:
-			rope_length = top_world.distance_to(bot_world)
-
 		rope_node.visible = false
 
-	# 3. Переносим FigureHook в CharmPivot и возвращаем ему его идеальные пропорции
-	if hook_node:
-		if hook_node.get_parent() != self:
-			hook_node.get_parent().remove_child(hook_node)
-			add_child(hook_node)
-		hook_node.global_transform = hook_initial_global
+	# 3. Переносим фигурки в CharmPivot и возвращаем им их идеальные пропорции
+	for i in range(_figures.size()):
+		var fig: Node3D = _figures[i]
+		if fig.get_parent() != self:
+			fig.get_parent().remove_child(fig)
+			add_child(fig)
+		fig.global_transform = initial[i]
+		# Верёвка тянется от верха нитки до каждой фигурки: у видов длина своя.
+		_figure_rope.append(maxf(top_world.distance_to(initial[i].origin), 0.02))
 
 	rope_length = maxf(rope_length, 0.02)
+	if _active_charm >= 0 and _active_charm < _figure_rope.size():
+		rope_length = _figure_rope[_active_charm]
 
 	# 4. Создаём сегменты гибкой верёвки
 	var cyl := CylinderMesh.new()
@@ -87,6 +117,7 @@ func _ready() -> void:
 	cyl.radial_segments = 8
 	if mat:
 		cyl.material = mat
+	_rope_cyl = cyl
 
 	for i in range(SEG_COUNT):
 		var seg := MeshInstance3D.new()
@@ -97,6 +128,72 @@ func _ready() -> void:
 
 	if parent_node:
 		local_attach_pos = parent_node.to_local(global_position)
+
+	set_charm(selected_charm)
+
+
+## Фигурки брелока: список видов charm_variants из инспектора или, если он
+## пуст, штатный FigureHook сцены. Ссылки без валидного узла пропускаются.
+func _collect_figures(legacy_hook: Node3D) -> void:
+	_figures.clear()
+	for ref in charm_variants:
+		if ref != null and is_instance_valid(ref) and ref != self:
+			_figures.append(ref)
+	if _figures.is_empty() and legacy_hook != null:
+		_figures.append(legacy_hook)
+	# Фигурка вне списка видов не должна висеть отдельным брелоком.
+	if legacy_hook != null and not _figures.has(legacy_hook):
+		legacy_hook.visible = false
+
+
+## Число видов брелоков: индексы 0..charm_count()-1 принимает set_charm.
+func charm_count() -> int:
+	return _figures.size()
+
+
+## Имена видов для настроек: имя узла фигурки; штатный FigureHook — «Штатный».
+func charm_labels() -> Array[String]:
+	var labels: Array[String] = []
+	for fig in _figures:
+		var text: String = String(fig.name) if is_instance_valid(fig) else STOCK_LABEL
+		if text == "FigureHook":
+			text = STOCK_LABEL
+		labels.append(text)
+	return labels
+
+
+## Выбрать вид брелока: индекс в списке видов, -1 — без брелока (узел
+## целиком прячется). Индекс за пределами списка тоже означает «без брелока».
+func set_charm(index: int) -> void:
+	var chosen: int = index
+	if chosen < 0 or chosen >= _figures.size():
+		chosen = -1
+	_active_charm = chosen
+	visible = chosen >= 0
+	for i in range(_figures.size()):
+		var fig: Node3D = _figures[i]
+		if is_instance_valid(fig):
+			fig.visible = i == chosen
+	if chosen >= 0 and chosen < _figure_rope.size():
+		_set_rope_length(_figure_rope[chosen])
+
+
+## Длина верёвки под выбранный вид: сегменты нитки подстраиваются под неё.
+func _set_rope_length(value: float) -> void:
+	rope_length = maxf(value, 0.02)
+	if _rope_cyl != null:
+		_rope_cyl.height = (rope_length / float(SEG_COUNT)) * 1.15
+
+
+## Мировая точка брелока: сюда смотрит камера «из салона» в гараже.
+func focus_point() -> Vector3:
+	var index: int = _active_charm if _active_charm >= 0 else 0
+	if index < _figures.size():
+		var fig: Node3D = _figures[index]
+		if is_instance_valid(fig):
+			return fig.global_position
+	return global_position
+
 
 func _physics_process(delta: float) -> void:
 	if delta <= 0.0001:
@@ -183,7 +280,7 @@ func _physics_process(delta: float) -> void:
 		var t1: float = float(i + 1) / float(SEG_COUNT)
 		var pos_a: Vector3 = p0.bezier_interpolate(p1, p1, p2, t0)
 		var pos_b: Vector3 = p0.bezier_interpolate(p1, p1, p2, t1)
-		
+
 		var seg: MeshInstance3D = rope_segments[i]
 		seg.position = (pos_a + pos_b) * 0.5
 		var dir: Vector3 = (pos_a - pos_b).normalized()
@@ -196,18 +293,21 @@ func _physics_process(delta: float) -> void:
 			var fwd_vec: Vector3 = right_vec.cross(up_vec).normalized()
 			seg.transform.basis = Basis(right_vec, up_vec, fwd_vec)
 
-	# 6. Поворачиваем фигурку, СОХРАНЯЯ её родные пропорции (saved_hook_basis)!
-	if hook_node:
-		hook_node.position = p2
-		var hook_tilt := Vector3(
-			clampf(fig_angle.x * (1.0 + figure_lag * 0.3), -80.0, 80.0),
-			fig_angle.y,
-			clampf(fig_angle.z * (1.0 + figure_lag * 0.3), -80.0, 80.0)
-		)
-		var rot_basis := Basis.from_euler(Vector3(
-			deg_to_rad(hook_tilt.x),
-			deg_to_rad(hook_tilt.y),
-			deg_to_rad(hook_tilt.z)
-		))
-		# Умножаем поворот на исходную матрицу пропорций:
-		hook_node.transform.basis = rot_basis * saved_hook_basis
+	# 6. Поворачиваем фигурки, СОХРАНЯЯ их родные пропорции (_figure_bases)!
+	var hook_tilt := Vector3(
+		clampf(fig_angle.x * (1.0 + figure_lag * 0.3), -80.0, 80.0),
+		fig_angle.y,
+		clampf(fig_angle.z * (1.0 + figure_lag * 0.3), -80.0, 80.0)
+	)
+	var rot_basis := Basis.from_euler(Vector3(
+		deg_to_rad(hook_tilt.x),
+		deg_to_rad(hook_tilt.y),
+		deg_to_rad(hook_tilt.z)
+	))
+	# Умножаем поворот на исходную матрицу пропорций каждой фигурки:
+	for i in range(_figures.size()):
+		var fig: Node3D = _figures[i]
+		if not is_instance_valid(fig):
+			continue
+		fig.position = p2
+		fig.transform.basis = rot_basis * _figure_bases[i]

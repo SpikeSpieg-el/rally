@@ -14,6 +14,9 @@ const DEFAULT_TINT := Color(1, 1, 1, 1)
 ## Имя узла кузова задаёт модель машины (метаданные car_body_mesh).
 ## Основной меш помечается группой rally_body_paint в сцене.
 const BODY_MESH_META := &"car_body_mesh"
+## Узел брелока на зеркале заднего вида: одинаковое имя у всех машин
+## (см. scenes/charm_pivot.gd).
+const CHARM_NODE_NAME := &"CharmPivot"
 
 
 static func _material_for(mesh: MeshInstance3D) -> StandardMaterial3D:
@@ -171,3 +174,23 @@ static func apply_headlights(car: Node, setup: RallyCarSetup) -> void:
 		if light != null:
 			light.light_color = setup.headlight_color
 			light.light_energy = setup.headlight_energy
+
+
+## Узел брелока в модели машины (или в машине целиком); null — брелока нет.
+static func charm_pivot(model: Node) -> RallyCharmPivot:
+	if model == null:
+		return null
+	if model is RallyCharmPivot:
+		return model as RallyCharmPivot
+	return model.find_child(CHARM_NODE_NAME, true, false) as RallyCharmPivot
+
+
+## Выбор вида брелока из пресета: -1 — без брелока, индекс — из списка
+## видов charm_variants узла CharmPivot (инспектор сцены машины).
+static func apply_charm(model: Node, setup: RallyCarSetup) -> void:
+	if model == null or setup == null:
+		return
+	var pivot := charm_pivot(model)
+	if pivot == null:
+		return
+	pivot.set_charm(setup.charm)

@@ -27,6 +27,8 @@ const CarModels = preload("res://scripts/car_models.gd")
 const UiThemeType = preload("res://scripts/data/rally_ui_theme.gd")
 const LayoutType = preload("res://scripts/ui/rally_screen_layout.gd")
 const MenuLayoutType = preload("res://scripts/data/rally_menu_layout.gd")
+## Пункт списка брелоков «без брелока»: в пресете хранится как charm = -1.
+const CHARM_NONE_LABEL := "Без брелока"
 
 @export_group("Инспектор: витрина")
 ## Скорость вращения витрины, радиан/сек. −1 — брать из layout, как и раньше;
@@ -74,6 +76,12 @@ var _vehicle_id: String = "mitsubishi"
 
 ## Открытая панель части машины (id группы), пусто — панель закрыта.
 var _active_group := ""
+## Камера «из салона» на брелоке: мышь над строкой брелока, фокус или наведение
+## на её контроле в настройках внешности.
+var _charm_hover := false
+var _charm_control_hover := false
+var _charm_focused := false
+var _charm_view := false
 var _base_yaw := 0.0
 var _sway_phase := 0.0
 var _idle_time := 0.0
@@ -321,6 +329,17 @@ func _build_field(parent: VBoxContainer, field: Dictionary) -> void:
 		_register_unique(toggle)
 		toggle.toggled.connect(_on_toggle_changed.bind(key))
 		_controls[key] = toggle
+
+	if key == "charm":
+		# Камера «из салона» смотрит на брелок, пока мышь над строкой брелока
+		# или его контрол держит фокус.
+		row.mouse_entered.connect(_on_charm_hover.bind(true))
+		row.mouse_exited.connect(_on_charm_hover.bind(false))
+		var charm_control: Control = _controls[key]
+		charm_control.mouse_entered.connect(_on_charm_control_hover.bind(true))
+		charm_control.mouse_exited.connect(_on_charm_control_hover.bind(false))
+		charm_control.focus_entered.connect(_on_charm_focus.bind(true))
+		charm_control.focus_exited.connect(_on_charm_focus.bind(false))
 
 
 func _register_unique(node: Node) -> void:
@@ -602,6 +621,26 @@ func _livery_labels() -> Array[String]:
 	return labels
 
 
+## Виды брелоков выбранной машины: имена фигурок из CharmPivot витрины.
+## Пусто — у машины нет брелока и выбирать нечего.
+func _charm_labels() -> Array[String]:
+	var labels: Array[String] = []
+	var model: Node3D = _active_model()
+	if model == null:
+		return labels
+	var pivot: RallyCharmPivot = CarVisuals.charm_pivot(model)
+	if pivot == null:
+		return labels
+	return pivot.charm_labels()
+
+
+## Пункт списка брелоков для значения пресета: -1 и устаревший индекс
+## показываются последним пунктом («без брелока»).
+func _charm_option_index(selected: int, count: int) -> int:
+	var none_index: int = maxi(count - 1, 0)
+	return none_index if selected < 0 or selected >= none_index else selected
+
+
 func _refresh() -> void:
 	if setup == null:
 		return
@@ -618,6 +657,20 @@ func _refresh() -> void:
 	livery_choice.tooltip_text = (
 		"У этой машины нет ливрей: кузов красится цветом из пресета."
 		if livery_choice.disabled else "Ливрея кузова из списка выбранной машины."
+	)
+	# Виды брелоков — из CharmPivot выбранной машины; последний пункт списка
+	# всегда «без брелока», в пресете он хранится как charm = -1.
+	var charm_labels := _charm_labels()
+	var charm_options: Array = charm_labels.duplicate()
+	charm_options.append(CHARM_NONE_LABEL)
+	var charm_choice := _controls["charm"] as OptionButton
+	charm_choice.clear()
+	for charm_label: String in charm_options:
+		charm_choice.add_item(charm_label)
+	charm_choice.disabled = charm_labels.is_empty()
+	charm_choice.tooltip_text = (
+		"У этой машины нет брелока на зеркале."
+		if charm_choice.disabled else String(_fields["charm"].get("tip", ""))
 	)
 	_name_input.visible = _editing
 	# Кнопки пресетов — только у машины: на фазе трассы их не показывает
@@ -637,7 +690,12 @@ func _refresh() -> void:
 			readonly.visible = not _editing
 			if kind == "choice":
 				var options: Array = livery_labels if key == "livery" else field["options"]
+				if key == "charm":
+					options = charm_options
 				var selected: int = int(setup.get(key))
+				if key == "charm":
+					# -1 и устаревший индекс показываются как «без брелока».
+					selected = _charm_option_index(selected, options.size())
 				readonly.text = String(options[selected if selected >= 0 and selected < options.size() else 0])
 			elif kind == "toggle":
 				readonly.text = "Вкл." if bool(setup.get(key)) else "Выкл."
@@ -662,6 +720,8 @@ func _refresh() -> void:
 		elif kind == "choice":
 			var choice := control as OptionButton
 			var selected: int = int(setup.get(key))
+			if key == "charm":
+				selected = _charm_option_index(selected, choice.item_count)
 			choice.select(selected if selected >= 0 and selected < choice.item_count else 0)
 		elif kind == "toggle":
 			(control as CheckButton).button_pressed = bool(setup.get(key))
@@ -695,6 +755,7 @@ func _update_preview() -> void:
 	# Краска идёт на видимую модель: витрину выбранной машины или кузов сцены.
 	var active_model := _vehicle_models.get(_vehicle_id, _model) as Node3D
 	CarVisuals.apply_body(active_model, setup, _livery_textures())
+	CarVisuals.apply_charm(active_model, setup)
 	var wheel_scale: Vector3 = CarVisuals.wheel_scale(setup.tire_radius, setup.tire_width)
 	# Колёса берём из самой видимой модели: их список она запомнила при загрузке.
 	for entry: Dictionary in _model_wheels(active_model):
@@ -741,7 +802,11 @@ func _on_choice_changed(value: int, key: String) -> void:
 		return
 	if key == "livery" and (value < 0 or value >= _livery_textures().size()):
 		return
-	setup.set(key, Customization.sanitize_value(_fields[key], value, setup.get(key)))
+	var chosen := value
+	if key == "charm":
+		# Последний пункт списка — «без брелока»; в пресете он хранится как -1.
+		chosen = -1 if value >= _charm_labels().size() else value
+	setup.set(key, Customization.sanitize_value(_fields[key], chosen, setup.get(key)))
 	if key == "torque_shape":
 		# В RallyCar непустая пользовательская Curve важнее формы.
 		# Вернуть исходную кривую можно первым пунктом списка.
@@ -1368,6 +1433,18 @@ func _update_camera_rig(delta: float) -> void:
 				var part: Vector3 = anchors[_active_group]
 				target = _cam_home_target.lerp(part, 0.3)
 			dist = _cam_home_dist * focus_distance
+		if _charm_view:
+			# Фокус камерой «из салона» на брелок: камера у глаз водителя
+			# (маркер CamCockpit сцены машины) смотрит на фигурку у зеркала.
+			var model: Node3D = _active_model()
+			var pivot: RallyCharmPivot = CarVisuals.charm_pivot(model) if model != null else null
+			if pivot != null:
+				target = pivot.focus_point()
+				var eye: Vector3 = _cockpit_eye(model, target)
+				var eye_dist: float = eye.distance_to(target)
+				if eye_dist > 0.1:
+					dist = eye_dist
+					dir = (eye - target) / eye_dist
 		# У машины слева панель условий: машина уходит вправо, чтобы панель
 		# её не перекрывала. Открытая панель части справа сдвигает обратно.
 		var half_height := tan(deg_to_rad(_preview_camera.fov) * 0.5) * dist
@@ -1387,6 +1464,15 @@ func _place_camera() -> void:
 	_preview_camera.position = _cam_target + _cam_dir * _cam_dist
 	_preview_camera.look_at(_cam_target, Vector3.UP)
 	_preview_camera.h_offset = _cam_shift
+
+
+## Точка глаз водителя для камеры «из салона»: позиция маркера CamCockpit,
+## запомненная витриной при сборке модели (CarModels.COCKPIT_META). Без
+## маркера — позади брелока, со смещением от кузова.
+func _cockpit_eye(model: Node3D, charm_point: Vector3) -> Vector3:
+	if model.has_meta(CarModels.COCKPIT_META):
+		return model.global_transform * (model.get_meta(CarModels.COCKPIT_META) as Vector3)
+	return charm_point + model.global_transform.basis * Vector3(-0.35, -0.25, -0.85)
 
 
 func _view_aspect() -> float:
@@ -1438,8 +1524,44 @@ func open_group(id: String) -> void:
 
 func close_group() -> void:
 	_active_group = ""
+	_charm_hover = false
+	_charm_control_hover = false
+	_charm_focused = false
+	_charm_view = false
 	if _detail_panel != null:
 		_detail_panel.hide()
+
+
+# ---------------------------------------------------------------------------
+# Камера «из салона» на брелоке
+# ---------------------------------------------------------------------------
+
+
+## Мышь над строкой брелока в настройках внешности.
+func _on_charm_hover(hovered: bool) -> void:
+	_charm_hover = hovered
+	_update_charm_view()
+
+
+## Мышь над контролом брелока (у него своя геометрия).
+func _on_charm_control_hover(hovered: bool) -> void:
+	_charm_control_hover = hovered
+	_update_charm_view()
+
+
+## Фокус на контроле брелока: с клавиатуры и геймпада камера тоже уходит в салон.
+func _on_charm_focus(focused: bool) -> void:
+	_charm_focused = focused
+	_update_charm_view()
+
+
+## Пока брелок «под рукой», камера перелетает в салон и смотрит на него.
+func _update_charm_view() -> void:
+	var wanted: bool = _charm_hover or _charm_control_hover or _charm_focused
+	if wanted == _charm_view:
+		return
+	_charm_view = wanted
+	_idle_time = 0.0
 
 
 ## Цифры на карточках выносок — из текущего пресета.
