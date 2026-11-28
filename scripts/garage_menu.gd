@@ -1109,8 +1109,8 @@ func _setup_canvas() -> void:
 	var quad := _showroom.get_node_or_null("CanvasQuad") as MeshInstance3D
 	if _canvas_viewport == null or quad == null:
 		return
-	var texture := SubViewportTexture.new()
-	texture.viewport_path = _canvas_viewport.get_path()
+
+	var texture: ViewportTexture = _canvas_viewport.get_texture()
 	var canvas_material := quad.material_override as StandardMaterial3D
 	if canvas_material != null:
 		canvas_material.albedo_texture = texture

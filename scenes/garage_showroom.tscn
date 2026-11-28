@@ -4,10 +4,10 @@
 [ext_resource type="PackedScene" uid="uid://bnolykrqylfnv" path="res://low_poly_lance_evo.tscn" id="car_model"]
 [ext_resource type="PackedScene" uid="uid://cpkdunodqqj5p" path="res://scenes/props/generator.tscn" id="generator"]
 [ext_resource type="PackedScene" uid="uid://dnfh1hjw5fb5t" path="res://scenes/props/sponsor_banner.tscn" id="sponsor_banner"]
+[ext_resource type="Script" uid="uid://cri301mtntwul" path="res://scripts/stage_preview.gd" id="stage_preview_script"]
 [ext_resource type="PackedScene" uid="uid://cybn2n7acr7er" path="res://scenes/props/tire_stack.tscn" id="tire_stack"]
 [ext_resource type="Script" uid="uid://hpmp3sm1uu18" path="res://scripts/garage_track_board.gd" id="track_board_script"]
 [ext_resource type="PackedScene" uid="uid://c1mq52mk4elhl" path="res://scenes/props/traffic_cone.tscn" id="traffic_cone"]
-[ext_resource type="Script" path="res://scripts/stage_preview.gd" id="stage_preview_script"]
 
 [sub_resource type="Environment" id="ShowroomEnvironment"]
 background_mode = 1
@@ -56,7 +56,7 @@ size = Vector3(26, 6, 0.3)
 
 [sub_resource type="BoxMesh" id="WallSideMesh"]
 material = SubResource("WallMaterial")
-size = Vector3(0.3, 6, 26)
+size = Vector3(0.3, 6, 38.25305)
 
 [sub_resource type="StandardMaterial3D" id="WainscotMaterial"]
 albedo_color = Color(0.07, 0.08, 0.09, 1)
@@ -160,7 +160,7 @@ roughness = 0.8
 
 [sub_resource type="BoxMesh" id="TableTopMesh"]
 material = SubResource("TableMaterial")
-size = Vector3(11.0, 0.08, 1.4)
+size = Vector3(11, 0.08, 1.4)
 
 [sub_resource type="BoxMesh" id="TableLegMesh"]
 material = SubResource("TableMaterial")
@@ -241,7 +241,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.94, -7.2)
 mesh = SubResource("WallBackMesh")
 
 [node name="WallSide" type="MeshInstance3D" parent="Room" unique_id=386870926]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 2.94, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 2.94, 6.126526)
 mesh = SubResource("WallSideMesh")
 
 [node name="WainscotBack" type="MeshInstance3D" parent="Room" unique_id=1362440534]
@@ -356,7 +356,7 @@ fov = 30.0
 
 [node name="TrackBoard" type="Node3D" parent="." unique_id=518273644]
 unique_name_in_owner = true
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.6)
+transform = Transform3D(0.00081832794, 0, 0.99999964, 0, 1, 0, -0.99999964, 0, 0.00081832794, -3.5139167, 0, 10.744311)
 script = ExtResource("track_board_script")
 
 [node name="Pads" type="Node3D" parent="TrackBoard" unique_id=700000100]
@@ -486,43 +486,45 @@ outline_size = 10
 autowrap_mode = 3
 width = 375.0
 
-[node name="Table" type="Node3D" parent="."]
+[node name="Table" type="Node3D" parent="." unique_id=1622319923]
+transform = Transform3D(0.00081832794, 0, 0.99999964, 0, 1, 0, -0.99999964, 0, 0.00081832794, 0.08608198, 0, 10.747257)
 
-[node name="Top" type="MeshInstance3D" parent="Table"]
+[node name="Top" type="MeshInstance3D" parent="Table" unique_id=444452143]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -5.7)
 mesh = SubResource("TableTopMesh")
 
-[node name="LegFL" type="MeshInstance3D" parent="Table"]
+[node name="LegFL" type="MeshInstance3D" parent="Table" unique_id=981062808]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.3, 0.475, -6.3)
 mesh = SubResource("TableLegMesh")
 
-[node name="LegFR" type="MeshInstance3D" parent="Table"]
+[node name="LegFR" type="MeshInstance3D" parent="Table" unique_id=993958318]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.3, 0.475, -6.3)
 mesh = SubResource("TableLegMesh")
 
-[node name="LegBL" type="MeshInstance3D" parent="Table"]
+[node name="LegBL" type="MeshInstance3D" parent="Table" unique_id=899112894]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.3, 0.475, -5.1)
 mesh = SubResource("TableLegMesh")
 
-[node name="LegBR" type="MeshInstance3D" parent="Table"]
+[node name="LegBR" type="MeshInstance3D" parent="Table" unique_id=1666447642]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.3, 0.475, -5.1)
 mesh = SubResource("TableLegMesh")
 
-[node name="CanvasFrame" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -7.04)
+[node name="CanvasFrame" type="MeshInstance3D" parent="." unique_id=1265113136]
+transform = Transform3D(0.00081832794, 0, 0.99999964, 0, 1, 0, -0.99999964, 0, 0.00081832794, -6.9539156, 2.6, 10.741497)
 mesh = SubResource("CanvasFrameMesh")
 
-[node name="CanvasQuad" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -7.02)
+[node name="CanvasQuad" type="MeshInstance3D" parent="." unique_id=1197010861]
+transform = Transform3D(0.00081832794, 0, 0.99999964, 0, 1, 0, -0.99999964, 0, 0.00081832794, -6.9339156, 2.6, 10.741513)
 material_override = SubResource("CanvasMaterial")
 mesh = SubResource("CanvasMesh")
 
-[node name="CanvasViewport" type="SubViewport" parent="."]
-size = Vector2i(1280, 720)
+[node name="CanvasViewport" type="SubViewport" parent="." unique_id=146512319]
 handle_input_locally = false
+size = Vector2i(1280, 720)
 render_target_update_mode = 4
 
-[node name="CanvasUI" type="Control" parent="CanvasViewport"]
+[node name="CanvasUI" type="Control" parent="CanvasViewport" unique_id=1972995443]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -530,7 +532,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="NameLabel" type="Label" parent="CanvasViewport/CanvasUI"]
+[node name="NameLabel" type="Label" parent="CanvasViewport/CanvasUI" unique_id=1791393073]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -544,7 +546,7 @@ theme_override_font_sizes/font_size = 44
 text = "ТРАССА"
 horizontal_alignment = 1
 
-[node name="CanvasPreview" type="Control" parent="CanvasViewport/CanvasUI"]
+[node name="CanvasPreview" type="Control" parent="CanvasViewport/CanvasUI" unique_id=992720439]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -558,7 +560,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("stage_preview_script")
 
-[node name="StatsLabel" type="Label" parent="CanvasViewport/CanvasUI"]
+[node name="StatsLabel" type="Label" parent="CanvasViewport/CanvasUI" unique_id=817743637]
 layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
