@@ -8,6 +8,8 @@
 ## race_scene, которое может быть записано и как res:// путь, и как uid://.
 extends RefCounted
 
+const CarVisuals = preload("res://scripts/car_visual_customization.gd")
+
 const CONFIG_PATH := "res://data/rally_game_config.tres"
 const SCENES_DIR := "res://scenes/"
 const CAR_SCENE_PREFIX := "rally_car"
@@ -292,7 +294,27 @@ static func _build_preview(car: Node3D) -> Node3D:
 	if not body_name.is_empty():
 		preview.set_meta(BODY_META, body_name)
 	preview.set_meta(WHEEL_META, wheel_mesh_names(car))
+	_copy_charm(car, preview, offset)
+	var cockpit := car.find_child("CamCockpit", true, false) as Node3D
+	if cockpit != null:
+		preview.set_meta(COCKPIT_META, _relative_transform(cockpit, car).origin + offset)
 	return preview
+
+
+## Брелок на зеркале: витрина копирует его целиком — со скриптом физики
+## верёвки и списком видов charm_variants (duplicate() переносит ссылки на
+## детей-фигурок с оригинала на копию). Интерьер в витрину не копируется
+## (PREVIEW_SKIP), поэтому брелок переносится отдельно.
+static func _copy_charm(car: Node3D, preview: Node3D, offset: Vector3) -> void:
+	var charm := car.find_child(CarVisuals.CHARM_NODE_NAME, true, false) as Node3D
+	if charm == null:
+		return
+	var copy: Node3D = charm.duplicate() as Node3D
+	if copy == null:
+		return
+	var local := _relative_transform(charm, car)
+	copy.transform = Transform3D(local.basis, local.origin + offset)
+	preview.add_child(copy)
 
 
 ## Имена мешей колёс в сцене машины: ищем по креплениям подвески, а не по имени
@@ -305,6 +327,10 @@ static func _build_preview(car: Node3D) -> Node3D:
 const WHEEL_VISUAL_HOLDER := "WheelVisual"
 ## Подстрока имени катящегося обода: тормозные диски зовутся Plane_* и стоят рядом.
 const RIM_NAME_HINT := "wheel"
+## Метка витрины: позиция глаз водителя (маркер CamCockpit сцены машины)
+## в координатах витрины. Камера «из салона» при настройке брелока смотрит
+## отсюда (см. garage_menu.gd).
+const COCKPIT_META := "cockpit_marker_pos"
 
 
 static func wheel_mesh_names(car: Node3D) -> Array[String]:
