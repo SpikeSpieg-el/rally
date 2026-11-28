@@ -1,45 +1,22 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bmp6dd02ovdd4"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_DiceWhite"]
+transparency = 1
+blend_mode = 1
 albedo_color = Color(0.93, 0.91, 0.86, 1)
 roughness = 0.45
-
-[sub_resource type="StandardMaterial3D" id="Mat_DicePips"]
-albedo_color = Color(0.1, 0.1, 0.12, 1)
-roughness = 0.5
+emission_enabled = true
+emission = Color(0.7666196, 0.76661956, 0.76661956, 1)
+emission_energy_multiplier = 4.54
 
 [sub_resource type="BoxMesh" id="BoxMesh_Dice"]
 material = SubResource("Mat_DiceWhite")
 size = Vector3(0.075, 0.075, 0.075)
 
-[sub_resource type="SphereMesh" id="SphereMesh_Pip"]
-material = SubResource("Mat_DicePips")
-radius = 0.008
-height = 0.016
-radial_segments = 12
-rings = 6
+[node name="Кубик" type="Node3D" unique_id=1549963650]
 
-[node name="Кубик" type="Node3D"]
-
-[node name="Cube" type="MeshInstance3D" parent="."]
+[node name="Cube" type="MeshInstance3D" parent="." unique_id=396987462]
 mesh = SubResource("BoxMesh_Dice")
 
-[node name="PipA" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.019, 0.019, 0.0355)
-mesh = SubResource("SphereMesh_Pip")
-
-[node name="PipB" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.019, 0.019, 0.0355)
-mesh = SubResource("SphereMesh_Pip")
-
-[node name="PipC" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.0, 0.0355)
-mesh = SubResource("SphereMesh_Pip")
-
-[node name="PipD" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.019, -0.019, 0.0355)
-mesh = SubResource("SphereMesh_Pip")
-
-[node name="PipE" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.019, -0.019, 0.0355)
-mesh = SubResource("SphereMesh_Pip")
+[node name="OmniLight3D" type="OmniLight3D" parent="Cube" unique_id=290093687]
+omni_range = 0.271
