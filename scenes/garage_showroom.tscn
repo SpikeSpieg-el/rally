@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://cybn2n7acr7er" path="res://scenes/props/tire_stack.tscn" id="tire_stack"]
 [ext_resource type="Script" uid="uid://hpmp3sm1uu18" path="res://scripts/garage_track_board.gd" id="track_board_script"]
 [ext_resource type="PackedScene" uid="uid://c1mq52mk4elhl" path="res://scenes/props/traffic_cone.tscn" id="traffic_cone"]
+[ext_resource type="Script" path="res://scripts/stage_preview.gd" id="stage_preview_script"]
 
 [sub_resource type="Environment" id="ShowroomEnvironment"]
 background_mode = 1
@@ -153,6 +154,34 @@ emission_energy_multiplier = 0.0
 [sub_resource type="BoxMesh" id="TrackPlateMesh"]
 size = Vector3(1.5, 0.12, 0.9)
 
+[sub_resource type="StandardMaterial3D" id="TableMaterial"]
+albedo_color = Color(0.16, 0.12, 0.09, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="TableTopMesh"]
+material = SubResource("TableMaterial")
+size = Vector3(11.0, 0.08, 1.4)
+
+[sub_resource type="BoxMesh" id="TableLegMesh"]
+material = SubResource("TableMaterial")
+size = Vector3(0.08, 0.95, 0.08)
+
+[sub_resource type="StandardMaterial3D" id="CanvasFrameMaterial"]
+albedo_color = Color(0.04, 0.05, 0.06, 1)
+roughness = 0.9
+
+[sub_resource type="QuadMesh" id="CanvasFrameMesh"]
+material = SubResource("CanvasFrameMaterial")
+size = Vector2(8.7, 2.6)
+
+[sub_resource type="StandardMaterial3D" id="CanvasMaterial"]
+shading_mode = 0
+disable_fog = true
+
+[sub_resource type="QuadMesh" id="CanvasMesh"]
+material = SubResource("CanvasMaterial")
+size = Vector2(8.5, 2.4)
+
 [node name="Showroom" type="Node3D" unique_id=614954019]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1063400597]
@@ -289,16 +318,16 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, -0.06, -6.2)
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6.4, -0.06, 0.9393046)
 
 [node name="Banner" parent="Room" unique_id=942132592 instance=ExtResource("sponsor_banner")]
-transform = Transform3D(-0.9999926, 0, -0.0038460216, 0, 1, 0, 0.0038460216, 0, -0.9999926, 0.5496812, -0.09540653, -6.7426724)
+transform = Transform3D(-0.9999926, 0, -0.0038460216, 0, 1, 0, 0.0038460216, 0, -0.9999926, -5.6, -0.09540653, -6.7426724)
 
 [node name="ConeA" parent="Room" unique_id=1167498158 instance=ExtResource("traffic_cone")]
 transform = Transform3D(1.455, 0, 0, 0, 1.455, 0, 0, 0, 1.455, 3.6, -0.06, 3.9)
 
 [node name="ConeA2" parent="Room" unique_id=20921613 instance=ExtResource("traffic_cone")]
-transform = Transform3D(1.455, 0, 0, 0, 1.455, 0, 0, 0, 1.455, 3.6876678, -0.06, -3.8446212)
+transform = Transform3D(1.455, 0, 0, 0, 1.455, 0, 0, 0, 1.455, 6.8, -0.06, -3.6)
 
 [node name="ConeA3" parent="Room" unique_id=2038480047 instance=ExtResource("traffic_cone")]
-transform = Transform3D(1.455, 0, 0, 0, 1.455, 0, 0, 0, 1.455, -3.675264, -0.06, -3.8446212)
+transform = Transform3D(1.455, 0, 0, 0, 1.455, 0, 0, 0, 1.455, -6.8, -0.06, -3.6)
 
 [node name="ConeB" parent="Room" unique_id=1374388744 instance=ExtResource("traffic_cone")]
 transform = Transform3D(1.455, 0, 0, 0, 1.455, 0, 0, 0, 1.455, -3.6, -0.06, 3.9)
@@ -327,7 +356,7 @@ fov = 30.0
 
 [node name="TrackBoard" type="Node3D" parent="." unique_id=518273644]
 unique_name_in_owner = true
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.8623147)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.6)
 script = ExtResource("track_board_script")
 
 [node name="Pads" type="Node3D" parent="TrackBoard" unique_id=700000100]
@@ -456,5 +485,94 @@ font_size = 36
 outline_size = 10
 autowrap_mode = 3
 width = 375.0
+
+[node name="Table" type="Node3D" parent="."]
+
+[node name="Top" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -5.7)
+mesh = SubResource("TableTopMesh")
+
+[node name="LegFL" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.3, 0.475, -6.3)
+mesh = SubResource("TableLegMesh")
+
+[node name="LegFR" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.3, 0.475, -6.3)
+mesh = SubResource("TableLegMesh")
+
+[node name="LegBL" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.3, 0.475, -5.1)
+mesh = SubResource("TableLegMesh")
+
+[node name="LegBR" type="MeshInstance3D" parent="Table"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.3, 0.475, -5.1)
+mesh = SubResource("TableLegMesh")
+
+[node name="CanvasFrame" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -7.04)
+mesh = SubResource("CanvasFrameMesh")
+
+[node name="CanvasQuad" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -7.02)
+material_override = SubResource("CanvasMaterial")
+mesh = SubResource("CanvasMesh")
+
+[node name="CanvasViewport" type="SubViewport" parent="."]
+size = Vector2i(1280, 720)
+handle_input_locally = false
+render_target_update_mode = 4
+
+[node name="CanvasUI" type="Control" parent="CanvasViewport"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="NameLabel" type="Label" parent="CanvasViewport/CanvasUI"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 16.0
+offset_bottom = 76.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.62, 0.15, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 44
+text = "ТРАССА"
+horizontal_alignment = 1
+
+[node name="CanvasPreview" type="Control" parent="CanvasViewport/CanvasUI"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 40.0
+offset_top = 92.0
+offset_right = -40.0
+offset_bottom = -84.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("stage_preview_script")
+
+[node name="StatsLabel" type="Label" parent="CanvasViewport/CanvasUI"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -68.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.9, 0.94, 0.98, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 26
+text = "—"
+horizontal_alignment = 1
 
 [editable path="Turntable/PreviewModel"]
