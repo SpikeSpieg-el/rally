@@ -2,6 +2,7 @@
 extends Node
 
 signal mode_changed(enabled: bool)
+signal session_started
 
 var enabled := false
 var requested := false
@@ -36,6 +37,8 @@ func stop() -> void:
 	requested = false
 	if enabled:
 		get_viewport().use_xr = false
+		# Restore V-Sync for desktop mode.
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 		if interface != null:
 			interface.uninitialize()
 	enabled = false
@@ -60,30 +63,45 @@ func attach(target: Node3D) -> void:
 			stop()
 			return
 		enabled = true
+		# OpenXR manages its own V-Sync: disable engine V-Sync to avoid
+		# frame pacing conflicts with the headset refresh rate.
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		# Connect OpenXR session lifecycle signals.
+		interface.session_begun.connect(_on_session_begun)
+		interface.session_visible.connect(_on_session_visible)
+		interface.session_focussed.connect(_on_session_focused)
+		interface.session_stopping.connect(_on_session_stopping)
+		interface.pose_recentered.connect(_on_pose_recentered)
 	stage = target
 	car = target.get_node_or_null("RallyCar") as RallyCar
 	if car == null:
 		return
 	car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
 	car.active_camera.current = false
+
 	rig = XROrigin3D.new()
 	rig.name = "DriverXR"
 	stage.add_child(rig)
+
 	headset = XRCamera3D.new()
 	headset.far = 850.0
 	rig.add_child(headset)
+
 	left = XRController3D.new()
 	left.tracker = &"left_hand"
 	rig.add_child(left)
+
 	right = XRController3D.new()
 	right.tracker = &"right_hand"
 	rig.add_child(right)
+
 	overlay = Label3D.new()
 	overlay.font_size = 32
 	overlay.pixel_size = 0.001
 	overlay.position = Vector3(0, -0.32, -0.8)
 	overlay.no_depth_test = true
 	headset.add_child(overlay)
+
 	get_viewport().use_xr = true
 
 func _detach() -> void:
@@ -91,6 +109,12 @@ func _detach() -> void:
 		if _pressed[action]:
 			Input.action_release(action)
 	_pressed.clear()
+	if interface != null:
+		interface.session_begun.disconnect(_on_session_begun)
+		interface.session_visible.disconnect(_on_session_visible)
+		interface.session_focussed.disconnect(_on_session_focused)
+		interface.session_stopping.disconnect(_on_session_stopping)
+		interface.pose_recentered.disconnect(_on_pose_recentered)
 	if is_instance_valid(rig):
 		rig.queue_free()
 	rig = null
@@ -101,12 +125,33 @@ func _detach() -> void:
 	car = null
 	stage = null
 
+func _on_session_begun() -> void:
+	# OpenXR session started: match physics rate to display refresh rate
+	# to avoid jittering (physics interpolation is not used).
+	var rate: float = interface.get_display_refresh_rate()
+	if rate > 0:
+		Engine.physics_ticks_per_second = roundi(rate)
+	session_started.emit()
+
+func _on_session_visible() -> void:
+	pass
+
+func _on_session_focused() -> void:
+	pass
+
+func _on_session_stopping() -> void:
+	pass
+
+func _on_pose_recentered() -> void:
+	pass
+
 func _process(_delta: float) -> void:
 	if not enabled or not is_instance_valid(car) or not is_instance_valid(rig):
 		return
 	# Use the fixed cockpit marker, not the shaken/zoomed desktop camera.
-	# Head tracking is composed by OpenXR after this transform.
-	rig.global_transform = car.cam_cockpit.global_transform
+	# Sync only position: head rotation must stay under OpenXR control,
+	# otherwise the headset tracking fights this transform every frame.
+	rig.global_transform.origin = car.cam_cockpit.global_transform.origin
 	if car.camera_mode != RallyCar.CameraMode.COCKPIT_1ST:
 		car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
 	var paused: bool = bool(stage.get("is_paused"))
