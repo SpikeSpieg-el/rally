@@ -105,8 +105,9 @@ func _process(_delta: float) -> void:
 	if not enabled or not is_instance_valid(car) or not is_instance_valid(rig):
 		return
 	# Use the fixed cockpit marker, not the shaken/zoomed desktop camera.
-	# Head tracking is composed by OpenXR after this transform.
-	rig.global_transform = car.cam_cockpit.global_transform
+	# Sync only position: head rotation must stay under OpenXR control,
+	# otherwise the headset tracking fights this transform every frame.
+	rig.global_transform.origin = car.cam_cockpit.global_transform.origin
 	if car.camera_mode != RallyCar.CameraMode.COCKPIT_1ST:
 		car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
 	var paused: bool = bool(stage.get("is_paused"))
