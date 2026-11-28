@@ -21,3 +21,8 @@ source/music_src/
 
 # Локальное окружение инструментов авторинга (numpy/scipy/gdlint).
 .venv/
+
+# Build outputs (Godot export) - too large for git
+source/*.exe
+source/*.pck
+source/*.console.exe

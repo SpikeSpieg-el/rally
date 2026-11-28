@@ -1,11 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cup8xomio23wb"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_PawPad"]
 albedo_color = Color(0.82, 0.48, 0.24, 1)
-roughness = 0.6
-
-[sub_resource type="StandardMaterial3D" id="Mat_PawToe"]
-albedo_color = Color(0.95, 0.68, 0.6, 1)
 roughness = 0.6
 
 [sub_resource type="SphereMesh" id="SphereMesh_Paw"]
@@ -14,29 +10,34 @@ height = 0.05
 radial_segments = 16
 rings = 8
 
-[node name="Лапка" type="Node3D"]
+[sub_resource type="StandardMaterial3D" id="Mat_PawToe"]
+albedo_color = Color(0.95, 0.68, 0.6, 1)
+roughness = 0.6
 
-[node name="Pad" type="MeshInstance3D" parent="."]
+[node name="Лапка" type="Node3D" unique_id=741208811]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.031317703, 0)
+
+[node name="Pad" type="MeshInstance3D" parent="." unique_id=1666170464]
 transform = Transform3D(1.35, 0, 0, 0, 1.1, 0, 0, 0, 0.75, 0, -0.012, 0)
 material_override = SubResource("Mat_PawPad")
 mesh = SubResource("SphereMesh_Paw")
 
-[node name="ToeA" type="MeshInstance3D" parent="."]
+[node name="ToeA" type="MeshInstance3D" parent="." unique_id=987814607]
 transform = Transform3D(0.62, 0, 0, 0, 0.62, 0, 0, 0, 0.62, -0.028, 0.028, 0)
 material_override = SubResource("Mat_PawToe")
 mesh = SubResource("SphereMesh_Paw")
 
-[node name="ToeB" type="MeshInstance3D" parent="."]
+[node name="ToeB" type="MeshInstance3D" parent="." unique_id=1696132152]
 transform = Transform3D(0.62, 0, 0, 0, 0.62, 0, 0, 0, 0.62, -0.0095, 0.041, 0)
 material_override = SubResource("Mat_PawToe")
 mesh = SubResource("SphereMesh_Paw")
 
-[node name="ToeC" type="MeshInstance3D" parent="."]
+[node name="ToeC" type="MeshInstance3D" parent="." unique_id=297221811]
 transform = Transform3D(0.62, 0, 0, 0, 0.62, 0, 0, 0, 0.62, 0.0095, 0.041, 0)
 material_override = SubResource("Mat_PawToe")
 mesh = SubResource("SphereMesh_Paw")
 
-[node name="ToeD" type="MeshInstance3D" parent="."]
+[node name="ToeD" type="MeshInstance3D" parent="." unique_id=1385720828]
 transform = Transform3D(0.62, 0, 0, 0, 0.62, 0, 0, 0, 0.62, 0.028, 0.028, 0)
 material_override = SubResource("Mat_PawToe")
 mesh = SubResource("SphereMesh_Paw")
