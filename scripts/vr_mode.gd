@@ -50,6 +50,10 @@ var _session_signals := false
 var _seat_calibrated := false
 var _default_physics_ticks := 120
 var _debug_accum := 0.0
+## Поза, от которой копится окно устойчивости калибровки; ZERO — окна нет.
+var _settle_pose := Vector3.ZERO
+## Сколько секунд поза стоит на месте с начала окна устойчивости.
+var _settle_time := 0.0
 
 
 func _ready() -> void:
@@ -154,6 +158,7 @@ func _attach_race(scene: Node3D, race_car: RallyCar) -> void:
 	stage = scene
 	car = race_car
 	_seat_calibrated = false
+	_reset_seat_window()
 	if head_mount != null:
 		# Шлем трекается от пола: опускаем точку старта, чтобы глаза сели
 		# ровно в маркер кабины (± seat_offset из настроек). Уточняется по
@@ -177,6 +182,7 @@ func _attach_lobby() -> void:
 		# В лобби зритель стоит: снимаем посадочную поправку из кабины.
 		head_mount.position = Vector3.ZERO
 		_seat_calibrated = false
+		_reset_seat_window()
 	if (lobby == null or not is_instance_valid(lobby)) and ResourceLoader.exists(LOBBY_SCENE):
 		var packed := ResourceLoader.load(LOBBY_SCENE) as PackedScene
 		if packed != null:
@@ -360,6 +366,13 @@ func _on_session_stopping() -> void:
 func _on_pose_recentered() -> void:
 	# Игрок рецентрировал шлем: калибруем посадку заново по свежей позе.
 	_seat_calibrated = false
+	_reset_seat_window()
+
+
+## Окно устойчивости калибровки начинается заново: смена сцены или рецентр.
+func _reset_seat_window() -> void:
+	_settle_pose = Vector3.ZERO
+	_settle_time = 0.0
 
 
 func _process(delta: float) -> void:
@@ -391,7 +404,7 @@ func _process(delta: float) -> void:
 					Vector3.UP, deg_to_rad(s.seat_yaw_offset_deg))
 	if car.camera_mode != RallyCar.CameraMode.COCKPIT_1ST:
 		car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
-	_seat_calibrate()
+	_seat_calibrate(delta)
 	var paused: bool = bool(stage.get("is_paused"))
 	if is_instance_valid(overlay):
 		var speed_text: String = s.overlay_speed_text % [roundi(car.speed_kmh), str(car.current_gear)]
@@ -434,24 +447,51 @@ func _update_debug_overlay(s: RallyVRDebugSettings, delta: float) -> void:
 	if interface != null:
 		refresh = interface.get_display_refresh_rate()
 		frame = interface.get_render_target_size()
-	var frame_status: String = s.debug_seat_done if _seat_calibrated else s.debug_seat_wait
+	var frame_status: String = s.debug_seat_done if _seat_calibrated else _seat_status(s)
 	debug_info.text = s.overlay_debug_text % [
 		Engine.get_frames_per_second(), refresh, frame.x, frame.y, frame_status,
 	]
 
 
-## Приводим нейтральную позу головы к маркеру кабины: как только OpenXR отдаёт
-## высоту трекинга, сдвигаем mount на встречную величину (и прибавляем
-## seat_offset). У пассажира глаза оказываются ровно там, где на ПК вид
-## кокпита, плюс постоянная поправка из настроек.
-func _seat_calibrate() -> void:
+## Статус калибровки посадки для панели отладки: ждём позу или копим окно.
+func _seat_status(s: RallyVRDebugSettings) -> String:
+	if _settle_pose != Vector3.ZERO:
+		return s.debug_seat_settling
+	return s.debug_seat_wait
+
+
+## Приводим нейтральную позу головы к маркеру кабины: когда поза шлема
+## устоялась (простояла seat_settle_time на месте), сдвигаем mount на
+## встречную величину (и прибавляем seat_offset). У пассажира глаза оказываются
+## ровно там, где на ПК вид кокпита, плюс постоянная поправка из настроек.
+## Окно устойчивости обязательно: рантаймы вроде Virtual Desktop отдают первую
+## позу «разогревом» — одноразовая фиксация по маленькой позе сажала камеру
+## над кабиной, когда приходила настоящая высота трекинга.
+func _seat_calibrate(delta: float) -> void:
 	if _seat_calibrated or head_mount == null or headset == null:
 		return
+	var s := s_settings()
+	if not s.auto_seat_calibration:
+		# Фиксированная посадка: mount уже стоит на стартовой высоте глаз
+		# (плюс seat_offset) из _attach_race — фиксируем её без трекинга.
+		_seat_calibrated = true
+		return
 	var head_pose := headset.position
-	if head_pose.length() < 0.05:
-		return  # трекинг ещё не отдал позу — проверим в следующем кадре
-	head_mount.position = -head_pose + s_settings().seat_offset
+	if head_pose.length() < s.seat_min_pose_length:
+		# Трекинг ещё не отдал позу — окно устойчивости не копим.
+		_settle_pose = Vector3.ZERO
+		return
+	if _settle_pose == Vector3.ZERO or head_pose.distance_to(_settle_pose) > s.seat_settle_tolerance:
+		# Поза поехала (разогрев рантайма, игрок двигается): окно заново.
+		_settle_pose = head_pose
+		_settle_time = 0.0
+		return
+	_settle_time += delta
+	if _settle_time < s.seat_settle_time:
+		return
+	head_mount.position = -head_pose + s.seat_offset
 	_seat_calibrated = true
+	_reset_seat_window()
 
 
 ## Стартовая поправка mount'а головы до первой калибровки: высота глаз из

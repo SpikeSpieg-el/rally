@@ -27,6 +27,7 @@ func _initialize() -> void:
 	_test_apply_settings_to_rig()
 	_test_apply_settings_to_vrmode()
 	_test_seat_and_lobby_math()
+	_test_seat_calibration_settle()
 	_test_overlay_texts()
 	_test_project_godot_autoload()
 	_test_hardcode_left_vr_mode()
@@ -49,6 +50,10 @@ func _test_settings_defaults() -> void:
 			"default_eye_height должен быть 1.6, получено %s" % s.default_eye_height)
 	_check(s.seat_offset == Vector3.ZERO, "seat_offset по умолчанию нулевой")
 	_check(s.seat_yaw_offset_deg == 0.0, "seat_yaw_offset_deg по умолчанию 0")
+	_check(s.auto_seat_calibration == true, "автокалибровка посадки включена по умолчанию")
+	_check(s.seat_settle_time == 0.5, "окно устойчивости посадки — 0.5 с")
+	_check(s.seat_settle_tolerance == 0.02, "допуск окна устойчивости — 2 см")
+	_check(s.seat_min_pose_length == 0.05, "порог начала трекинга — прежние 0.05")
 	_check(s.headset_near == 0.05,
 			"headset_near должен быть 0.05, получено %s" % s.headset_near)
 	_check(s.headset_far == 850.0,
@@ -181,6 +186,57 @@ func _test_seat_and_lobby_math() -> void:
 	# Мёртвая зона руля и порог кнопок должны читаться из ресурса.
 	_check(s.steer_deadzone > 0.0 and s.action_threshold > 0.0,
 			"пороги ввода заданы в ресурсе")
+	vr.free()
+
+
+func _test_seat_calibration_settle() -> void:
+	var vr = VRModeScene.instantiate()
+	root.add_child(vr)
+	var s = vr.s_settings().duplicate()
+	s.seat_settle_time = 0.3
+	s.seat_settle_tolerance = 0.02
+	s.seat_offset = Vector3.ZERO
+	vr.rig.debug_settings = s
+	vr._seat_calibrated = false
+	vr._reset_seat_window()
+	vr.head_mount.position = Vector3(0, -1.6, 0)
+	# Разогрев рантайма (Virtual Desktop): поза растёт от нуля. Прежняя
+	# одноразовая калибровка фиксировала посадку по первой маленькой позе,
+	# и глаза оказывались над кабиной («камера на крыше»).
+	vr.headset.position = Vector3(0.02, 0.04, 0)
+	vr._seat_calibrate(0.1)
+	_check(not vr._seat_calibrated and vr.head_mount.position == Vector3(0, -1.6, 0),
+			"поза меньше seat_min_pose_length не калибрует посадку")
+	vr.headset.position = Vector3(0, 1.55, 0)
+	vr._seat_calibrate(0.1)
+	_check(not vr._seat_calibrated,
+			"первая же поза не должна фиксировать посадку сразу")
+	_check(vr._seat_status(s) == s.debug_seat_settling,
+			"пока окно копится, панель отладки показывает «калибрует»")
+	vr._seat_calibrate(0.1)
+	vr._seat_calibrate(0.1)
+	vr._seat_calibrate(0.2)
+	_check(vr._seat_calibrated,
+			"после окна устойчивости посадка фиксируется по устойчивой позе")
+	_check(vr.head_mount.position == Vector3(0, -1.55, 0),
+			"mount = -поза + seat_offset, получено %s" % vr.head_mount.position)
+	_check(vr._seat_status(s) == s.debug_seat_done, "после калибровки статус «готова»")
+	# Ездящая поза перезапускает окно и не даёт зафиксировать посадку в движении.
+	vr._seat_calibrated = false
+	vr._reset_seat_window()
+	vr.headset.position = Vector3(0, 1.55, 0)
+	vr._seat_calibrate(0.1)
+	for offset in [0.2, 0.5, 1.0]:
+		vr.headset.position = Vector3(0, 1.55 + offset, 0)
+		vr._seat_calibrate(0.1)
+	_check(not vr._seat_calibrated, "скачущая поза не фиксирует посадку")
+	# Ручной режим: посадка на фиксированной высоте глаз без трекинга.
+	vr._seat_calibrated = false
+	vr._reset_seat_window()
+	s.auto_seat_calibration = false
+	vr._seat_calibrate(0.1)
+	_check(vr._seat_calibrated and vr.head_mount.position == Vector3(0, -1.6, 0),
+			"без автокалибровки посадка стоит на default_eye_height")
 	vr.free()
 
 
