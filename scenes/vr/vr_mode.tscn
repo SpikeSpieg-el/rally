@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://bvrmode1scn"]
+
+[ext_resource type="Script" uid="uid://clc7p5cn82h55" path="res://scripts/vr_mode.gd" id="1_mode"]
+[ext_resource type="PackedScene" uid="uid://bvrdriver1rig" path="res://scenes/vr/vr_driver_rig.tscn" id="2_rig"]
+
+[node name="VRMode" type="Node"]
+script = ExtResource("1_mode")
+
+[node name="XRViewport" type="SubViewport" parent="."]
+render_target_update_mode = 0
+
+[node name="DriverXR" parent="XRViewport" instance=ExtResource("2_rig")]

@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="RallyVRDebugSettings" format=3 uid="uid://bvrdebug3tres"]
+
+[ext_resource type="Script" uid="uid://bvrdebug1set" path="res://scripts/data/vr_debug_settings.gd" id="1_settings"]
+
+[resource]
+script = ExtResource("1_settings")
