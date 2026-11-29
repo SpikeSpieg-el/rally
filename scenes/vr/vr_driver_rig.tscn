@@ -1,0 +1,46 @@
+[gd_scene format=3 uid="uid://bvrdriver1rig"]
+
+[ext_resource type="Script" uid="uid://bvrdebug2rig" path="res://scripts/vr/vr_driver_rig.gd" id="1_rig"]
+[ext_resource type="Resource" uid="uid://bvrdebug3tres" path="res://data/vr/default_vr_debug.tres" id="2_settings"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_seat"]
+shading_mode = 0
+albedo_color = Color(1, 0.3, 0.1, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_seat"]
+material = SubResource("StandardMaterial3D_seat")
+radius = 0.04
+height = 0.08
+
+[node name="DriverXR" type="XROrigin3D"]
+script = ExtResource("1_rig")
+debug_settings = ExtResource("2_settings")
+
+[node name="HeadMount" type="Node3D" parent="."]
+
+[node name="Headset" type="XRCamera3D" parent="HeadMount"]
+near = 0.05
+far = 850.0
+
+[node name="Overlay" type="Label3D" parent="HeadMount/Headset"]
+position = Vector3(0, -0.32, -0.8)
+font_size = 32
+pixel_size = 0.001
+no_depth_test = true
+
+[node name="DebugInfo" type="Label3D" parent="HeadMount/Headset"]
+visible = false
+position = Vector3(0, -0.42, -0.8)
+font_size = 26
+pixel_size = 0.0008
+no_depth_test = true
+
+[node name="SeatDebug" type="MeshInstance3D" parent="."]
+visible = false
+mesh = SubResource("SphereMesh_seat")
+
+[node name="Left" type="XRController3D" parent="."]
+tracker = &"left_hand"
+
+[node name="Right" type="XRController3D" parent="."]
+tracker = &"right_hand"

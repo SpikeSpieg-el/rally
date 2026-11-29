@@ -12,6 +12,15 @@
 ##    делаем current внутри этого viewport'а — камера ПК остаётся камерой root;
 ##  - own_world_3d выключен: viewport видит общий мир — и лобби меню, и мир
 ##    заезда, где 3D живёт прямо в корневом мире.
+##
+## Настройка — через инспектор и сцены, не кодом (docs/AGENTS_DATA_DRIVEN_RU.md):
+##  - автозагрузка теперь сцена scenes/vr/vr_mode.tscn: корень с этим скриптом,
+##    под ним XRViewport (SubViewport, UPDATE_DISABLED до включения VR) и риг
+##    DriverXR — инстанс scenes/vr/vr_driver_rig.tscn (XROrigin3D, HeadMount,
+##    Headset, Overlay, SeatDebug, контроллеры);
+##  - все числа — посадка, камера шлема, зритель лобби, рендер и качество
+##    картинки, плашка, пороги ввода, отладка — в ресурсе RallyVRDebugSettings,
+##    файл data/vr/default_vr_debug.tres, поле **Debug Settings** узла DriverXR.
 extends Node
 
 signal mode_changed(enabled: bool)
@@ -19,20 +28,20 @@ signal session_started
 
 ## Мир лобби для меню: тот же этап, что в фоне титульного экрана.
 const LOBBY_SCENE := "res://scenes/menu/menu_stage.tscn"
-## Стартовая высота глаз над полом (reference space «Local Floor») до первой
-## калибровки посадки по факту трекинга.
-const DEFAULT_EYE_HEIGHT := 1.6
+## Период обновления панели отладки в шлеме, с (внутренняя каденция, не настройка).
+const DEBUG_REFRESH := 0.25
 
 var enabled := false
 var requested := false
 var interface: XRInterface
 var xr_viewport: SubViewport
-var rig: XROrigin3D
+var rig: RallyVRDriverRig
 var head_mount: Node3D
 var headset: XRCamera3D
 var left: XRController3D
 var right: XRController3D
 var overlay: Label3D
+var debug_info: Label3D
 var lobby: Node3D
 var stage: Node3D
 var car: RallyCar
@@ -40,12 +49,28 @@ var _pressed: Dictionary = {}
 var _session_signals := false
 var _seat_calibrated := false
 var _default_physics_ticks := 120
+var _debug_accum := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_default_physics_ticks = int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second", 120))
+	_default_physics_ticks = int(
+			ProjectSettings.get_setting("physics/common/physics_ticks_per_second", 120))
 	get_tree().scene_changed.connect(_on_scene_changed)
+	# Viewport и риг — статичные узлы сцены scenes/vr/vr_mode.tscn.
+	xr_viewport = get_node_or_null("XRViewport") as SubViewport
+	rig = get_node_or_null("XRViewport/DriverXR") as RallyVRDriverRig
+	_bind_rig_nodes()
+
+
+## Пульт VR: ресурс берём у рига (поле **Debug Settings** в scenes/vr/vr_mode.tscn),
+## пусто — data/vr/default_vr_debug.tres.
+func s_settings() -> RallyVRDebugSettings:
+	if rig != null:
+		return rig.s_settings()
+	if ResourceLoader.exists(RallyVRDebugSettings.DEFAULT_PATH):
+		return load(RallyVRDebugSettings.DEFAULT_PATH) as RallyVRDebugSettings
+	return RallyVRDebugSettings.new()
 
 
 ## Включить VR / OpenXR. OpenXR уже инициализирован при старте проекта
@@ -57,18 +82,25 @@ func start() -> bool:
 	interface = XRServer.find_interface("OpenXR")
 	if interface == null:
 		return false
+	if xr_viewport == null:
+		push_error("VRMode: в сцене scenes/vr/vr_mode.tscn нет узла XRViewport")
+		return false
 	requested = true
+	# Множитель разрешения должен быть выставлен ДО initialize (так требует
+	# OpenXRInterface.render_target_size_multiplier).
+	_apply_render_settings()
 	if not interface.is_initialized() and not interface.initialize():
 		requested = false
 		return false
 	enabled = true
 	mode_changed.emit(true)
 	# OpenXR сам ведёт кадры по частоте шлема: V-Sync движка с этим конфликтует.
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	_connect_session_signals()
-	_build_viewport()
-	_build_rig()
-	# Сессия начнётся, как только viewport начнёт рендер в шлем.
+	if s_settings().disable_vsync:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# Foveation доступно только после initialize (свойство OpenXRInterface).
+	_apply_foveation()
+	# use_xr включаем последним: сессия начнётся, как только viewport начнёт
+	# рендер в шлем.
 	xr_viewport.use_xr = true
 	_enter_current_scene.call_deferred()
 	return true
@@ -81,14 +113,9 @@ func stop() -> void:
 	requested = false
 	if xr_viewport != null:
 		xr_viewport.use_xr = false
-		xr_viewport.queue_free()
-		xr_viewport = null
-	rig = null
-	head_mount = null
-	headset = null
-	left = null
-	right = null
-	overlay = null
+		# Риг и viewport живут в сцене автозагрузки — не удаляем их, только
+		# выключаем рендер в шлем до следующего включения VR.
+		xr_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	# Restore V-Sync and the physics rate for desktop mode.
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	Engine.physics_ticks_per_second = _default_physics_ticks
@@ -129,9 +156,10 @@ func _attach_race(scene: Node3D, race_car: RallyCar) -> void:
 	_seat_calibrated = false
 	if head_mount != null:
 		# Шлем трекается от пола: опускаем точку старта, чтобы глаза сели
-		# ровно в маркер кабины. Уточняется по факту трекинга (_seat_calibrate)
-		# и по кнопке рецентрирования шлема (_on_pose_recentered).
-		head_mount.position = Vector3(0.0, -DEFAULT_EYE_HEIGHT, 0.0)
+		# ровно в маркер кабины (± seat_offset из настроек). Уточняется по
+		# факту трекинга (_seat_calibrate) и кнопке рецентрирования шлема
+		# (_on_pose_recentered).
+		head_mount.position = _seat_initial_position()
 	car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
 
 
@@ -159,7 +187,7 @@ func _attach_lobby() -> void:
 				_mute_lobby_audio()
 				_place_lobby_view.call_deferred()
 	if is_instance_valid(overlay):
-		overlay.text = "МЕНЮ — УПРАВЛЕНИЕ НА МОНИТОРЕ ПК"
+		overlay.text = s_settings().overlay_menu_text
 	if headset != null and is_instance_valid(headset):
 		# Лобби приносит свою кинематографичную камеру (menu_camera_director
 		# делает make_current в _ready) — она забирает current у XR-viewport'а.
@@ -181,8 +209,9 @@ func _mute_lobby_audio() -> void:
 		sound.set("enabled", false)
 
 
-## Позиция зрителя в лобби: сбоку и чуть позади старта машины, лицом к треку.
-## Рельеф холмистый — высоту берём лучом по земле.
+## Позиция зрителя в лобби: сбоку и чуть позади старта машины, лицом к треку
+## (смещения — в настройках, группа «Зритель в лобби»). Рельеф холмистый —
+## высоту берём лучом по земле.
 func _place_lobby_view() -> void:
 	if rig == null or lobby == null:
 		return
@@ -193,69 +222,94 @@ func _place_lobby_view() -> void:
 	var menu_car := lobby.get_node_or_null("RallyCar") as Node3D
 	if menu_car == null:
 		return
-	var t := menu_car.global_transform
-	var fwd := -t.basis.z
+	var s := s_settings()
+	var fwd := _flat_forward(menu_car.global_transform)
+	var spot := _lobby_spot(menu_car.global_transform, fwd, s)
+	rig.global_position = _snap_to_ground(spot, s)
+	var basis := Basis.looking_at(fwd, Vector3.UP)
+	if s.lobby_yaw_offset_deg != 0.0:
+		basis = basis.rotated(Vector3.UP, deg_to_rad(s.lobby_yaw_offset_deg))
+	rig.global_transform.basis = basis
+
+
+## Горизонтальное «вперёд» машины без наклона: смотрим вдоль хода, не вдоль носа.
+func _flat_forward(car_transform: Transform3D) -> Vector3:
+	var fwd := -car_transform.basis.z
 	fwd.y = 0.0
-	fwd = fwd.normalized() if fwd.length_squared() > 0.0001 else Vector3.FORWARD
-	var right := Vector3(-fwd.z, 0.0, fwd.x)
-	var spot := t.origin + right * 4.5 - fwd * 8.0
+	return fwd.normalized() if fwd.length_squared() > 0.0001 else Vector3.FORWARD
+
+
+## Точка зрителя: сбоку и позади машины, числа — из настроек лобби.
+func _lobby_spot(car_transform: Transform3D, fwd: Vector3, s: RallyVRDebugSettings) -> Vector3:
+	var side := Vector3(-fwd.z, 0.0, fwd.x)
+	return car_transform.origin + side * s.lobby_side_offset - fwd * s.lobby_back_offset
+
+
+## Ставим точку на рельеф лучом по земле (параметры луча — из настроек лобби).
+func _snap_to_ground(spot: Vector3, s: RallyVRDebugSettings) -> Vector3:
 	var space := rig.get_world_3d().direct_space_state
-	if space != null:
-		var params := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 8.0, spot + Vector3.DOWN * 12.0)
-		var hit := space.intersect_ray(params)
-		if not hit.is_empty():
-			spot.y = float(hit["position"].y)
-	rig.global_position = spot
-	rig.global_transform.basis = Basis.looking_at(fwd, Vector3.UP)
+	if space == null:
+		return spot
+	var params := PhysicsRayQueryParameters3D.create(
+			spot + Vector3.UP * s.lobby_ground_ray_up,
+			spot + Vector3.DOWN * s.lobby_ground_ray_down)
+	var hit := space.intersect_ray(params)
+	if hit.is_empty():
+		return spot
+	var grounded := spot
+	grounded.y = float(hit["position"].y)
+	return grounded
 
 
 # -------------------------------------------------------------- узлы XR
 
-## Выделенный viewport под рендер в шлем. use_xr здесь, а не на корне:
-## стерео-viewport не рисует 2D, и с монитора пропали бы меню и HUD.
-## use_xr включаем в start() после сборки rig'а.
-func _build_viewport() -> void:
-	xr_viewport = SubViewport.new()
-	xr_viewport.name = "XRViewport"
-	# Размер и стерео этим viewport'ом управляет XRServer (_check_xr_size).
-	xr_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(xr_viewport)
+## Узлы rig'а живут в сцене scenes/vr/vr_driver_rig.tscn (инстанс под
+## XRViewport в scenes/vr/vr_mode.tscn) — привязываем ссылки по именам.
+func _bind_rig_nodes() -> void:
+	if rig == null:
+		push_error("VRMode: в сцене scenes/vr/vr_mode.tscn нет узла XRViewport/DriverXR")
+		return
+	head_mount = rig.get_node_or_null("HeadMount") as Node3D
+	headset = rig.get_node_or_null("HeadMount/Headset") as XRCamera3D
+	overlay = rig.get_node_or_null("HeadMount/Headset/Overlay") as Label3D
+	debug_info = rig.get_node_or_null("HeadMount/Headset/DebugInfo") as Label3D
+	left = rig.get_node_or_null("Left") as XRController3D
+	right = rig.get_node_or_null("Right") as XRController3D
 
 
-func _build_rig() -> void:
-	rig = XROrigin3D.new()
-	rig.name = "DriverXR"
-	xr_viewport.add_child(rig)
+## Применяем VR-настройки к ригу (камера шлема, плашка, отладка) и к качеству
+## стерео-рендера: масштаб мира, MSAA, дебандинг, множитель разрешения.
+## Вызывается ДО initialize(): OpenXRInterface.render_target_size_multiplier
+## обязан быть выставлен до старта сессии, поэтому смена render_scale требует
+## выключить и включить VR.
+func _apply_render_settings() -> void:
+	var s := s_settings()
+	if rig != null:
+		rig.apply_settings()
+	XRServer.world_scale = s.world_scale
+	if xr_viewport != null:
+		# Размер и стерео этим viewport'ом управляет XRServer (_check_xr_size),
+		# мы задаём только режим обновления и качество картинки.
+		xr_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		xr_viewport.msaa_3d = s.msaa
+		xr_viewport.use_debanding = s.debanding
+	if interface == null:
+		return
+	if "render_target_size_multiplier" in interface:
+		interface.set("render_target_size_multiplier", s.render_scale)
 
-	head_mount = Node3D.new()
-	head_mount.name = "HeadMount"
-	rig.add_child(head_mount)
 
-	headset = XRCamera3D.new()
-	headset.name = "Headset"
-	headset.far = 850.0
-	head_mount.add_child(headset)
-
-	left = XRController3D.new()
-	left.name = "Left"
-	left.tracker = &"left_hand"
-	head_mount.add_child(left)
-
-	right = XRController3D.new()
-	right.name = "Right"
-	right.tracker = &"right_hand"
-	head_mount.add_child(right)
-
-	overlay = Label3D.new()
-	overlay.font_size = 32
-	overlay.pixel_size = 0.001
-	overlay.position = Vector3(0, -0.32, -0.8)
-	overlay.no_depth_test = true
-	headset.add_child(overlay)
-
-	# Стерео-viewport рендерит через свою текущую камеру: без этого шлем
-	# показывает чёрный экран (is_camera(p_viewport->camera) == false).
-	headset.make_current()
+## Foveation (фиксация периферии) — свойство OpenXRInterface, доступное только
+## после initialize(): применяется сразу после старта сессии. -1 — не трогать,
+## работают настройки проекта (Project Settings → XR → Foveation).
+func _apply_foveation() -> void:
+	if interface == null:
+		return
+	var s := s_settings()
+	if s.foveation_level_override >= 0 and "foveation_level" in interface:
+		interface.set("foveation_level", s.foveation_level_override)
+	if s.foveation_dynamic_override >= 0 and "foveation_dynamic" in interface:
+		interface.set("foveation_dynamic", s.foveation_dynamic_override > 0)
 
 
 func _connect_session_signals() -> void:
@@ -286,7 +340,7 @@ func _on_session_begun() -> void:
 	# OpenXR session started: match physics rate to display refresh rate
 	# to avoid jittering (physics interpolation is not used).
 	var rate: float = interface.get_display_refresh_rate()
-	if rate > 0:
+	if rate > 0 and s_settings().sync_physics_to_refresh:
 		Engine.physics_ticks_per_second = roundi(rate)
 	session_started.emit()
 
@@ -308,12 +362,13 @@ func _on_pose_recentered() -> void:
 	_seat_calibrated = false
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not enabled or stage == null or rig == null:
 		return
 	if not is_instance_valid(stage):
 		stage = null
 		return
+	var s := s_settings()
 	# Аркадные заезды пересоздают RallyCar под выбранную модель — забираем узел
 	# заново, если старый исчез.
 	if not is_instance_valid(car):
@@ -331,43 +386,84 @@ func _process(_delta: float) -> void:
 	fwd.y = 0.0
 	if fwd.length_squared() > 0.000001:
 		rig.global_transform.basis = Basis.looking_at(fwd.normalized(), Vector3.UP)
+		if s.seat_yaw_offset_deg != 0.0:
+			rig.global_transform.basis = rig.global_transform.basis.rotated(
+					Vector3.UP, deg_to_rad(s.seat_yaw_offset_deg))
 	if car.camera_mode != RallyCar.CameraMode.COCKPIT_1ST:
 		car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
 	_seat_calibrate()
 	var paused: bool = bool(stage.get("is_paused"))
 	if is_instance_valid(overlay):
-		overlay.text = "ПАУЗА — меню на экране ПК" if paused else "%d км/ч   %s" % [roundi(car.speed_kmh), str(car.current_gear)]
+		var speed_text: String = s.overlay_speed_text % [roundi(car.speed_kmh), str(car.current_gear)]
+		overlay.text = s.overlay_pause_text if paused else speed_text
+	_update_debug_overlay(s, delta)
 	# Godot's default OpenXR action map: triggers and primary thumbsticks.
 	# Inject actions so the existing driving physics, gearbox and pause logic
 	# continue to use the same input pipeline as keyboard/gamepad.
+	if left == null or right == null:
+		return
 	var steer := left.get_vector2(&"primary").x if left.get_is_active() else 0.0
-	_set_action(&"steer_left", steer, steer > 0.15 and not paused)
-	_set_action(&"steer_right", -steer, steer < -0.15 and not paused)
+	_set_action(&"steer_left", steer, steer > s.steer_deadzone and not paused)
+	_set_action(&"steer_right", -steer, steer < -s.steer_deadzone and not paused)
 	_set_action(&"throttle", right.get_float(&"trigger"), not paused)
 	_set_action(&"brake", left.get_float(&"trigger"), not paused)
 	_set_action(&"handbrake", left.is_button_pressed(&"grip_click"), not paused)
 	_set_action(&"shift_up", right.is_button_pressed(&"primary_click"), not paused)
 	_set_action(&"shift_down", left.is_button_pressed(&"primary_click"), not paused)
-	_set_action(&"pause", left.is_button_pressed(&"menu_button") or right.is_button_pressed(&"menu_button"), true)
+	var pause_pressed := left.is_button_pressed(&"menu_button") \
+			or right.is_button_pressed(&"menu_button")
+	_set_action(&"pause", pause_pressed, true)
 	# Head rotation is tracked; no artificial steering of the XR camera.
 
 
+## Панель отладки в шлеме: FPS шлема, частота обновления, размер кадра рендера
+## и статус посадки. Видна только при debug_overlay — подбирать render_scale
+## и проверять посадку без логов.
+func _update_debug_overlay(s: RallyVRDebugSettings, delta: float) -> void:
+	if debug_info == null or not is_instance_valid(debug_info):
+		return
+	debug_info.visible = s.debug_overlay
+	if not s.debug_overlay:
+		return
+	_debug_accum += delta
+	if _debug_accum < DEBUG_REFRESH:
+		return
+	_debug_accum = 0.0
+	var refresh: float = 0.0
+	var frame := Vector2i.ZERO
+	if interface != null:
+		refresh = interface.get_display_refresh_rate()
+		frame = interface.get_render_target_size()
+	var frame_status: String = s.debug_seat_done if _seat_calibrated else s.debug_seat_wait
+	debug_info.text = s.overlay_debug_text % [
+		Engine.get_frames_per_second(), refresh, frame.x, frame.y, frame_status,
+	]
+
+
 ## Приводим нейтральную позу головы к маркеру кабины: как только OpenXR отдаёт
-## высоту трекинга, сдвигаем mount на встречную величину. У пассажира глаза
-## оказываются ровно там, где на ПК вид кокпита.
+## высоту трекинга, сдвигаем mount на встречную величину (и прибавляем
+## seat_offset). У пассажира глаза оказываются ровно там, где на ПК вид
+## кокпита, плюс постоянная поправка из настроек.
 func _seat_calibrate() -> void:
 	if _seat_calibrated or head_mount == null or headset == null:
 		return
-	var pose := headset.position
-	if pose.length() < 0.05:
+	var head_pose := headset.position
+	if head_pose.length() < 0.05:
 		return  # трекинг ещё не отдал позу — проверим в следующем кадре
-	head_mount.position = -pose
+	head_mount.position = -head_pose + s_settings().seat_offset
 	_seat_calibrated = true
+
+
+## Стартовая поправка mount'а головы до первой калибровки: высота глаз из
+## настроек с постоянной поправкой seat_offset.
+func _seat_initial_position() -> Vector3:
+	var s := s_settings()
+	return Vector3(0.0, -s.default_eye_height, 0.0) + s.seat_offset
 
 
 func _set_action(action: StringName, value: Variant, allowed: bool) -> void:
 	var strength: float = float(value) if value is float else (1.0 if value else 0.0)
-	var down := allowed and strength > 0.15
+	var down := allowed and strength > s_settings().action_threshold
 	if down:
 		Input.action_press(action, clampf(strength, 0.0, 1.0))
 	elif _pressed.get(action, false):
