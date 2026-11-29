@@ -291,6 +291,14 @@ func _bind_rig_nodes() -> void:
 	seat_marker = rig.get_node_or_null("SeatDebug") as MeshInstance3D
 	left = rig.get_node_or_null("Left") as XRController3D
 	right = rig.get_node_or_null("Right") as XRController3D
+	if head_mount == null or headset == null:
+		# Без mount'а посадка молча отключается: поза трекинга (высота над
+		# полом рантайма) остаётся некомпенсированной, и глаза оказываются
+		# над маркером кабины — «камера на крыше», а настройки посадки не
+		# действуют вовсе (их consume именно HeadMount/Headset).
+		push_error("VRMode: в scenes/vr/vr_driver_rig.tscn нет узла HeadMount с Headset (XRCamera3D), Overlay и DebugInfo внутри — посадка не работает, глаза будут «на крыше». Верните узел HeadMount в rig-сцену.")
+	elif overlay == null:
+		push_error("VRMode: в scenes/vr/vr_driver_rig.tscn нет HeadMount/Headset/Overlay — плашка со скоростью в шлеме не будет обновляться.")
 
 
 ## Применяем VR-настройки к ригу (камера шлема, плашка, отладка) и к качеству

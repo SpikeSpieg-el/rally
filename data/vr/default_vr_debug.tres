@@ -4,4 +4,6 @@
 
 [resource]
 script = ExtResource("1_settings")
+default_eye_height = 1.02
+auto_seat_calibration = false
 render_scale = 0.75
