@@ -21,7 +21,7 @@
 [ext_resource type="Material" uid="uid://dvqv1vrsmewed" path="res://fig1.tres" id="20_7x55j"]
 [ext_resource type="Texture2D" uid="uid://bsiy7rcgoweqc" path="res://a764159358f676060879fa987e39b609.jpg" id="20_he3tm"]
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_race.tscn" id="24_dbuxc"]
-[ext_resource type="PackedScene" uid="uid://bp8vouksugnqb" path="res://scenes/charms/charm_tree.tscn" id="26_u1gwr"]
+[ext_resource type="PackedScene" path="res://scenes/charms/charm_tree.tscn" id="26_u1gwr"]
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_anime1.tscn" id="27_u1gwr"]
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_anime2.tscn" id="28_n04yh"]
 [ext_resource type="PackedScene" uid="uid://bmp6dd02ovdd4" path="res://scenes/charms/charm_dice.tscn" id="charm_dice"]

@@ -592,9 +592,9 @@ func apply_hud_style() -> void:
 	if speedo != null:
 		speedo.set_hud_style(effective_style)
 
-	var mini := get_node_or_null(mini_map_path)
-	if mini != null and mini.has_method("set_hud_style"):
-		mini.call("set_hud_style", effective_style)
+	var mini_map := get_node_or_null(mini_map_path)
+	if mini_map != null and mini_map.has_method("set_hud_style"):
+		mini_map.call("set_hud_style", effective_style)
 
 	var fps := get_node_or_null(fps_label_path)
 	if fps != null and fps.has_method("set_hud_style"):

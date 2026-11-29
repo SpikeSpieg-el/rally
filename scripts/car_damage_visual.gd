@@ -344,6 +344,8 @@ func triangle_stats() -> Dictionary:
 			if not surf["triangles"]:
 				continue
 			var indices: PackedInt32Array = surf["indices"]
+			# Треугольники всегда кратны тройке индексов.
+			@warning_ignore("integer_division")
 			for t in range(indices.size() / 3):
 				var a := indices[t * 3]
 				var b := indices[t * 3 + 1]

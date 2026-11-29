@@ -315,7 +315,8 @@ func _apply_render_settings() -> void:
 		# Размер и стерео этим viewport'ом управляет XRServer (_check_xr_size),
 		# мы задаём только режим обновления и качество картинки.
 		xr_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		xr_viewport.msaa_3d = s.msaa
+		# int из ресурса приводим к енаму явно, иначе INT_AS_ENUM_WITHOUT_CAST.
+		xr_viewport.msaa_3d = s.msaa as Viewport.MSAA
 		xr_viewport.use_debanding = s.debanding
 	if interface == null:
 		return
@@ -401,7 +402,10 @@ func _seat_reset() -> void:
 func _process(delta: float) -> void:
 	if not enabled or stage == null or rig == null:
 		return
-	if not is_instance_valid(stage):
+	if not is_instance_valid(stage) or not stage.is_inside_tree():
+		# Смена сцены: старый заезд уже вынут из дерева, но ещё не освобождён.
+		# Трансформы недоступны (get_global_transform ругается в консоль) —
+		# ждём deferred-перепривязку из _enter_current_scene.
 		stage = null
 		return
 	var s := s_settings()

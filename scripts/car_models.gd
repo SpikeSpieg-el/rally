@@ -222,12 +222,12 @@ static func _vehicle_on_disk(path: String) -> RallyVehicle:
 	return null
 
 
-static func _make_setup(vehicle: RallyVehicle, preset: Dictionary) -> RallyCarSetup:
+static func _make_setup(vehicle_data: RallyVehicle, preset: Dictionary) -> RallyCarSetup:
 	var setup := RallyCarSetup.new()
-	setup.id = "%s_%s" % [vehicle.id, String(preset["key"])]
-	setup.display_name = "%s · %s" % [vehicle.display_name, String(preset["name"])]
+	setup.id = "%s_%s" % [vehicle_data.id, String(preset["key"])]
+	setup.display_name = "%s · %s" % [vehicle_data.display_name, String(preset["name"])]
 	setup.description = String(preset["desc"])
-	setup.engine_name = "%s · МОТОР" % vehicle.display_name
+	setup.engine_name = "%s · МОТОР" % vehicle_data.display_name
 	setup.drivetrain = RallyCarSetup.Drivetrain.AWD
 	var values: Dictionary = BASE_SETUP.duplicate()
 	values["max_rpm"] = DEFAULT_MAX_RPM

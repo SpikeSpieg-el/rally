@@ -530,7 +530,7 @@ func _write_splats() -> void:
 		surface.call("set_blood_splats", positions, directions, data)
 
 
-func _attach_to_body(_car: Node) -> void:
+func _attach_to_body(_body: Node) -> void:
 	# Кровь и грязь смешиваются в единственном material_overlay кузова.
 	# Декали оставлены для стекла и дополнительных брызг.
 	pass

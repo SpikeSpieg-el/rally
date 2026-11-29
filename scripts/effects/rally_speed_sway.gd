@@ -62,15 +62,15 @@ static func lean_angle(lean: float, max_deg: float, amount: float) -> float:
 
 ## Кривая раскрытия FOV по скорости.
 ##
-## `ease` смешивает линейный рост с плавным S-профилем: до ~60 км/ч кадр
+## `ease_amount` смешивает линейный рост с плавным S-профилем: до ~60 км/ч кадр
 ## остаётся спокойным, а к максимуму FOV раскрывается быстрее. Так скорость
 ## чувствуется на трассе, но не «зумит» на каждой парковке.
-static func speed_fov_factor(speed_kmh: float, reference_kmh: float, ease: float = 0.0) -> float:
+static func speed_fov_factor(speed_kmh: float, reference_kmh: float, ease_amount: float = 0.0) -> float:
 	var linear: float = speed_weight(speed_kmh, 0.0, maxf(reference_kmh, 1.0))
-	if ease <= 0.0:
+	if ease_amount <= 0.0:
 		return linear
 	var smooth: float = linear * linear * (3.0 - 2.0 * linear)
-	return lerpf(linear, smooth, clampf(ease, 0.0, 1.0))
+	return lerpf(linear, smooth, clampf(ease_amount, 0.0, 1.0))
 
 
 ## Медленное «дыхание» камеры на скорости: один период, метры.

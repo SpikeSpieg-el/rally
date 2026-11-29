@@ -448,7 +448,7 @@ func _make_player(node_name: String) -> AudioStreamPlayer3D:
 	# Затухание по квадрату расстояния: из кабины мотор слышно близко,
 	# сзади — далеко и тихо. Обратная зависимость (как в Godot по умолчанию)
 	# на дистанции камеры почти не влияла, и звук был слишком громким.
-	player.attenuation_model = attenuation_model
+	player.attenuation_model = attenuation_model as AudioStreamPlayer3D.AttenuationModel
 	player.attenuation_filter_cutoff_hz = attenuation_lowpass_hz
 	player.attenuation_filter_db = attenuation_lowpass_db
 	player.max_polyphony = 1

@@ -1227,10 +1227,10 @@ func _refresh_canvas_if_changed() -> void:
 		return
 	var index: int = _track_board.focus_index
 	var track := config.get_track(index) as TrackType
-	var seed: int = track.generation_seed if track != null else 0
+	var gen_seed: int = track.generation_seed if track != null else 0
 	var current: Array = [
 		index, _track_panel.selected_weather, _track_panel.selected_profile,
-		_track_panel.selected_time, _track_panel.selected_transmission, seed,
+		_track_panel.selected_time, _track_panel.selected_transmission, gen_seed,
 	]
 	if current != _canvas_cache:
 		_update_canvas(index)

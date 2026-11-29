@@ -259,11 +259,11 @@ func _build_multimesh(k: int) -> void:
 func _refresh_node_xforms() -> void:
 	if not is_inside_tree():
 		return
-	var to_local := global_transform.affine_inverse()
+	var to_item := global_transform.affine_inverse()
 	for item in _items:
 		var node: Node3D = item["node"]
 		if is_instance_valid(node) and node.is_inside_tree():
-			item["xform"] = to_local * node.global_transform
+			item["xform"] = to_item * node.global_transform
 
 
 ## Датчики (разрушение включено) или твёрдые фигуры (выключено).
