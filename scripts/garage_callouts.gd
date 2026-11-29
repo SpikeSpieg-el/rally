@@ -486,8 +486,8 @@ func _draw() -> void:
 		var point: Vector2 = _screen[id]
 		if not active_part.is_empty():
 			if id == active_part:
-				var join := get_global_transform().affine_inverse() * focus_point
-				_draw_leader(point, join, join + Vector2(-elbow_length, 0.0), true)
+				var focus_join := get_global_transform().affine_inverse() * focus_point
+				_draw_leader(point, focus_join, focus_join + Vector2(-elbow_length, 0.0), true)
 			continue
 		var panel := _cards[id] as Control
 		if not panel.visible:

@@ -532,13 +532,13 @@ func _update_damage_visual(state: PhysicsDirectBodyState3D) -> void:
 	var best_impulse_dv := 0.0
 	for i in range(contacts):
 		var normal: Vector3 = state.get_contact_local_normal(i)
-		var point_world: Vector3 = state.get_contact_local_position(i)
-		var high: bool = (to_car * point_world).y > roof_y
+		var contact_world: Vector3 = state.get_contact_local_position(i)
+		var high: bool = (to_car * contact_world).y > roof_y
 		if absf(normal.y) > tuning.ground_normal_y and not high:
 			continue
 		# Нормаль разворачиваем внутрь кузова: от точки контакта к центру машины.
 		var into: Vector3 = normal
-		if into.dot(car_xform.origin - point_world) < 0.0:
+		if into.dot(car_xform.origin - contact_world) < 0.0:
 			into = -into
 		var impulse_dv := 0.0
 		if tuning.use_contact_impulse:
@@ -939,10 +939,10 @@ func apply_track_grip(grip_scale: float, rolling_scale: float, offroad_grip: flo
 
 
 ## Единый запрос контакта: накат/колея + существующие локальные скользкие зоны.
-func surface_contact(point: Vector3, grass: bool, load_ratio: float, slip: float, speed_mps: float, delta: float) -> Dictionary:
+func surface_contact(point: Vector3, grass: bool, load_ratio: float, slip: float, surface_speed_mps: float, delta: float) -> Dictionary:
 	var stage := get_parent()
 	if stage != null and stage.has_method("surface_contact"):
-		return stage.call("surface_contact", point, grass, load_ratio, slip, speed_mps, delta)
+		return stage.call("surface_contact", point, grass, load_ratio, slip, surface_speed_mps, delta)
 	return {"grip": 1.0, "rolling": 1.0, "depth": 0.0}
 
 
@@ -2012,7 +2012,7 @@ func base_camera_distance() -> float:
 
 ## Медленное «дыхание» камеры на скорости — волна ниже одного герца.
 ## Возвращает угол в радианах; на стоянке ровно ноль.
-func _speed_bob_pitch(feel: float) -> float:
+func _speed_bob_pitch(bob_weight: float) -> float:
 	var amount: float = Sway.speed_weight(speed_kmh, f().corner_lean_start_kmh, f().corner_lean_full_kmh)
 	var hz: float = f().high_speed_bob_hz
 	var amplitude: float = f().high_speed_bob_amplitude
@@ -2021,21 +2021,21 @@ func _speed_bob_pitch(feel: float) -> float:
 	# Метры «дыхания» переводим в угол через дистанцию: камера качается вокруг
 	# точки взгляда, а не сдвигается вбок.
 	var angle: float = Sway.float_bob(_feel_time, hz, amplitude) / base_camera_distance()
-	return angle * amount * feel
+	return angle * amount * bob_weight
 
 
 ## Отдача вида сзади: занос камеры и крен кузова идут от реального поворота.
 func _apply_chase_feel(active: bool = true) -> void:
-	var feel: float = _chase_feel_scale()
-	if not active or feel <= 0.0:
+	var feel_scale: float = _chase_feel_scale()
+	if not active or feel_scale <= 0.0:
 		return
-	active_camera.rotate_object_local(Vector3.UP, _feel_lean * feel)
-	active_camera.rotate_object_local(Vector3.FORWARD, _feel_roll * feel)
+	active_camera.rotate_object_local(Vector3.UP, _feel_lean * feel_scale)
+	active_camera.rotate_object_local(Vector3.FORWARD, _feel_roll * feel_scale)
 	var vertical: float = Sway.vertical_inertia(
 		-_feel_local_accel.y, f().vertical_inertia_gain, f().vertical_inertia_limit)
 	if not is_zero_approx(vertical):
-		active_camera.global_position += Vector3.UP * vertical * feel
-	var bob: float = _speed_bob_pitch(feel)
+		active_camera.global_position += Vector3.UP * vertical * feel_scale
+	var bob: float = _speed_bob_pitch(feel_scale)
 	if not is_zero_approx(bob):
 		active_camera.rotate_object_local(Vector3.RIGHT, bob)
 

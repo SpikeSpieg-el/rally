@@ -114,6 +114,8 @@ static func _build_adjacency(entry: Dictionary) -> void:
 	var offsets := PackedInt32Array()
 	offsets.resize(count + 1)
 	offsets.fill(0)
+	# Треугольники всегда кратны тройке индексов.
+	@warning_ignore("integer_division")
 	var tri_count := indices.size() / 3
 	for i in range(tri_count * 3):
 		offsets[indices[i] + 1] += 1
@@ -208,6 +210,8 @@ class Builder:
 		_edge_mid.clear()
 		var out := PackedInt32Array()
 		var any := false
+		# Треугольники всегда кратны тройке индексов.
+		@warning_ignore("integer_division")
 		var tri_count := indices.size() / 3
 		for t in range(tri_count):
 			var a := indices[t * 3]

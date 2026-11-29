@@ -210,6 +210,8 @@ func _build_controls_tab() -> void:
 	_device_gamepad_button.pressed.connect(_select_bindings_device.bind("gamepad"))
 	device_row.add_child(_device_gamepad_button)
 	_bindings_content = VBoxContainer.new()
+	# Половина целого отступа: дробные пиксели здесь не нужны.
+	@warning_ignore("integer_division")
 	_bindings_content.add_theme_constant_override("separation", maxi(1, theme_cfg().overlay_margin_vertical / 2))
 	content.add_child(_bindings_content)
 	_rebuild_bindings()

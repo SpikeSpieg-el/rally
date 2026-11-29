@@ -568,9 +568,9 @@ func regional_height(x: float, z: float) -> float:
 		var f := Vector2(x, z) / 96.0
 		var key := Vector2i(floori(f.x), floori(f.y))
 		var t: Vector2 = f - Vector2(key)
-		var top: float = lerpf(_regional_node(key), _regional_node(key + Vector2i(1, 0)), t.x)
-		var bottom: float = lerpf(_regional_node(key + Vector2i(0, 1)), _regional_node(key + Vector2i(1, 1)), t.x)
-		return lerpf(top, bottom, t.y)
+		var sparse_top: float = lerpf(_regional_node(key), _regional_node(key + Vector2i(1, 0)), t.x)
+		var sparse_bottom: float = lerpf(_regional_node(key + Vector2i(0, 1)), _regional_node(key + Vector2i(1, 1)), t.x)
+		return lerpf(sparse_top, sparse_bottom, t.y)
 	if regional.is_empty() or regional_cols < 2 or regional_rows < 2:
 		return height_at_along(along_road(x, z))
 	var fx: float = (x - regional_origin.x) / regional_cell

@@ -8,6 +8,8 @@ extends Resource
 @export var frames := PackedFloat32Array()
 
 func frame_count() -> int:
+	# Кадр записи — ровно 4 числа (valid() проверяет кратность 4).
+	@warning_ignore("integer_division")
 	return frames.size() / 4
 
 func valid() -> bool:
