@@ -12,35 +12,33 @@ material = SubResource("StandardMaterial3D_seat")
 radius = 0.04
 height = 0.08
 
-[node name="DriverXR" type="XROrigin3D"]
+[node name="DriverXR" type="XROrigin3D" unique_id=1399437874]
 script = ExtResource("1_rig")
 debug_settings = ExtResource("2_settings")
 
-[node name="HeadMount" type="Node3D" parent="."]
+[node name="HeadMount" type="Node3D" parent="." unique_id=1180715025]
 
-[node name="Headset" type="XRCamera3D" parent="HeadMount"]
-near = 0.05
+[node name="Headset" type="XRCamera3D" parent="HeadMount" unique_id=1011078828]
 far = 850.0
 
-[node name="Overlay" type="Label3D" parent="HeadMount/Headset"]
-position = Vector3(0, -0.32, -0.8)
-font_size = 32
+[node name="Overlay" type="Label3D" parent="HeadMount/Headset" unique_id=1322618892]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32, -0.8)
 pixel_size = 0.001
 no_depth_test = true
 
-[node name="DebugInfo" type="Label3D" parent="HeadMount/Headset"]
+[node name="DebugInfo" type="Label3D" parent="HeadMount/Headset" unique_id=683681175]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.42, -0.8)
 visible = false
-position = Vector3(0, -0.42, -0.8)
-font_size = 26
 pixel_size = 0.0008
 no_depth_test = true
+font_size = 26
 
-[node name="SeatDebug" type="MeshInstance3D" parent="."]
+[node name="SeatDebug" type="MeshInstance3D" parent="." unique_id=418388062]
 visible = false
 mesh = SubResource("SphereMesh_seat")
 
-[node name="Left" type="XRController3D" parent="."]
+[node name="Left" type="XRController3D" parent="." unique_id=1961974731]
 tracker = &"left_hand"
 
-[node name="Right" type="XRController3D" parent="."]
+[node name="Right" type="XRController3D" parent="." unique_id=1692351634]
 tracker = &"right_hand"

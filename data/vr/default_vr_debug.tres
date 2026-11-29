@@ -4,3 +4,5 @@
 
 [resource]
 script = ExtResource("1_settings")
+seat_offset = Vector3(0, -1.07, 0)
+render_scale = 0.75
