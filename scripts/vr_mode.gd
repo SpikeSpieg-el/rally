@@ -42,18 +42,29 @@ var left: XRController3D
 var right: XRController3D
 var overlay: Label3D
 var debug_info: Label3D
+var seat_marker: MeshInstance3D
 var lobby: Node3D
 var stage: Node3D
 var car: RallyCar
 var _pressed: Dictionary = {}
 var _session_signals := false
-var _seat_calibrated := false
 var _default_physics_ticks := 120
 var _debug_accum := 0.0
+## Посадка водителя: SETTLING — ждём устойчивую позу (или таймаут),
+## SEATED — зафиксирована по позе трекинга, LOCKED — жёсткая фиксация глаз
+## в маркере кабины (позиция шлема компенсируется целиком, каждый кадр).
+enum SeatState { SETTLING, SEATED, LOCKED }
+var _seat_state: SeatState = SeatState.SETTLING
+## Поза, по которой зафиксирована посадка (SEATED): mount считается от неё,
+## поэтому правка seat_offset в инспекторе применяется без перекалибровки.
+var _seat_locked_pose := Vector3.ZERO
 ## Поза, от которой копится окно устойчивости калибровки; ZERO — окна нет.
 var _settle_pose := Vector3.ZERO
 ## Сколько секунд поза стоит на месте с начала окна устойчивости.
 var _settle_time := 0.0
+## Сколько секунд длится текущая попытка калибровки (с входа в SETTLING):
+## по нему работает запасной таймаут seat_calibration_timeout.
+var _settle_total := 0.0
 
 
 func _ready() -> void:
@@ -157,13 +168,12 @@ func _enter_current_scene() -> void:
 func _attach_race(scene: Node3D, race_car: RallyCar) -> void:
 	stage = scene
 	car = race_car
-	_seat_calibrated = false
-	_reset_seat_window()
+	_seat_reset()
 	if head_mount != null:
 		# Шлем трекается от пола: опускаем точку старта, чтобы глаза сели
 		# ровно в маркер кабины (± seat_offset из настроек). Уточняется по
-		# факту трекинга (_seat_calibrate) и кнопке рецентрирования шлема
-		# (_on_pose_recentered).
+		# факту трекинга (_update_seat), по запасному таймауту и кнопке
+		# рецентрирования шлема (_on_pose_recentered).
 		head_mount.position = _seat_initial_position()
 	car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
 
@@ -181,8 +191,7 @@ func _attach_lobby() -> void:
 	if head_mount != null:
 		# В лобби зритель стоит: снимаем посадочную поправку из кабины.
 		head_mount.position = Vector3.ZERO
-		_seat_calibrated = false
-		_reset_seat_window()
+		_seat_reset()
 	if (lobby == null or not is_instance_valid(lobby)) and ResourceLoader.exists(LOBBY_SCENE):
 		var packed := ResourceLoader.load(LOBBY_SCENE) as PackedScene
 		if packed != null:
@@ -279,6 +288,7 @@ func _bind_rig_nodes() -> void:
 	headset = rig.get_node_or_null("HeadMount/Headset") as XRCamera3D
 	overlay = rig.get_node_or_null("HeadMount/Headset/Overlay") as Label3D
 	debug_info = rig.get_node_or_null("HeadMount/Headset/DebugInfo") as Label3D
+	seat_marker = rig.get_node_or_null("SeatDebug") as MeshInstance3D
 	left = rig.get_node_or_null("Left") as XRController3D
 	right = rig.get_node_or_null("Right") as XRController3D
 
@@ -365,14 +375,19 @@ func _on_session_stopping() -> void:
 
 func _on_pose_recentered() -> void:
 	# Игрок рецентрировал шлем: калибруем посадку заново по свежей позе.
-	_seat_calibrated = false
-	_reset_seat_window()
+	_seat_reset()
 
 
-## Окно устойчивости калибровки начинается заново: смена сцены или рецентр.
-func _reset_seat_window() -> void:
+## Посадка начинается заново: смена сцены, рецентр шлема или правка режима
+## автокалибровки в инспекторе. Режим берём из текущих настроек: правка
+## применяются сразу, не дожидаясь следующего заезда.
+func _seat_reset() -> void:
+	_seat_state = SeatState.LOCKED if not s_settings().auto_seat_calibration \
+			else SeatState.SETTLING
+	_seat_locked_pose = Vector3.ZERO
 	_settle_pose = Vector3.ZERO
 	_settle_time = 0.0
+	_settle_total = 0.0
 
 
 func _process(delta: float) -> void:
@@ -404,7 +419,11 @@ func _process(delta: float) -> void:
 					Vector3.UP, deg_to_rad(s.seat_yaw_offset_deg))
 	if car.camera_mode != RallyCar.CameraMode.COCKPIT_1ST:
 		car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
-	_seat_calibrate(delta)
+	_update_seat(delta, s)
+	if seat_marker != null and is_instance_valid(seat_marker):
+		# Красный шар — точка, куда сели глаза (rig стоит в маркере кабины).
+		# Обновляем каждый кадр: правка seat_offset в инспекторе видна сразу.
+		seat_marker.position = s.seat_offset
 	var paused: bool = bool(stage.get("is_paused"))
 	if is_instance_valid(overlay):
 		var speed_text: String = s.overlay_speed_text % [roundi(car.speed_kmh), str(car.current_gear)]
@@ -447,51 +466,97 @@ func _update_debug_overlay(s: RallyVRDebugSettings, delta: float) -> void:
 	if interface != null:
 		refresh = interface.get_display_refresh_rate()
 		frame = interface.get_render_target_size()
-	var frame_status: String = s.debug_seat_done if _seat_calibrated else _seat_status(s)
+	var frame_status: String = _seat_status(s)
 	debug_info.text = s.overlay_debug_text % [
 		Engine.get_frames_per_second(), refresh, frame.x, frame.y, frame_status,
 	]
 
 
-## Статус калибровки посадки для панели отладки: ждём позу или копим окно.
+## Статус посадки для панели отладки: ждём позу, копим окно или уже сидим.
 func _seat_status(s: RallyVRDebugSettings) -> String:
+	if _seat_state != SeatState.SETTLING:
+		return s.debug_seat_done
 	if _settle_pose != Vector3.ZERO:
 		return s.debug_seat_settling
 	return s.debug_seat_wait
 
 
-## Приводим нейтральную позу головы к маркеру кабины: когда поза шлема
-## устоялась (простояла seat_settle_time на месте), сдвигаем mount на
-## встречную величину (и прибавляем seat_offset). У пассажира глаза оказываются
-## ровно там, где на ПК вид кокпита, плюс постоянная поправка из настроек.
-## Окно устойчивости обязательно: рантаймы вроде Virtual Desktop отдают первую
-## позу «разогревом» — одноразовая фиксация по маленькой позе сажала камеру
-## над кабиной, когда приходила настоящая высота трекинга.
-func _seat_calibrate(delta: float) -> void:
-	if _seat_calibrated or head_mount == null or headset == null:
+## Приводим нейтральную позу головы к маркеру кабины — каждый кадр, из
+## текущих настроек: правка «Посадки водителя» в инспекторе или в файле
+## ресурса применяется сразу, посреди заезда, без перезапуска.
+##
+## Три состояния (SeatState):
+##  - SETTLING (автокалибровка включена): mount держит стартовую высоту глаз,
+##    пока поза шлема не простоит seat_settle_time на месте. Окно обязательно:
+##    рантаймы вроде Virtual Desktop отдают первую позу «разогревом» —
+##    одноразовая фиксация по маленькой позе сажала камеру над кабиной
+##    («крыша» вместо первого лица). Если за seat_calibration_timeout
+##    устойчивой позы так и не было (езда, тряска), посадка фиксируется по
+##    текущей позе — глаза гарантированно в маркере кабины;
+##  - SEATED: mount = -зафиксированная поза + seat_offset, каждый кадр —
+##    правка seat_offset видна сразу, трекинг после фиксации естественный;
+##  - LOCKED (автокалибровка выключена): mount = -текущая поза + seat_offset
+##    каждый кадр — глаза ровно в маркере плюс seat_offset при любой кривой
+##    позе рантайма («крыша» и «подпол» невозможны), вращение головы работает.
+func _update_seat(delta: float, s: RallyVRDebugSettings) -> void:
+	if head_mount == null or headset == null:
 		return
-	var s := s_settings()
-	if not s.auto_seat_calibration:
-		# Фиксированная посадка: mount уже стоит на стартовой высоте глаз
-		# (плюс seat_offset) из _attach_race — фиксируем её без трекинга.
-		_seat_calibrated = true
-		return
-	var head_pose := headset.position
-	if head_pose.length() < s.seat_min_pose_length:
-		# Трекинг ещё не отдал позу — окно устойчивости не копим.
+	# Режим правится в инспекторе на лету — переключаем состояние сразу.
+	if not s.auto_seat_calibration and _seat_state != SeatState.LOCKED:
+		_seat_state = SeatState.LOCKED
+	elif s.auto_seat_calibration and _seat_state == SeatState.LOCKED:
+		_seat_state = SeatState.SETTLING
 		_settle_pose = Vector3.ZERO
-		return
-	if _settle_pose == Vector3.ZERO or head_pose.distance_to(_settle_pose) > s.seat_settle_tolerance:
-		# Поза поехала (разогрев рантайма, игрок двигается): окно заново.
-		_settle_pose = head_pose
 		_settle_time = 0.0
-		return
-	_settle_time += delta
-	if _settle_time < s.seat_settle_time:
-		return
-	head_mount.position = -head_pose + s.seat_offset
-	_seat_calibrated = true
-	_reset_seat_window()
+		_settle_total = 0.0
+	var head_pose := headset.position
+	match _seat_state:
+		SeatState.SETTLING:
+			_settle_total += delta
+			if s.seat_calibration_timeout > 0.0 \
+					and _settle_total >= s.seat_calibration_timeout:
+				# Устойчивой позы не дождались: садимся по тому, что отдал
+				# трекинг, — глаза всё равно оказываются в маркере кабины.
+				if head_pose.length() >= s.seat_min_pose_length:
+					_seat_lock_pose(head_pose)
+				else:
+					# Трекинга нет вовсе: жёсткая фиксация без трекинга.
+					_seat_state = SeatState.LOCKED
+			elif head_pose.length() < s.seat_min_pose_length:
+				# Трекинг ещё не отдал позу — окно устойчивости не копим.
+				_settle_pose = Vector3.ZERO
+			elif _settle_pose == Vector3.ZERO \
+					or head_pose.distance_to(_settle_pose) > s.seat_settle_tolerance:
+				# Поза поехала (разогрев рантайма, игрок двигается): окно заново.
+				_settle_pose = head_pose
+				_settle_time = 0.0
+			elif _settle_time + delta >= s.seat_settle_time:
+				_seat_lock_pose(head_pose)
+			else:
+				_settle_time += delta
+		_:
+			pass
+	# Применяем посадку каждый кадр из ТЕКУЩИХ настроек — правка seat_offset,
+	# режимов и таймаута в инспекторе видна сразу, включая кадр фиксации.
+	match _seat_state:
+		SeatState.LOCKED:
+			# Глаза ровно в маркере плюс seat_offset при любой кривой позе.
+			head_mount.position = -head_pose + s.seat_offset
+		SeatState.SEATED:
+			# Посадка зафиксирована по позе, трекинг дальше естественный.
+			head_mount.position = -_seat_locked_pose + s.seat_offset
+		SeatState.SETTLING:
+			# До калибровки mount держит стартовую высоту глаз из настроек.
+			head_mount.position = _seat_initial_position()
+
+
+## Фиксация посадки по позе: глаза встают в маркер кабины плюс seat_offset.
+func _seat_lock_pose(pose: Vector3) -> void:
+	_seat_locked_pose = pose
+	_seat_state = SeatState.SEATED
+	_settle_pose = Vector3.ZERO
+	_settle_time = 0.0
+	_settle_total = 0.0
 
 
 ## Стартовая поправка mount'а головы до первой калибровки: высота глаз из

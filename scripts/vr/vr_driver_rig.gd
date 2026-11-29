@@ -34,6 +34,14 @@ func _ready() -> void:
 	apply_settings()
 
 
+## Правка Debug Settings в инспекторе видна в сцене сразу, без запуска игры:
+## плашка, камера шлема и маркер посадки двигаются на глазах. @tool-узлы
+## обрабатываются редактором каждый кадр, поэтому сигналы ресурса не нужны.
+func _process(_delta: float) -> void:
+	if Engine.is_editor_hint():
+		apply_settings()
+
+
 ## Применяем настройки к узлам rig'а. Вызывается из vr_mode.gd при старте VR
 ## и из редактора при правке ресурса.
 func apply_settings() -> void:
@@ -55,3 +63,7 @@ func apply_settings() -> void:
 	var marker_node := get_node_or_null("SeatDebug") as MeshInstance3D
 	if marker_node != null:
 		marker_node.visible = s.debug_seat_marker
+		# Маркер показывает точку, куда сядут глаза. В заезде rig стоит в
+		# маркере кабины (CamCockpit), значит глаза = rig + seat_offset:
+		# правка offset видна и в сцене редактора, и из-под шлема.
+		marker_node.position = s.seat_offset
