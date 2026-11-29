@@ -1,43 +1,106 @@
 [gd_scene format=3 uid="uid://cup8xomio23wb"]
 
-[sub_resource type="StandardMaterial3D" id="Mat_PawPad"]
-albedo_color = Color(0.82, 0.48, 0.24, 1)
-roughness = 0.6
+[sub_resource type="StandardMaterial3D" id="Mat_Metal"]
+albedo_color = Color(0.95, 0.78, 0.42, 1)
+metallic = 0.9
+roughness = 0.25
 
-[sub_resource type="SphereMesh" id="SphereMesh_Paw"]
-radius = 0.025
-height = 0.05
+[sub_resource type="TorusMesh" id="TorusMesh_Eyelet"]
+material = SubResource("Mat_Metal")
+inner_radius = 0.0045
+outer_radius = 0.0075
+rings = 16
+ring_segments = 10
+
+[sub_resource type="CylinderMesh" id="CylMesh_Collar"]
+material = SubResource("Mat_Metal")
+top_radius = 0.004
+bottom_radius = 0.0055
+height = 0.01
+radial_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="Mat_PawFur"]
+albedo_color = Color(0.76, 0.44, 0.22, 1)
+roughness = 0.82
+
+[sub_resource type="SphereMesh" id="SphereMesh_Base"]
+material = SubResource("Mat_PawFur")
+radius = 0.032
+height = 0.064
+radial_segments = 18
+rings = 10
+
+[sub_resource type="SphereMesh" id="SphereMesh_BaseToe"]
+material = SubResource("Mat_PawFur")
+radius = 0.0135
+height = 0.027
+radial_segments = 14
+rings = 8
+
+[sub_resource type="StandardMaterial3D" id="Mat_PawPad"]
+albedo_color = Color(0.96, 0.66, 0.62, 1)
+roughness = 0.48
+
+[sub_resource type="SphereMesh" id="SphereMesh_PadMain"]
+material = SubResource("Mat_PawPad")
+radius = 0.022
+height = 0.044
 radial_segments = 16
 rings = 8
 
-[sub_resource type="StandardMaterial3D" id="Mat_PawToe"]
-albedo_color = Color(0.95, 0.68, 0.6, 1)
-roughness = 0.6
+[sub_resource type="SphereMesh" id="SphereMesh_PadToe"]
+material = SubResource("Mat_PawPad")
+radius = 0.009
+height = 0.018
+radial_segments = 14
+rings = 8
 
-[node name="Лапка" type="Node3D" unique_id=741208811]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.031317703, 0)
+[node name="Лапка" type="Node3D" unique_id=379176858]
 
-[node name="Pad" type="MeshInstance3D" parent="." unique_id=1666170464]
-transform = Transform3D(1.35, 0, 0, 0, 1.1, 0, 0, 0, 0.75, 0, -0.012, 0)
-material_override = SubResource("Mat_PawPad")
-mesh = SubResource("SphereMesh_Paw")
+[node name="Eyelet" type="MeshInstance3D" parent="." unique_id=209731116]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.005, 0)
+mesh = SubResource("TorusMesh_Eyelet")
 
-[node name="ToeA" type="MeshInstance3D" parent="." unique_id=987814607]
-transform = Transform3D(0.62, 0, 0, 0, 0.62, 0, 0, 0, 0.62, -0.028, 0.028, 0)
-material_override = SubResource("Mat_PawToe")
-mesh = SubResource("SphereMesh_Paw")
+[node name="Collar" type="MeshInstance3D" parent="." unique_id=1807108254]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.013, 0)
+mesh = SubResource("CylMesh_Collar")
 
-[node name="ToeB" type="MeshInstance3D" parent="." unique_id=1696132152]
-transform = Transform3D(0.62, 0, 0, 0, 0.62, 0, 0, 0, 0.62, -0.0095, 0.041, 0)
-material_override = SubResource("Mat_PawToe")
-mesh = SubResource("SphereMesh_Paw")
+[node name="BaseMain" type="MeshInstance3D" parent="." unique_id=1544620694]
+transform = Transform3D(1.12, 0, 0, 0, 0.94, 0, 0, 0, 0.4, 0, -0.056, 0)
+mesh = SubResource("SphereMesh_Base")
 
-[node name="ToeC" type="MeshInstance3D" parent="." unique_id=297221811]
-transform = Transform3D(0.62, 0, 0, 0, 0.62, 0, 0, 0, 0.62, 0.0095, 0.041, 0)
-material_override = SubResource("Mat_PawToe")
-mesh = SubResource("SphereMesh_Paw")
+[node name="BaseToeA" type="MeshInstance3D" parent="." unique_id=1860503296]
+transform = Transform3D(0.94, -0.39, 0, 0.34, 1.08, 0, 0, 0, 0.65, -0.03, -0.035, 0)
+mesh = SubResource("SphereMesh_BaseToe")
 
-[node name="ToeD" type="MeshInstance3D" parent="." unique_id=1385720828]
-transform = Transform3D(0.62, 0, 0, 0, 0.62, 0, 0, 0, 0.62, 0.028, 0.028, 0)
-material_override = SubResource("Mat_PawToe")
-mesh = SubResource("SphereMesh_Paw")
+[node name="BaseToeB" type="MeshInstance3D" parent="." unique_id=675394563]
+transform = Transform3D(0.99, -0.14, 0, 0.12, 1.14, 0, 0, 0, 0.65, -0.011, -0.024, 0)
+mesh = SubResource("SphereMesh_BaseToe")
+
+[node name="BaseToeC" type="MeshInstance3D" parent="." unique_id=812456638]
+transform = Transform3D(0.99, 0.14, 0, -0.12, 1.14, 0, 0, 0, 0.65, 0.011, -0.024, 0)
+mesh = SubResource("SphereMesh_BaseToe")
+
+[node name="BaseToeD" type="MeshInstance3D" parent="." unique_id=1105170568]
+transform = Transform3D(0.94, 0.39, 0, -0.34, 1.08, 0, 0, 0, 0.65, 0.03, -0.035, 0)
+mesh = SubResource("SphereMesh_BaseToe")
+
+[node name="PadMain" type="MeshInstance3D" parent="." unique_id=331387076]
+transform = Transform3D(1.12, 0, 0, 0, 0.92, 0, 0, 0, 0.68, 0, -0.059, 0)
+mesh = SubResource("SphereMesh_PadMain")
+
+[node name="ToePadA" type="MeshInstance3D" parent="." unique_id=10885327]
+transform = Transform3D(0.893, -0.391, 0, 0.323, 1.081, 0, 0, 0, 1.12, -0.03, -0.035, 0)
+mesh = SubResource("SphereMesh_PadToe")
+
+[node name="ToePadB" type="MeshInstance3D" parent="." unique_id=1997986074]
+transform = Transform3D(0.942, -0.14, 0, 0.116, 1.141, 0, 0, 0, 1.12, -0.011, -0.024, 0)
+mesh = SubResource("SphereMesh_PadToe")
+
+[node name="ToePadC" type="MeshInstance3D" parent="." unique_id=253950895]
+transform = Transform3D(0.942, 0.14, 0, -0.116, 1.141, 0, 0, 0, 1.12, 0.011, -0.024, 0)
+mesh = SubResource("SphereMesh_PadToe")
+
+[node name="ToePadD" type="MeshInstance3D" parent="." unique_id=1747262118]
+transform = Transform3D(0.893, 0.391, 0, -0.323, 1.081, 0, 0, 0, 1.12, 0.03, -0.035, 0)
+mesh = SubResource("SphereMesh_PadToe")

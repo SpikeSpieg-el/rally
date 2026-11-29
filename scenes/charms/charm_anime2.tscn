@@ -1,0 +1,129 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Blade"]
+albedo_color = Color(0.18, 0.2, 0.25, 1)
+metallic = 0.92
+roughness = 0.22
+
+[sub_resource type="StandardMaterial3D" id="Mat_DarkSteel"]
+albedo_color = Color(0.12, 0.13, 0.16, 1)
+metallic = 0.85
+roughness = 0.32
+
+[sub_resource type="StandardMaterial3D" id="Mat_WrapWhite"]
+albedo_color = Color(0.94, 0.93, 0.89, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_RedAccent"]
+albedo_color = Color(0.88, 0.12, 0.16, 1)
+roughness = 0.55
+
+[sub_resource type="StandardMaterial3D" id="Mat_Gold"]
+albedo_color = Color(0.98, 0.78, 0.3, 1)
+metallic = 0.9
+roughness = 0.25
+
+[sub_resource type="TorusMesh" id="Torus_Ring"]
+material = SubResource("Mat_DarkSteel")
+inner_radius = 0.0065
+outer_radius = 0.0095
+rings = 24
+ring_segments = 12
+
+[sub_resource type="CylinderMesh" id="Cyl_Collar"]
+material = SubResource("Mat_DarkSteel")
+top_radius = 0.004
+bottom_radius = 0.0046
+height = 0.005
+radial_segments = 14
+
+[sub_resource type="CylinderMesh" id="Cyl_Handle"]
+material = SubResource("Mat_WrapWhite")
+top_radius = 0.0042
+bottom_radius = 0.0046
+height = 0.022
+radial_segments = 14
+
+[sub_resource type="TorusMesh" id="Torus_Wrap"]
+material = SubResource("Mat_RedAccent")
+inner_radius = 0.0038
+outer_radius = 0.0052
+rings = 16
+ring_segments = 8
+
+[sub_resource type="CylinderMesh" id="Cyl_Guard"]
+material = SubResource("Mat_DarkSteel")
+top_radius = 0.005
+bottom_radius = 0.0068
+height = 0.005
+radial_segments = 4
+
+[sub_resource type="CylinderMesh" id="Cyl_BladeTop"]
+material = SubResource("Mat_Blade")
+top_radius = 0.005
+bottom_radius = 0.0155
+height = 0.013
+radial_segments = 4
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Cyl_BladeTip"]
+material = SubResource("Mat_Blade")
+top_radius = 0.0155
+bottom_radius = 0.0005
+height = 0.032
+radial_segments = 4
+rings = 1
+
+[sub_resource type="BoxMesh" id="Box_Ribbon"]
+material = SubResource("Mat_RedAccent")
+size = Vector3(0.0048, 0.022, 0.0014)
+
+[sub_resource type="BoxMesh" id="Box_GoldStripe"]
+material = SubResource("Mat_Gold")
+size = Vector3(0.005, 0.0035, 0.0018)
+
+[node name="Кунай" type="Node3D"]
+
+[node name="PommelRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.007, 0)
+mesh = SubResource("Torus_Ring")
+
+[node name="PommelCollar" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.017, 0)
+mesh = SubResource("Cyl_Collar")
+
+[node name="Handle" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.029, 0)
+mesh = SubResource("Cyl_Handle")
+
+[node name="Wrap1" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.97, -0.242, 0, 0.242, 0.97, 0, 0, 0, 1, 0, -0.023, 0)
+mesh = SubResource("Torus_Wrap")
+
+[node name="Wrap2" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.97, -0.242, 0, 0.242, 0.97, 0, 0, 0, 1, 0, -0.029, 0)
+mesh = SubResource("Torus_Wrap")
+
+[node name="Wrap3" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.97, -0.242, 0, 0.242, 0.97, 0, 0, 0, 1, 0, -0.035, 0)
+mesh = SubResource("Torus_Wrap")
+
+[node name="Guard" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.55, 0, -0.041, 0)
+mesh = SubResource("Cyl_Guard")
+
+[node name="BladeUpper" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.34, 0, -0.049, 0)
+mesh = SubResource("Cyl_BladeTop")
+
+[node name="BladeTip" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.34, 0, -0.0715, 0)
+mesh = SubResource("Cyl_BladeTip")
+
+[node name="RibbonTag" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.97, -0.242, 0, 0.242, 0.97, 0, 0, 0, 1, 0.0115, -0.0185, 0)
+mesh = SubResource("Box_Ribbon")
+
+[node name="GoldStripe" type="MeshInstance3D" parent="RibbonTag"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.007, 0)
+mesh = SubResource("Box_GoldStripe")

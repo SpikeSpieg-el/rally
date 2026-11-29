@@ -20,6 +20,10 @@
 [ext_resource type="Texture2D" uid="uid://bpat508462y4d" path="res://textures/mitsubishi_emmision.png" id="16_emiss"]
 [ext_resource type="Material" uid="uid://dvqv1vrsmewed" path="res://fig1.tres" id="20_7x55j"]
 [ext_resource type="Texture2D" uid="uid://bsiy7rcgoweqc" path="res://a764159358f676060879fa987e39b609.jpg" id="20_he3tm"]
+[ext_resource type="PackedScene" path="res://scenes/charms/charm_race.tscn" id="24_dbuxc"]
+[ext_resource type="PackedScene" uid="uid://bp8vouksugnqb" path="res://scenes/charms/charm_tree.tscn" id="26_u1gwr"]
+[ext_resource type="PackedScene" path="res://scenes/charms/charm_anime1.tscn" id="27_u1gwr"]
+[ext_resource type="PackedScene" path="res://scenes/charms/charm_anime2.tscn" id="28_n04yh"]
 [ext_resource type="PackedScene" uid="uid://bmp6dd02ovdd4" path="res://scenes/charms/charm_dice.tscn" id="charm_dice"]
 [ext_resource type="PackedScene" uid="uid://cup8xomio23wb" path="res://scenes/charms/charm_paw.tscn" id="charm_paw"]
 [ext_resource type="PackedScene" uid="uid://bv7fm66gpsbw3" path="res://scenes/charms/charm_ring.tscn" id="charm_ring"]
@@ -1177,7 +1181,7 @@ mesh = SubResource("BoxMesh_rear_mirror_glass")
 [node name="CharmPivot" type="Node3D" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror" unique_id=1850801482 node_paths=PackedStringArray("charm_variants")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12432505, -0.04672873, -0.02054882)
 script = ExtResource("12_37cw1")
-charm_variants = [NodePath("robe/FigureHook"), NodePath("Кубик"), NodePath("Лапка"), NodePath("Кольцо")]
+charm_variants = [NodePath("robe/FigureHook"), NodePath("robe/Кубик"), NodePath("robe/Лапка"), NodePath("robe/Нитро"), NodePath("robe/Кольцо"), NodePath("robe/Ёлочка"), NodePath("robe/Тэру-тэру"), NodePath("robe/Кунай")]
 selected_charm = 1
 
 [node name="robe" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot" unique_id=1600033264]
@@ -1192,14 +1196,26 @@ transform = Transform3D(0.099, 0, 7.6484866e-08, 0, 0.12499994, 0, -2.2351742e-0
 material_override = ExtResource("20_7x55j")
 mesh = SubResource("BoxMesh_dmcip")
 
-[node name="Кубик" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot" unique_id=1102904607 instance=ExtResource("charm_dice")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.037, -0.09, 0.014)
+[node name="Кубик" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=507173470 instance=ExtResource("charm_dice")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.017193913, 0)
 
-[node name="Лапка" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot" unique_id=265042650 instance=ExtResource("charm_paw")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.037, -0.09, 0.014)
+[node name="Лапка" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=379176858 instance=ExtResource("charm_paw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.018345833, 0)
 
-[node name="Кольцо" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot" unique_id=31514782 instance=ExtResource("charm_ring")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.037, -0.09, 0.014)
+[node name="Нитро" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=81321076 instance=ExtResource("24_dbuxc")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.018166065, 0)
+
+[node name="Кольцо" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=773159777 instance=ExtResource("charm_ring")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, -0.01599598, 0)
+
+[node name="Ёлочка" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=842174340 instance=ExtResource("26_u1gwr")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01713872, 0)
+
+[node name="Тэру-тэру" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=1551810682 instance=ExtResource("27_u1gwr")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.018059611, 0)
+
+[node name="Кунай" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=698070452 instance=ExtResource("28_n04yh")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.015408516, 0)
 
 [node name="RoofPanel2" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/InteriorShell" unique_id=2115038823]
 transform = Transform3D(1, 0, 0, 0, 0.0073566064, 0.99997294, 0, -0.99997294, 0.0073566064, 0, 0.02076596, -0.86927736)

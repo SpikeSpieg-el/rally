@@ -1,0 +1,157 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Chrome"]
+albedo_color = Color(0.88, 0.9, 0.94, 1)
+metallic = 0.95
+roughness = 0.18
+
+[sub_resource type="StandardMaterial3D" id="Mat_BottleBlue"]
+albedo_color = Color(0.06, 0.36, 0.88, 1)
+metallic = 0.65
+roughness = 0.18
+clearcoat_enabled = true
+clearcoat = 1.0
+clearcoat_roughness = 0.08
+
+[sub_resource type="StandardMaterial3D" id="Mat_ValveRed"]
+albedo_color = Color(0.88, 0.12, 0.14, 1)
+metallic = 0.25
+roughness = 0.3
+
+[sub_resource type="StandardMaterial3D" id="Mat_LabelWhite"]
+albedo_color = Color(0.96, 0.96, 0.98, 1)
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Mat_StripeOrange"]
+albedo_color = Color(0.98, 0.38, 0.06, 1)
+roughness = 0.32
+emission_enabled = true
+emission = Color(0.98, 0.35, 0.05, 1)
+emission_energy_multiplier = 0.25
+
+[sub_resource type="StandardMaterial3D" id="Mat_GaugeFace"]
+albedo_color = Color(0.95, 0.97, 1, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(0.75, 0.9, 1, 1)
+emission_energy_multiplier = 0.45
+
+[sub_resource type="TorusMesh" id="Torus_Eyelet"]
+material = SubResource("Mat_Chrome")
+inner_radius = 0.0045
+outer_radius = 0.0075
+rings = 16
+ring_segments = 10
+
+[sub_resource type="TorusMesh" id="Torus_ValveWheel"]
+material = SubResource("Mat_ValveRed")
+inner_radius = 0.004
+outer_radius = 0.0075
+rings = 16
+ring_segments = 10
+
+[sub_resource type="CylinderMesh" id="Cyl_ValveStem"]
+material = SubResource("Mat_Chrome")
+top_radius = 0.0032
+bottom_radius = 0.0048
+height = 0.015
+radial_segments = 14
+
+[sub_resource type="CylinderMesh" id="Cyl_Nozzle"]
+material = SubResource("Mat_Chrome")
+top_radius = 0.0026
+bottom_radius = 0.0026
+height = 0.009
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="Cyl_GaugeRim"]
+material = SubResource("Mat_Chrome")
+top_radius = 0.0048
+bottom_radius = 0.0048
+height = 0.0035
+radial_segments = 14
+
+[sub_resource type="CylinderMesh" id="Cyl_GaugeFace"]
+material = SubResource("Mat_GaugeFace")
+top_radius = 0.0038
+bottom_radius = 0.0038
+height = 0.0042
+radial_segments = 14
+
+[sub_resource type="SphereMesh" id="Sphere_Cap"]
+material = SubResource("Mat_BottleBlue")
+radius = 0.015
+height = 0.03
+radial_segments = 20
+rings = 10
+
+[sub_resource type="CylinderMesh" id="Cyl_Body"]
+material = SubResource("Mat_BottleBlue")
+top_radius = 0.015
+bottom_radius = 0.015
+height = 0.044
+radial_segments = 20
+
+[sub_resource type="CylinderMesh" id="Cyl_Label"]
+material = SubResource("Mat_LabelWhite")
+top_radius = 0.0154
+bottom_radius = 0.0154
+height = 0.018
+radial_segments = 20
+
+[sub_resource type="CylinderMesh" id="Cyl_Stripe"]
+material = SubResource("Mat_StripeOrange")
+top_radius = 0.0156
+bottom_radius = 0.0156
+height = 0.003
+radial_segments = 20
+
+[node name="Нитро" type="Node3D"]
+
+[node name="Eyelet" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.005, 0)
+mesh = SubResource("Torus_Eyelet")
+
+[node name="ValveWheel" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.013, 0)
+mesh = SubResource("Torus_ValveWheel")
+
+[node name="ValveStem" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.019, 0)
+mesh = SubResource("Cyl_ValveStem")
+
+[node name="Nozzle" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0.006, -0.02, 0)
+mesh = SubResource("Cyl_Nozzle")
+
+[node name="GaugeRim" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -0.008, -0.02, 0)
+mesh = SubResource("Cyl_GaugeRim")
+
+[node name="GaugeFace" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -0.008, -0.02, 0)
+mesh = SubResource("Cyl_GaugeFace")
+
+[node name="Shoulder" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.72, 0, 0, 0, 1, 0, -0.036, 0)
+mesh = SubResource("Sphere_Cap")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.058, 0)
+mesh = SubResource("Cyl_Body")
+
+[node name="BottomCap" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.35, 0, 0, 0, 1, 0, -0.08, 0)
+mesh = SubResource("Sphere_Cap")
+
+[node name="LabelWhite" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.057, 0)
+mesh = SubResource("Cyl_Label")
+
+[node name="StripeTop" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.047, 0)
+mesh = SubResource("Cyl_Stripe")
+
+[node name="StripeBot" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.067, 0)
+mesh = SubResource("Cyl_Stripe")
