@@ -3,10 +3,10 @@
 [ext_resource type="Script" uid="uid://clc7p5cn82h55" path="res://scripts/vr_mode.gd" id="1_mode"]
 [ext_resource type="PackedScene" uid="uid://bvrdriver1rig" path="res://scenes/vr/vr_driver_rig.tscn" id="2_rig"]
 
-[node name="VRMode" type="Node"]
+[node name="VRMode" type="Node" unique_id=2042751107]
 script = ExtResource("1_mode")
 
-[node name="XRViewport" type="SubViewport" parent="."]
+[node name="XRViewport" type="SubViewport" parent="." unique_id=794264231]
 render_target_update_mode = 0
 
-[node name="DriverXR" parent="XRViewport" instance=ExtResource("2_rig")]
+[node name="DriverXR" parent="XRViewport" unique_id=130542767 instance=ExtResource("2_rig")]

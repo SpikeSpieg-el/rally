@@ -16,23 +16,6 @@ height = 0.08
 script = ExtResource("1_rig")
 debug_settings = ExtResource("2_settings")
 
-[node name="HeadMount" type="Node3D" parent="." unique_id=1180715025]
-
-[node name="Headset" type="XRCamera3D" parent="HeadMount" unique_id=1011078828]
-far = 850.0
-
-[node name="Overlay" type="Label3D" parent="HeadMount/Headset" unique_id=1322618892]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32, -0.8)
-pixel_size = 0.001
-no_depth_test = true
-
-[node name="DebugInfo" type="Label3D" parent="HeadMount/Headset" unique_id=683681175]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.42, -0.8)
-visible = false
-pixel_size = 0.0008
-no_depth_test = true
-font_size = 26
-
 [node name="SeatDebug" type="MeshInstance3D" parent="." unique_id=418388062]
 visible = false
 mesh = SubResource("SphereMesh_seat")
@@ -42,3 +25,18 @@ tracker = &"left_hand"
 
 [node name="Right" type="XRController3D" parent="." unique_id=1692351634]
 tracker = &"right_hand"
+
+[node name="Headset" type="XRCamera3D" parent="." unique_id=1011078828]
+far = 850.0
+
+[node name="Overlay" type="Label3D" parent="Headset" unique_id=1322618892]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32, -0.8)
+pixel_size = 0.001
+no_depth_test = true
+
+[node name="DebugInfo" type="Label3D" parent="Headset" unique_id=683681175]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.42, -0.8)
+visible = false
+pixel_size = 0.0008
+no_depth_test = true
+font_size = 26
