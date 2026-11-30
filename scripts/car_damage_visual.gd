@@ -512,6 +512,29 @@ static func _rest_bounds(rest: PackedVector3Array) -> AABB:
 	return bounds
 
 
+## Расстояние от точки до AABB: ноль, если точка внутри коробки.
+## У AABB в Godot нет метода distance_to(), поэтому считаем по осям руками.
+static func _bounds_distance(bounds: AABB, point: Vector3) -> float:
+	var lo := bounds.position
+	var hi := bounds.end
+	var dx := 0.0
+	var dy := 0.0
+	var dz := 0.0
+	if point.x < lo.x:
+		dx = lo.x - point.x
+	elif point.x > hi.x:
+		dx = point.x - hi.x
+	if point.y < lo.y:
+		dy = lo.y - point.y
+	elif point.y > hi.y:
+		dy = point.y - hi.y
+	if point.z < lo.z:
+		dz = lo.z - point.z
+	elif point.z > hi.z:
+		dz = point.z - hi.z
+	return Vector3(dx, dy, dz).length()
+
+
 func _compute_bounds() -> void:
 	var first := true
 	_bounds = AABB()
@@ -539,6 +562,9 @@ func _find_surface(point: Vector3, push: Vector3, radius: float, search: float) 
 	var nearest := Vector3.ZERO
 	var nearest_d2 := INF
 	var reach: float = search + radius
+	# Границы поверхности посчитаны по исходным вершинам, а ищутся уже
+	# смятые (offsets) — запас на предельное смещение вершины.
+	var slack: float = cfg().max_vertex_offset_m
 	for panel in _panels:
 		_refresh_rest(panel)
 		for surf in panel["surfaces"]:
@@ -546,7 +572,7 @@ func _find_surface(point: Vector3, push: Vector3, radius: float, search: float) 
 			# пропускаем перебор тысяч вершин (фриз в кадре удара).
 			if surf.has("bounds"):
 				var surf_bounds: AABB = surf["bounds"]
-				if surf_bounds.distance_to(point) > reach:
+				if _bounds_distance(surf_bounds, point) > reach + slack:
 					continue
 			var rest: PackedVector3Array = surf["rest"]
 			var offsets: PackedVector3Array = surf["offsets"]
@@ -595,6 +621,9 @@ func _deform(center: Vector3, push: Vector3, radius: float, depth: float, tuning
 	var max_offset := tuning.max_vertex_offset_m
 	var deepest := 0.0
 	var bound: float = sqrt(shape.bound2)
+	# Границы поверхности — по исходным вершинам, а поле вмятины работает
+	# по уже смятым (rest + offsets): запас на предельное смещение вершины.
+	var slack: float = max_offset
 	for panel in _panels:
 		var inst := panel["inst"] as MeshInstance3D
 		if inst == null or not is_instance_valid(inst):
@@ -605,7 +634,7 @@ func _deform(center: Vector3, push: Vector3, radius: float, depth: float, tuning
 			# Поверхность дальше поля вмятины: перебор вершин не нужен.
 			if surf.has("bounds"):
 				var surf_bounds: AABB = surf["bounds"]
-				if surf_bounds.distance_to(center) > bound:
+				if _bounds_distance(surf_bounds, center) > bound + slack:
 					continue
 			var rest: PackedVector3Array = surf["rest"]
 			var offsets: PackedVector3Array = surf["offsets"]

@@ -40,6 +40,28 @@ EXPECTED = {
 # поэтому сверять его с EXPECTED нельзя.
 SKIP_METHODS = {'grow_side', 'grow_individual', 'abs'}
 
+# Полные списки методов встроенных типов-коробок (Godot 4.7). Метода, которого
+# у типа нет, в Godot не существует: `aabb.distance_to(point)` — ошибка
+# разбора, файл не грузится вовсе, и никакой gdparse её не видит.
+# Списки взяты из class reference (docs.godotengine.org, stable).
+BOX_METHODS = {
+    'AABB': {
+        'abs', 'encloses', 'expand', 'get_center', 'get_endpoint',
+        'get_longest_axis', 'get_longest_axis_index', 'get_longest_axis_size',
+        'get_shortest_axis', 'get_shortest_axis_index', 'get_shortest_axis_size',
+        'get_support', 'get_volume', 'grow', 'has_point', 'has_surface',
+        'has_volume', 'intersection', 'intersects', 'intersects_plane',
+        'intersects_ray', 'intersects_segment', 'is_equal_approx', 'is_finite',
+        'merge',
+    },
+    'Rect2': {
+        'abs', 'encloses', 'expand', 'get_area', 'get_center', 'get_support',
+        'grow', 'grow_individual', 'grow_side', 'has_area', 'has_point',
+        'has_volume', 'intersection', 'intersects', 'is_equal_approx',
+        'is_finite', 'merge',
+    },
+}
+
 # Из чего складывается тип: имя -> тип, где имя может быть полем, локальной
 # переменной или параметром. Ключи повторяются для разных функций, поэтому
 # таблица строится на функцию, а не на файл.
@@ -220,9 +242,8 @@ def _receiver_before(line, dot_position):
     return line[start:end].strip()
 
 
-def check_file(text):
-    """Все подозрительные вызовы в файле: (строка, метод, тип аргумента)."""
-    problems = []
+def _scoped_lines(text):
+    """Построчно: (номер строки, код строки, область видимости на ней)."""
     class_scope = Scope()
     # Поля класса: и явные (`var p: Vector3`), и выведенные (`var p := Vector3()`).
     for line in text.split('\n'):
@@ -261,7 +282,19 @@ def check_file(text):
             kind = scope.typeof(inferred.group(2))
             if kind:
                 scope.types[inferred.group(1)] = kind
+            else:
+                # Локальная переменная затеняет поле класса: тип неизвестен —
+                # значит, поле с таким именем больше не про нас. Иначе
+                # `var box := VBoxContainer.new()` в функции выглядел бы как
+                # поле `var box: AABB` и давал бы ложные срабатывания.
+                scope.types.pop(inferred.group(1), None)
+        yield number, line, scope
 
+
+def check_file(text):
+    """Все подозрительные вызовы в файле: (строка, метод, тип аргумента)."""
+    problems = []
+    for number, line, scope in _scoped_lines(text):
         for method in SHARED_METHODS:
             for call in re.finditer(r'\.' + method + r'\(', line):
                 if method in SKIP_METHODS:
@@ -299,4 +332,28 @@ def check_file(text):
             kind = scope.typeof(assignment.group(2))
             if kind:
                 scope.types[assignment.group(1)] = kind
+    return problems
+
+
+def check_missing_methods(text):
+    """Вызовы методов, которых нет у типа получателя: (строка, метод, тип).
+
+    Отдельная проверка от check_file: там сверяются ТИПЫ аргументов, здесь —
+    само существование метода. У AABB нет `distance_to()` (есть has_point,
+    expand, get_center), а у Rect2 — `get_endpoint()`: такой вызов Godot
+    считает ошибкой разбора и не грузит файл вовсе. Списки методов — в
+    BOX_METHODS.
+    """
+    problems = []
+    for number, line, scope in _scoped_lines(text):
+        for call in re.finditer(r'\.([A-Za-z_]\w*)\s*\(', line):
+            method = call.group(1)
+            receiver = _receiver_before(line, call.start())
+            owner = scope.typeof(receiver)
+            allowed = BOX_METHODS.get(owner)
+            if not allowed:
+                continue
+            if method in allowed:
+                continue
+            problems.append((number, method, owner))
     return problems

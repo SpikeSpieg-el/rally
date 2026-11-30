@@ -122,13 +122,28 @@ class ImpactFreezeTest(unittest.TestCase):
 
 
 class DamageVisualFreezeTest(unittest.TestCase):
+    def setUp(self):
+        self.source = read("scripts/car_damage_visual.gd")
+
     def test_surface_bounds_cull_far_panels(self):
-        source = read("scripts/car_damage_visual.gd")
-        self.assertIn("static func _rest_bounds(", source)
-        find_surface = block(source, "func _find_surface(")
+        self.assertIn("static func _rest_bounds(", self.source)
+        find_surface = block(self.source, "func _find_surface(")
         self.assertIn('surf.has("bounds")', find_surface)
-        deform = block(source, "func _deform(")
+        deform = block(self.source, "func _deform(")
         self.assertIn('surf.has("bounds")', deform)
+
+    def test_aabb_has_no_distance_to_method(self):
+        # У AABB в Godot нет distance_to(): есть has_point, expand, get_center.
+        # Такой вызов — ошибка разбора, файл не грузится вовсе, сцена падает.
+        # Расстояние до коробки считаем своей функцией.
+        self.assertIn("static func _bounds_distance(", self.source)
+        find_surface = block(self.source, "func _find_surface(")
+        deform = block(self.source, "func _deform(")
+        self.assertIn("_bounds_distance(", find_surface)
+        self.assertIn("_bounds_distance(", deform)
+        for chunk in (find_surface, deform):
+            self.assertNotIn("distance_to(", code_only(chunk),
+                             "AABB.distance_to() в Godot не существует")
 
 
 if __name__ == "__main__":
