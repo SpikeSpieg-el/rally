@@ -2,10 +2,24 @@
 
 [ext_resource type="Script" uid="uid://bvrdebug2rig" path="res://scripts/vr/vr_driver_rig.gd" id="1_rig"]
 [ext_resource type="Resource" uid="uid://bvrdebug3tres" path="res://data/vr/default_vr_debug.tres" id="2_settings"]
+[ext_resource type="PackedScene" path="res://scenes/vr/menu/vr_menu_panel.tscn" id="3_menu"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_seat"]
 shading_mode = 0
 albedo_color = Color(1, 0.3, 0.1, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pointer"]
+shading_mode = 0
+albedo_color = Color(0.3, 0.9, 1, 0.85)
+transparency = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pointer"]
+material = SubResource("StandardMaterial3D_pointer")
+top_radius = 0.003
+bottom_radius = 0.003
+height = 1.0
+radial_segments = 8
+rings = 1
 
 [sub_resource type="SphereMesh" id="SphereMesh_seat"]
 material = SubResource("StandardMaterial3D_seat")
@@ -20,6 +34,8 @@ debug_settings = ExtResource("2_settings")
 
 [node name="Headset" type="XRCamera3D" parent="HeadMount" unique_id=1011078828]
 far = 850.0
+
+[node name="MenuPanel" parent="HeadMount/Headset" instance=ExtResource("3_menu")]
 
 [node name="Overlay" type="Label3D" parent="HeadMount/Headset" unique_id=1322618892]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32, -0.8)
@@ -40,5 +56,13 @@ mesh = SubResource("SphereMesh_seat")
 [node name="Left" type="XRController3D" parent="." unique_id=1961974731]
 tracker = &"left_hand"
 
+[node name="Pointer" type="MeshInstance3D" parent="Left"]
+visible = false
+mesh = SubResource("CylinderMesh_pointer")
+
 [node name="Right" type="XRController3D" parent="." unique_id=1692351634]
 tracker = &"right_hand"
+
+[node name="Pointer" type="MeshInstance3D" parent="Right"]
+visible = false
+mesh = SubResource("CylinderMesh_pointer")

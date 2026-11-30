@@ -1,0 +1,99 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vr/vr_menu/vr_screen_main.gd" id="1_screen"]
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_screen")
+back_screen = &""
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.06, 0.08, 0.94)
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = 32.0
+offset_right = -48.0
+offset_bottom = -32.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Column"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 44
+text = "RALLY — МЕНЮ В ШЛЕМЕ"
+horizontal_alignment = 1
+
+[node name="LobbyBox" type="VBoxContainer" parent="Column"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="GarageButton" type="Button" parent="Column/LobbyBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+theme_override_font_sizes/font_size = 32
+text = "ГАРАЖ"
+
+[node name="TrackButton" type="Button" parent="Column/LobbyBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+theme_override_font_sizes/font_size = 32
+text = "ТРАССА И УСЛОВИЯ"
+
+[node name="StartButton" type="Button" parent="Column/LobbyBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+theme_override_font_sizes/font_size = 32
+text = "НА СТАРТ"
+
+[node name="ExitButton" type="Button" parent="Column/LobbyBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+theme_override_font_sizes/font_size = 32
+text = "ВЫХОД ИЗ VR"
+
+[node name="RaceBox" type="VBoxContainer" parent="Column"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ResumeButton" type="Button" parent="Column/RaceBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+theme_override_font_sizes/font_size = 32
+text = "ПРОДОЛЖИТЬ"
+
+[node name="RestartButton" type="Button" parent="Column/RaceBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+theme_override_font_sizes/font_size = 32
+text = "РЕСТАРТ"
+
+[node name="MainMenuButton" type="Button" parent="Column/RaceBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+theme_override_font_sizes/font_size = 32
+text = "В ГЛАВНОЕ МЕНЮ"
+
+[node name="HintLabel" type="Label" parent="Column"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+

@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vr/vr_menu/vr_menu_panel.gd" id="1_panel"]
+[ext_resource type="PackedScene" path="res://scenes/vr/menu/vr_screen_main.tscn" id="2_main"]
+[ext_resource type="PackedScene" path="res://scenes/vr/menu/vr_screen_garage.tscn" id="3_garage"]
+[ext_resource type="PackedScene" path="res://scenes/vr/menu/vr_screen_track.tscn" id="4_track"]
+[ext_resource type="PackedScene" path="res://scenes/vr/menu/vr_screen_start.tscn" id="5_start"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_panel"]
+size = Vector2(1.2, 0.675)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_panel"]
+shading_mode = 0
+albedo_color = Color(1, 1, 1, 1)
+
+[node name="MenuPanel" type="Node3D"]
+script = ExtResource("1_panel")
+main_screen = ExtResource("2_main")
+garage_screen = ExtResource("3_garage")
+track_screen = ExtResource("4_track")
+start_screen = ExtResource("5_start")
+
+[node name="Quad" type="MeshInstance3D" parent="."]
+mesh = SubResource("QuadMesh_panel")
+material_override = SubResource("StandardMaterial3D_panel")
+
+[node name="Screen" type="SubViewport" parent="."]
+disable_3d = true
+size = Vector2i(1280, 720)
+render_target_update_mode = 0
+transparent_bg = false

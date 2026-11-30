@@ -761,6 +761,168 @@ def _infer_from_variant(rel, lines):
     return errors
 
 
+# ---------------------------------------------------------------- VR-меню
+# Игровое меню в шлеме: панель, четыре экрана (main → garage → track → start),
+# ресурс настроек и связка с ригом. Всё сверяется по тексту сцен и скриптов.
+
+VR_MENU_DIR = "scripts/vr/vr_menu"
+VR_MENU_SCENES = "scenes/vr/menu"
+VR_MENU_SETTINGS_SCRIPT = "scripts/data/vr_menu_settings.gd"
+VR_MENU_SETTINGS_RES = "data/vr/default_vr_menu.tres"
+VR_MENU_BASE = "scripts/vr/vr_menu/vr_menu_screen.gd"
+VR_MENU_PANEL_SCRIPT = "scripts/vr/vr_menu/vr_menu_panel.gd"
+VR_MENU_PANEL_SCENE = "scenes/vr/menu/vr_menu_panel.tscn"
+VR_RIG_SCENE = "scenes/vr/vr_driver_rig.tscn"
+VR_MODE_SCRIPT = "scripts/vr_mode.gd"
+GAME_STATE_SCRIPT = "scripts/game_state.gd"
+VR_MENU_SCREENS = ("main", "garage", "track", "start")
+
+NODE_HEADER = re.compile(r'^\[node\s+name="([^"]+)"(.*)\]\s*$')
+PARENT_ATTR = re.compile(r'\bparent="([^"]*)"')
+ONREADY_PATH = re.compile(r'@onready\s+var\s+\w+\s*:\s*[\w.]+\s*=\s*\$([\w/]+)')
+GAME_CALL = re.compile(r'\b(?:_game_call|game_call)\(\s*"(\w+)"')
+# Экраны передают имена методов строками (_step.bind("select_track", …)).
+GAME_METHOD_LITERAL = re.compile(r'"((?:select|get)_\w+|\w+_count|start_race|restart_race|goto_menu|clear_marathon)"')
+SETTINGS_DECL = re.compile(r'^(?:@export\w*(?:\([^)]*\))?\s+)?(?:var|const|func)\s+(\w+)', re.M)
+SETTINGS_USE = re.compile(r'\b(?:settings|_cfg|menu_settings)\.(\w+)')
+GAME_FUNC = re.compile(r'^func\s+(\w+)\s*\(', re.M)
+
+
+def _read_optional(rel):
+    path = os.path.join(ROOT, rel)
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _scene_node_paths(text):
+    """Пути узлов сцены относительно корня: «.», «Column», «Column/LobbyBox», …"""
+    paths = {}
+    for line in text.split("\n"):
+        hit = NODE_HEADER.match(line.strip())
+        if not hit:
+            continue
+        name, attrs = hit.group(1), hit.group(2)
+        parent = PARENT_ATTR.search(attrs)
+        if parent is None:
+            full = "."
+        elif parent.group(1) == ".":
+            full = name
+        else:
+            full = parent.group(1) + "/" + name
+        paths[full] = attrs
+    return paths
+
+
+def _tscn_root_type(text):
+    for line in text.split("\n"):
+        hit = NODE_HEADER.match(line.strip())
+        if hit:
+            kind = re.search(r'\btype="([^"]+)"', hit.group(2))
+            return kind.group(1) if kind else ""
+    return ""
+
+
+def check_vr_menu():
+    """Игровое меню в шлеме: файлы, узлы экранов, связка с ригом и RallyGame."""
+    errors = []
+    required = [
+        VR_MENU_SETTINGS_SCRIPT, VR_MENU_SETTINGS_RES, VR_MENU_BASE,
+        VR_MENU_PANEL_SCRIPT, VR_MENU_PANEL_SCENE, VR_RIG_SCENE,
+    ]
+    for screen in VR_MENU_SCREENS:
+        required.append("%s/vr_screen_%s.gd" % (VR_MENU_DIR, screen))
+        required.append("%s/vr_screen_%s.tscn" % (VR_MENU_SCENES, screen))
+    for rel in required:
+        if _read_optional(rel) is None:
+            errors.append("%s: нет файла VR-меню" % rel)
+    if errors:
+        return errors
+
+    # Ресурс настроек: скрипт и путь по умолчанию должны совпадать с кодом.
+    res_text = _read_optional(VR_MENU_SETTINGS_RES)
+    if VR_MENU_SETTINGS_SCRIPT.split("/")[-1] not in res_text:
+        errors.append("%s: скрипт ресурса не %s" % (VR_MENU_SETTINGS_RES, VR_MENU_SETTINGS_SCRIPT))
+    settings_src = _read_optional(VR_MENU_SETTINGS_SCRIPT)
+    declared = set(SETTINGS_DECL.findall(settings_src))
+    if not re.search(r'^const DEFAULT_PATH\s*:?=\s*"res://%s"' % re.escape(VR_MENU_SETTINGS_RES), settings_src, re.M):
+        errors.append("%s: DEFAULT_PATH не указывает на %s" % (VR_MENU_SETTINGS_SCRIPT, VR_MENU_SETTINGS_RES))
+
+    # Экраны: скрипт наследует базу, узлы из @onready есть в своей сцене.
+    for screen in VR_MENU_SCREENS:
+        script_rel = "%s/vr_screen_%s.gd" % (VR_MENU_DIR, screen)
+        scene_rel = "%s/vr_screen_%s.tscn" % (VR_MENU_SCENES, screen)
+        script = _read_optional(script_rel)
+        scene = _read_optional(scene_rel)
+        if 'extends "res://%s"' % VR_MENU_BASE not in script:
+            errors.append("%s: экран должен наследовать %s" % (script_rel, VR_MENU_BASE))
+        if _tscn_root_type(scene) != "Control":
+            errors.append("%s: корень экрана — Control" % scene_rel)
+        nodes = _scene_node_paths(scene)
+        for node_path in ONREADY_PATH.findall(script):
+            if node_path not in nodes:
+                errors.append("%s: нет узла %s в %s" % (script_rel, node_path, scene_rel))
+        for used in set(SETTINGS_USE.findall(script)):
+            if used not in declared:
+                errors.append("%s: поля %s нет в %s" % (script_rel, used, VR_MENU_SETTINGS_SCRIPT))
+
+    # Все экраны VR-меню и панель используют только существующие методы RallyGame.
+    game_src = _read_optional(GAME_STATE_SCRIPT)
+    game_funcs = set(GAME_FUNC.findall(game_src))
+    for screen in VR_MENU_SCREENS:
+        script_rel = "%s/vr_screen_%s.gd" % (VR_MENU_DIR, screen)
+        screen_src = _read_optional(script_rel)
+        for method in set(GAME_CALL.findall(screen_src)) | set(GAME_METHOD_LITERAL.findall(screen_src)):
+            if method not in game_funcs:
+                errors.append("%s: RallyGame.%s() не объявлена в %s" % (script_rel, method, GAME_STATE_SCRIPT))
+    panel_src = _read_optional(VR_MENU_PANEL_SCRIPT)
+    for method in set(GAME_CALL.findall(panel_src)) | set(GAME_METHOD_LITERAL.findall(panel_src)):
+        if method not in game_funcs:
+            errors.append("%s: RallyGame.%s() не объявлена в %s" % (VR_MENU_PANEL_SCRIPT, method, GAME_STATE_SCRIPT))
+    for used in set(SETTINGS_USE.findall(panel_src)):
+        if used not in declared:
+            errors.append("%s: поля %s нет в %s" % (VR_MENU_PANEL_SCRIPT, used, VR_MENU_SETTINGS_SCRIPT))
+
+    # Панель: квад и SubViewport, четыре экрана в инспекторе ведут на свои сцены.
+    panel_scene = _read_optional(VR_MENU_PANEL_SCENE)
+    panel_nodes = _scene_node_paths(panel_scene)
+    if 'type="MeshInstance3D"' not in panel_nodes.get("Quad", ""):
+        errors.append("%s: нет узла Quad (MeshInstance3D)" % VR_MENU_PANEL_SCENE)
+    if 'type="SubViewport"' not in panel_scene or "Screen" not in panel_nodes:
+        errors.append("%s: нет узла Screen (SubViewport)" % VR_MENU_PANEL_SCENE)
+    if VR_MENU_PANEL_SCRIPT.split("/")[-1] not in panel_scene:
+        errors.append("%s: корень не несёт %s" % (VR_MENU_PANEL_SCENE, VR_MENU_PANEL_SCRIPT))
+    for screen in VR_MENU_SCREENS:
+        export = "%s_screen" % screen
+        screen_scene = "res://%s/vr_screen_%s.tscn" % (VR_MENU_SCENES, screen)
+        if not re.search(r'^%s = ExtResource\("[^"]+"\)' % export, panel_scene, re.M):
+            errors.append("%s: поле %s не назначено" % (VR_MENU_PANEL_SCENE, export))
+        elif screen_scene not in panel_scene:
+            errors.append("%s: поле %s ведёт не на %s" % (VR_MENU_PANEL_SCENE, export, screen_scene))
+    # Каждая сцена экрана тянет свой скрипт — иначе экран не найдёт базу и узлы.
+    for screen in VR_MENU_SCREENS:
+        if "vr_screen_%s.gd" % screen not in (_read_optional("%s/vr_screen_%s.tscn" % (VR_MENU_SCENES, screen)) or ""):
+            errors.append("%s/vr_screen_%s.tscn: нет скрипта vr_screen_%s.gd" % (VR_MENU_SCENES, screen, screen))
+
+    # Риг: панель едет под головой, луч есть у обоих контроллеров.
+    rig = _read_optional(VR_RIG_SCENE)
+    if 'name="MenuPanel" parent="HeadMount/Headset"' not in rig or "vr_menu_panel.tscn" not in rig:
+        errors.append("%s: MenuPanel должен стоять под HeadMount/Headset и быть инстансом %s"
+                      % (VR_RIG_SCENE, VR_MENU_PANEL_SCENE))
+    for hand in ("Left", "Right"):
+        if 'name="Pointer" type="MeshInstance3D" parent="%s"' % hand not in rig:
+            errors.append("%s: у контроллера %s нет луча Pointer" % (VR_RIG_SCENE, hand))
+
+    # VR-режим: кнопка меню больше не ставит паузу напрямую — ею владеет панель.
+    vr_src = _read_optional(VR_MODE_SCRIPT)
+    if '_set_action(&"pause"' in vr_src:
+        errors.append("%s: кнопка меню не должна ставить паузу напрямую — её ведёт меню в шлеме" % VR_MODE_SCRIPT)
+    if "menu.bind_controllers(" not in vr_src:
+        errors.append("%s: меню не получает контроллеры (bind_controllers)" % VR_MODE_SCRIPT)
+    return errors
+
+
 def main():
     errors = (
         check_pulpits()
@@ -773,6 +935,7 @@ def main():
         + check_enum_assignments()
         + check_puff_size()
         + check_gdscript_strict()
+        + check_vr_menu()
     )
     if errors:
         for item in errors:

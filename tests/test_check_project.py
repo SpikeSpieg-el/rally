@@ -222,5 +222,57 @@ class InferFromVariantTest(unittest.TestCase):
         self.assertEqual(hits, [])
 
 
+class VRMenuCheckTest(unittest.TestCase):
+    """Игровое меню в шлеме: панель, экраны, риг и RallyGame сходятся.
+
+    Ломаем один вход за раз через подмену чтения файлов: проверка должна
+    находить каждую поломку и не ругаться на исправный репозиторий.
+    """
+
+    def _with_patched(self, path_fragment, transform):
+        original = CHECK._read_optional
+
+        def patched(rel):
+            text = original(rel)
+            if text is not None and path_fragment in rel:
+                text = transform(text)
+            return text
+
+        CHECK._read_optional = patched
+        self.addCleanup(setattr, CHECK, "_read_optional", original)
+        return CHECK.check_vr_menu()
+
+    def test_repository_vr_menu_is_consistent(self):
+        self.assertEqual(CHECK.check_vr_menu(), [])
+
+    def test_missing_onready_node_is_reported(self):
+        errors = self._with_patched(
+            "vr_screen_track.gd",
+            lambda text: text.replace("$Column/TimeRow/TimeLabel", "$Column/TimeRow/Missing"),
+        )
+        self.assertTrue(any("нет узла Column/TimeRow/Missing" in e for e in errors), errors)
+
+    def test_menu_panel_without_rig_mount_is_reported(self):
+        errors = self._with_patched(
+            "vr_driver_rig.tscn",
+            lambda text: text.replace('name="MenuPanel" parent="HeadMount/Headset"', 'name="MenuPanel" parent="HeadMount"'),
+        )
+        self.assertTrue(any("MenuPanel должен стоять под HeadMount/Headset" in e for e in errors), errors)
+
+    def test_menu_button_driving_pause_is_reported(self):
+        errors = self._with_patched(
+            "vr_mode.gd",
+            lambda text: text + '\n_set_action(&"pause", true, true)\n',
+        )
+        self.assertTrue(any("не должна ставить паузу напрямую" in e for e in errors), errors)
+
+    def test_unknown_game_method_is_reported(self):
+        errors = self._with_patched(
+            "vr_screen_track.gd",
+            lambda text: text.replace('"select_track"', '"select_trak"', 1),
+        )
+        self.assertTrue(any("RallyGame.select_trak()" in e for e in errors), errors)
+
+
 if __name__ == "__main__":
     unittest.main()
