@@ -788,21 +788,21 @@ func _configure_gevp() -> void:
 	vehicle_mass = 1230.0
 	# Смещение веса назад — меньше подрессорник под утюжком.
 	front_weight_distribution = 0.53
-	center_of_gravity_height_offset = -0.10
+	center_of_gravity_height_offset = -0.16
 	inertia_multiplier = 1.0
 
 	front_spring_length = 0.30
 	rear_spring_length = 0.32
 	front_resting_ratio = 0.55
 	rear_resting_ratio = 0.55
-	front_damping_ratio = 0.46
-	rear_damping_ratio = 0.52
+	front_damping_ratio = 0.56
+	rear_damping_ratio = 0.62
 	front_bump_damp_multiplier = 0.75
 	front_rebound_damp_multiplier = 1.35
 	rear_bump_damp_multiplier = 0.75
 	rear_rebound_damp_multiplier = 1.35
-	front_arb_ratio = 0.13
-	rear_arb_ratio = 0.10
+	front_arb_ratio = 0.20
+	rear_arb_ratio = 0.14
 	front_camber = 0.012
 	rear_camber = 0.012
 	front_toe = 0.003

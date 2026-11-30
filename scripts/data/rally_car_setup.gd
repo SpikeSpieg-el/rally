@@ -65,7 +65,7 @@ var torque_shape: int = TorqueShape.TURBO_PUNCH
 @export_group("Масса и баланс")
 @export_range(700.0, 2200.0, 1.0) var vehicle_mass: float = 1230.0
 @export_range(0.35, 0.70, 0.01) var front_weight_distribution: float = 0.53
-@export_range(-0.30, 0.30, 0.005) var center_of_gravity_height_offset: float = -0.10
+@export_range(-0.30, 0.30, 0.005) var center_of_gravity_height_offset: float = -0.16
 
 @export_group("Аэродинамика")
 ## Коэффициент лобового сопротивления Cx. Вместе с лобовой площадью задаёт
@@ -82,10 +82,10 @@ var torque_shape: int = TorqueShape.TURBO_PUNCH
 @export_range(0.10, 0.60, 0.005) var rear_spring_length: float = 0.32
 @export_range(0.30, 0.80, 0.01) var front_resting_ratio: float = 0.55
 @export_range(0.30, 0.80, 0.01) var rear_resting_ratio: float = 0.55
-@export_range(0.10, 1.20, 0.01) var front_damping_ratio: float = 0.46
-@export_range(0.10, 1.20, 0.01) var rear_damping_ratio: float = 0.52
-@export_range(0.0, 0.80, 0.01) var front_arb_ratio: float = 0.13
-@export_range(0.0, 0.80, 0.01) var rear_arb_ratio: float = 0.10
+@export_range(0.10, 1.20, 0.01) var front_damping_ratio: float = 0.56
+@export_range(0.10, 1.20, 0.01) var rear_damping_ratio: float = 0.62
+@export_range(0.0, 0.80, 0.01) var front_arb_ratio: float = 0.20
+@export_range(0.0, 0.80, 0.01) var rear_arb_ratio: float = 0.14
 @export_range(0.2, 2.5, 0.05) var bump_damp_multiplier: float = 0.75
 @export_range(0.2, 2.5, 0.05) var rebound_damp_multiplier: float = 1.35
 
