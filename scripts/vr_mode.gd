@@ -21,6 +21,8 @@
 ##  - все числа — посадка, камера шлема, зритель лобби, рендер и качество
 ##    картинки, плашка, пороги ввода, отладка — в ресурсе RallyVRDebugSettings,
 ##    файл data/vr/default_vr_debug.tres, поле **Debug Settings** узла DriverXR.
+## Игровое меню (главное, гараж, трасса, старт) — в шлеме: панель RallyVRMenuPanel
+## под головой, управление стиком, лучом и кнопками контроллера.
 extends Node
 
 signal mode_changed(enabled: bool)
@@ -46,7 +48,12 @@ var seat_marker: MeshInstance3D
 var lobby: Node3D
 var stage: Node3D
 var car: RallyCar
+## Игровое меню в шлеме (узел MenuPanel в риге): лобби — открыто, заезд — по кнопке меню.
+var menu: RallyVRMenuPanel
 var _pressed: Dictionary = {}
+## Сглаженная ориентация рига («корпус за машиной»): догоняет машину с ограничением.
+var _body_basis := Basis.IDENTITY
+var _body_ready := false
 var _session_signals := false
 var _default_physics_ticks := 120
 var _debug_accum := 0.0
@@ -123,6 +130,8 @@ func start() -> bool:
 
 func stop() -> void:
 	enabled = false
+	if menu != null:
+		menu.close()
 	_detach_race()
 	_detach_lobby()
 	requested = false
@@ -176,10 +185,14 @@ func _attach_race(scene: Node3D, race_car: RallyCar) -> void:
 		# нулевым. Иначе сдвиг mount в кадр не попадает и глаза остаются на
 		# высоте трекинга над маркером — «камера на крыше».
 		head_mount.position = Vector3.ZERO
+	if menu != null:
+		menu.set_race_mode(true)
 	if rig != null and race_car.cam_cockpit != null:
 		# Стартовая оценка до первого кадра _process: глаза на default_eye_height
 		# над маркером, дальше _update_seat уточняет по трекингу.
-		_drive_rig(race_car.cam_cockpit.global_transform)
+		# Корпус ставится сразу, без сглаживания: первый кадр заезда не догоняет.
+		_body_ready = false
+		_drive_rig(race_car.cam_cockpit.global_transform, 0.0)
 		rig.global_position = race_car.cam_cockpit.global_position \
 				+ rig.global_transform.basis * (s_settings().seat_offset - _seat_initial_pose())
 	if headset != null and is_instance_valid(headset):
@@ -217,6 +230,9 @@ func _attach_lobby() -> void:
 				_place_lobby_view.call_deferred()
 	if is_instance_valid(overlay):
 		overlay.text = s_settings().overlay_menu_text
+	if menu != null:
+		# В лобби меню в шлеме открыто всегда: без него выбрать нечего.
+		menu.set_race_mode(false)
 	if headset != null and is_instance_valid(headset):
 		# Лобби приносит свою кинематографичную камеру (menu_camera_director
 		# делает make_current в _ready) — она забирает current у XR-viewport'а.
@@ -305,6 +321,14 @@ func _bind_rig_nodes() -> void:
 	seat_marker = rig.get_node_or_null("SeatDebug") as MeshInstance3D
 	left = rig.get_node_or_null("Left") as XRController3D
 	right = rig.get_node_or_null("Right") as XRController3D
+	menu = rig.get_node_or_null("HeadMount/Headset/MenuPanel") as RallyVRMenuPanel
+	if menu != null:
+		menu.bind_controllers(left, right)
+		menu.opened.connect(_on_menu_toggled)
+		menu.closed.connect(_on_menu_toggled)
+		menu.exit_vr_requested.connect(_on_menu_exit_requested)
+	else:
+		push_error("VRMode: в scenes/vr/vr_driver_rig.tscn нет HeadMount/Headset/MenuPanel — меню в шлеме не откроется.")
 	if head_mount == null or headset == null:
 		# HeadMount — родитель Headset/Overlay/DebugInfo. Без него нет камеры
 		# шлема и плашки; посадка теперь живёт в риге (XROrigin3D), поэтому её
@@ -434,7 +458,7 @@ func _process(delta: float) -> void:
 	if marker == null:
 		return  # нестандартная машина без маркера кабины
 	var t := marker.global_transform
-	_drive_rig(t)
+	_drive_rig(t, delta)
 	if car.camera_mode != RallyCar.CameraMode.COCKPIT_1ST:
 		car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
 	_update_seat(delta, s, t.origin)
@@ -449,21 +473,21 @@ func _process(delta: float) -> void:
 		overlay.text = s.overlay_pause_text if paused else speed_text
 	_update_debug_overlay(s, delta)
 	# Godot's default OpenXR action map: triggers and primary thumbsticks.
-	# Inject actions so the existing driving physics, gearbox and pause logic
-	# continue to use the same input pipeline as keyboard/gamepad.
+	# Inject actions so the existing driving physics and gearbox keep using the
+	# same input pipeline as keyboard/gamepad. Открытое меню в шлеме (и пауза)
+	# гасит управление: стик двигает фокус меню, а не руль. Кнопку меню
+	# обрабатывает само меню (RallyVRMenuPanel): пауза заезда — его же.
 	if left == null or right == null:
 		return
+	var driving := not paused and not _menu_open()
 	var steer := left.get_vector2(&"primary").x if left.get_is_active() else 0.0
-	_set_action(&"steer_left", steer, steer > s.steer_deadzone and not paused)
-	_set_action(&"steer_right", -steer, steer < -s.steer_deadzone and not paused)
-	_set_action(&"throttle", right.get_float(&"trigger"), not paused)
-	_set_action(&"brake", left.get_float(&"trigger"), not paused)
-	_set_action(&"handbrake", left.is_button_pressed(&"grip_click"), not paused)
-	_set_action(&"shift_up", right.is_button_pressed(&"primary_click"), not paused)
-	_set_action(&"shift_down", left.is_button_pressed(&"primary_click"), not paused)
-	var pause_pressed := left.is_button_pressed(&"menu_button") \
-			or right.is_button_pressed(&"menu_button")
-	_set_action(&"pause", pause_pressed, true)
+	_set_action(&"steer_left", steer, steer > s.steer_deadzone and driving)
+	_set_action(&"steer_right", -steer, steer < -s.steer_deadzone and driving)
+	_set_action(&"throttle", right.get_float(&"trigger"), driving)
+	_set_action(&"brake", left.get_float(&"trigger"), driving)
+	_set_action(&"handbrake", left.is_button_pressed(&"grip_click"), driving)
+	_set_action(&"shift_up", right.is_button_pressed(&"primary_click"), driving)
+	_set_action(&"shift_down", left.is_button_pressed(&"primary_click"), driving)
 	# Head rotation is tracked; no artificial steering of the XR camera.
 
 
@@ -591,15 +615,46 @@ func _update_seat(delta: float, s: RallyVRDebugSettings, marker_origin: Vector3)
 			+ rig.global_transform.basis * (s.seat_offset - seat_pose)
 
 
-## Ставим риг в точку кабины и выравниваем по ходу машины: только рыскание,
-## без крена и тангажа — их в шлеме даёт голова. Именно этот трансформ OpenXR
-## берёт как XRServer.world_origin, поэтому он и задаёт кадр.
-func _drive_rig(marker_transform: Transform3D) -> void:
-	var basis := Basis.looking_at(_flat_forward(marker_transform), Vector3.UP)
+## Ставим риг в точку кабины и поворачиваем по машине. Курс (рыскание) — всегда.
+## Крен и тангаж кузова — «корпус за машиной»: лишь доля от реального наклона,
+## с пределом и сглаживанием (настройки «Корпус водителя»). Раньше риг брал
+## только горизонтальный курс, и при перевороте машина «вращалась вокруг
+## неподвижной головы»; полный крен без предела — укачивает, поэтому доля.
+## Голова трекается OpenXR поверх риг-трансформа и посадка не меняется: глаза
+## по-прежнему rig + поза = маркер + seat_offset (см. _update_seat).
+## Этот трансформ OpenXR берёт как XRServer.world_origin, поэтому он и задаёт кадр.
+func _drive_rig(marker_transform: Transform3D, delta: float) -> void:
 	var s := s_settings()
+	var course := Basis.looking_at(_flat_forward(marker_transform), Vector3.UP)
+	var frame := course
 	if s.seat_yaw_offset_deg != 0.0:
-		basis = basis.rotated(Vector3.UP, deg_to_rad(s.seat_yaw_offset_deg))
-	rig.global_transform = Transform3D(basis, marker_transform.origin)
+		frame = Basis(Vector3.UP, deg_to_rad(s.seat_yaw_offset_deg)) * course
+	var target := frame
+	if s.body_follow_enabled:
+		target = frame * _body_tilt(marker_transform.basis, course, s)
+	if not _body_ready or delta <= 0.0:
+		_body_basis = target
+		_body_ready = true
+	else:
+		var weight := 1.0 - exp(-s.body_follow_response * delta)
+		_body_basis = _body_basis.slerp(target, weight)
+	rig.global_transform = Transform3D(_body_basis.orthonormalized(), marker_transform.origin)
+
+
+## Доля крена и тангажа кузова относительно курса (course — горизонтальный базис
+## без наклона). Углы берём из направления «верха» и «носа» машины в системе
+## курса: atan2 не имеет особенности при перевороте, поэтому вверх ногами тоже
+## работает. Каждый угол умножается на долю из настроек и режется пределом.
+func _body_tilt(car_basis: Basis, course: Basis, s: RallyVRDebugSettings) -> Basis:
+	var local := course.inverse() * car_basis.orthonormalized()
+	var up_local := local.y
+	var nose_local := -local.z
+	var roll := atan2(-up_local.x, up_local.y)
+	var pitch := atan2(nose_local.y, -nose_local.z)
+	var limit := deg_to_rad(s.body_follow_max_deg)
+	var roll_out := clampf(roll * s.body_follow_roll, -limit, limit)
+	var pitch_out := clampf(pitch * s.body_follow_pitch, -limit, limit)
+	return Basis.from_euler(Vector3(pitch_out, 0.0, roll_out), Basis.EULER_ORDER_YXZ)
 
 
 ## Фиксация посадки по позе: глаза встают в маркер кабины плюс seat_offset.
@@ -615,6 +670,20 @@ func _seat_lock_pose(pose: Vector3) -> void:
 ## (seat_offset прибавляется отдельно при расчёте позиции рига).
 func _seat_initial_pose() -> Vector3:
 	return Vector3.UP * s_settings().default_eye_height
+
+
+func _menu_open() -> bool:
+	return menu != null and menu.is_open()
+
+
+## Меню открылось или закрылось: плашка скорости под ним не нужна.
+func _on_menu_toggled() -> void:
+	if is_instance_valid(overlay):
+		overlay.visible = not _menu_open()
+
+
+func _on_menu_exit_requested() -> void:
+	stop()
 
 
 func _set_action(action: StringName, value: Variant, allowed: bool) -> void:

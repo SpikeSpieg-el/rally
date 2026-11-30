@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vr/vr_menu/vr_screen_garage.gd" id="1_screen"]
+
+[node name="Garage" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_screen")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.06, 0.08, 0.94)
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = 32.0
+offset_right = -48.0
+offset_bottom = -32.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Column"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 44
+text = "ГАРАЖ"
+horizontal_alignment = 1
+
+[node name="VehicleRow" type="HBoxContainer" parent="Column"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="VehiclePrev" type="Button" parent="Column/VehicleRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(96, 72)
+theme_override_font_sizes/font_size = 40
+text = "‹"
+
+[node name="VehicleLabel" type="Label" parent="Column/VehicleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 36
+text = "—"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="VehicleNext" type="Button" parent="Column/VehicleRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(96, 72)
+theme_override_font_sizes/font_size = 40
+text = "›"
+
+[node name="SetupRow" type="HBoxContainer" parent="Column"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SetupPrev" type="Button" parent="Column/SetupRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(96, 72)
+theme_override_font_sizes/font_size = 40
+text = "‹"
+
+[node name="SetupLabel" type="Label" parent="Column/SetupRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 36
+text = "—"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="SetupNext" type="Button" parent="Column/SetupRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(96, 72)
+theme_override_font_sizes/font_size = 40
+text = "›"
+
+[node name="BackButton" type="Button" parent="Column"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+theme_override_font_sizes/font_size = 32
+text = "НАЗАД"
+

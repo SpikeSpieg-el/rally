@@ -60,6 +60,23 @@ const DEFAULT_PATH := "res://data/vr/default_vr_debug.tres"
 ## начавшимся (поза нулевая до первого кадра трекинга).
 @export_range(0.01, 1.0, 0.01, "suffix:m") var seat_min_pose_length: float = 0.05
 
+@export_group("Корпус водителя")
+## Корпус за машиной: риг поворачивается вместе с кузовом (крен и тангаж), а не
+## только по курсу. Выключено — прежнее поведение: горизонт в шлеме всегда
+## ровный и при перевороте машина «вращается вокруг неподвижной головы».
+## Голова трекается как раньше: 6DoF, посадка и взгляд в стороны не меняются.
+@export var body_follow_enabled: bool = true
+## Доля крена машины, которую получает водитель: 0 — горизонт всегда ровный,
+## 1 — полный крен. Меньше единицы — комфортнее: тело не уходит за машиной целиком.
+@export_range(0.0, 1.0, 0.01) var body_follow_roll: float = 0.5
+## Доля тангажа (наклон носа при разгоне и торможении).
+@export_range(0.0, 1.0, 0.01) var body_follow_pitch: float = 0.3
+## Предел наклона корпуса, градусы: сверх него корпус не поворачивается даже
+## при переворотах — горизонт не уходит дальше этого угла.
+@export_range(0.0, 90.0, 0.5, "degrees") var body_follow_max_deg: float = 30.0
+## Скорость догона машины, 1/с: корпус сглаживается и не дёргается на кочках.
+@export_range(0.5, 20.0, 0.1, "suffix:/s") var body_follow_response: float = 3.0
+
 @export_group("Камера шлема")
 ## Ближняя плоскость отсечения стерео-камеры, м.
 @export_range(0.01, 1.0, 0.01) var headset_near: float = 0.05
@@ -105,6 +122,7 @@ const DEFAULT_PATH := "res://data/vr/default_vr_debug.tres"
 
 @export_group("Плашка в шлеме")
 ## Рисовать плашку-оверлей: скорость/передача в заезде, подсказки меню и паузы.
+## Пока открыто игровое меню в шлеме, плашка прячется — меню закрывает её.
 @export var overlay_enabled: bool = true
 ## Кегль плашки, px.
 @export_range(8, 96, 1) var overlay_font_size: int = 32
@@ -115,9 +133,9 @@ const DEFAULT_PATH := "res://data/vr/default_vr_debug.tres"
 ## Рисовать плашку поверх сцены без проверки глубины.
 @export var overlay_no_depth_test: bool = true
 ## Текст плашки в менюах.
-@export var overlay_menu_text: String = "МЕНЮ — УПРАВЛЕНИЕ НА МОНИТОРЕ ПК"
+@export var overlay_menu_text: String = "МЕНЮ В ШЛЕМЕ — стик и луч, A — выбрать"
 ## Текст плашки на паузе.
-@export var overlay_pause_text: String = "ПАУЗА — меню на экране ПК"
+@export var overlay_pause_text: String = "ПАУЗА — меню в шлеме, кнопка меню — продолжить"
 ## Формат строки заезда: %d — скорость км/ч, %s — передача.
 @export var overlay_speed_text: String = "%d км/ч   %s"
 
