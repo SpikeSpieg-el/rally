@@ -57,6 +57,12 @@ func _test_settings_resource() -> void:
 			"default_vr_debug.tres должен быть RallyVRDebugSettings")
 	_check(RigScene.instantiate().get_script() == RigScript,
 			"vr_driver_rig.tscn должен нести скрипт RallyVRDriverRig")
+	# Файл по умолчанию обязан давать полный 6DoF в заезде: автокалибровка
+	# включена, иначе LOCKED-режим компенсирует перемещения головы каждый
+	# кадр и камера остаётся только на поворотах (к рулю не приблизиться).
+	_check(DefaultSettings.auto_seat_calibration == true,
+			"default_vr_debug.tres должен включать автокалибровку (6DoF), получено %s"
+			% DefaultSettings.auto_seat_calibration)
 
 
 func _test_settings_defaults() -> void:
@@ -225,8 +231,7 @@ func _test_seat_calibration_settle() -> void:
 	s.seat_settle_tolerance = 0.02
 	s.seat_calibration_timeout = 0.0
 	s.seat_offset = Vector3.ZERO
-	# Файл data/vr/default_vr_debug.tres держит жёсткую фиксацию (false), а этот
-	# тест проверяет автокалибровку — включаем её явно, не зависим от файла.
+	# Этот тест проверяет автокалибровку — включаем её явно, не зависим от файла.
 	s.auto_seat_calibration = true
 	vr.rig.debug_settings = s
 	# Точка кабины в мире и базис рига: глаза считаются как rig + поза шлема —
@@ -247,6 +252,11 @@ func _test_seat_calibration_settle() -> void:
 	vr._update_seat(0.1, s, marker)
 	_check(vr._seat_state == vr.SeatState.SETTLING,
 			"первая же поза не должна фиксировать посадку сразу")
+	# Пока идёт калибровка, глаза уже ровно в маркере кабины: посадка не
+	# зависит от оценки default_eye_height (она может врать на полметра).
+	_check(vr.rig.global_position + basis * vr.headset.position == marker + basis * s.seat_offset,
+			"во время калибровки глаза стоят в маркере, получено %s"
+				% (vr.rig.global_position + basis * vr.headset.position))
 	_check(vr._seat_status(s) == s.debug_seat_settling,
 			"пока окно копится, панель отладки показывает «калибрует»")
 	vr._update_seat(0.1, s, marker)
@@ -259,6 +269,18 @@ func _test_seat_calibration_settle() -> void:
 	_check(vr.rig.global_position + basis * vr.headset.position == marker + basis * s.seat_offset,
 			"глаза (rig + поза) стоят ровно в маркере кабины + seat_offset")
 	_check(vr._seat_status(s) == s.debug_seat_done, "после калибровки статус «готова»")
+	# Полный 6DoF после фиксации: наклон головы к рулю (вперёд), вбок и вверх
+	# двигает глаза на то же расстояние — камера не на шарнире.
+	var eyes_at_lock: Vector3 = vr.rig.global_position + basis * vr.headset.position
+	var lean := Vector3(0.12, -0.08, -0.35)
+	vr.headset.position = Vector3(0, 1.55, 0) + lean
+	vr._update_seat(0.016, s, marker)
+	var eyes_after_lean: Vector3 = vr.rig.global_position + basis * vr.headset.position
+	_check((eyes_after_lean - eyes_at_lock).is_equal_approx(basis * lean),
+			"SEATED: наклон головы к рулю двигает глаза на %s, получено %s"
+			% [basis * lean, eyes_after_lean - eyes_at_lock])
+	vr.headset.position = Vector3(0, 1.55, 0)
+	vr._update_seat(0.016, s, marker)
 	# Правка seat_offset в инспекторе применяется сразу, без перекалибровки.
 	s.seat_offset = Vector3(0.1, -0.05, 0.2)
 	vr._update_seat(0.016, s, marker)

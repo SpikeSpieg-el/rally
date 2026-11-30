@@ -21,8 +21,15 @@ const PIECE_MASK := 3
 const BURST_POOL := 4
 const SOUND_SLOTS := 4
 const SAMPLE_RATE := 22050
+## Сколько новых физических обломков можно создать за один кадр. Машина,
+## сбившая толпу, иначе рождает сотни тел разом — и кадр, и следующие
+## кадры решателя встают (фриз). Лишние детали просто не появляются:
+## кровь, лужа и толчок машины остаются.
+const SPAWN_BUDGET_PER_FRAME := 32
 
 static var _crack_stream: AudioStreamWAV = null
+static var _spawn_frame := -1
+static var _spawn_count := 0
 
 var config: RallyBreakableConfig = null
 
@@ -41,6 +48,9 @@ var _spawned_total := 0
 func _ready() -> void:
 	add_to_group(GROUP)
 	_rng.seed = 90210
+	# Прогрев треска при создании менеджера, а не в кадре первого сноса пропса:
+	# crack_stream() считает сэмплы в GDScript и вешал кадр удара.
+	crack_stream()
 
 
 func cfg() -> RallyBreakableConfig:
@@ -85,6 +95,10 @@ func spawn(parts: Array, world: Transform3D, mass: float, car_velocity: Vector3,
 	var forward := car_velocity / speed if speed > 0.05 else Vector3.ZERO
 	var count := 0
 	for piece in pieces:
+		# Бюджет новых тел на кадр: снос забора и толпы одновременно не должен
+		# ронять кадр. Лишние куски просто не появляются.
+		if not _take_spawn_slot():
+			break
 		var full: Transform3D = piece["full"]
 		var aabb: AABB = piece["aabb"]
 		var center: Vector3 = full * aabb.get_center()
@@ -131,6 +145,11 @@ func spawn(parts: Array, world: Transform3D, mass: float, car_velocity: Vector3,
 ## Пропс улетает целиком: готовый узел (копия сцены пропса с надписями и т. п.).
 func spawn_node(node: Node3D, world: Transform3D, bounds: AABB, mass: float, car_velocity: Vector3, contact: Vector3, car: Node) -> void:
 	if node == null:
+		return
+	if not _take_spawn_slot():
+		# Бюджет тел на кадр исчерпан: деталь не появляется, но кровь и лужа
+		# остаются. Узел не в дереве — освобождаем сразу.
+		node.free()
 		return
 	var tuning := cfg()
 	var world_scale := world.basis.get_scale()
@@ -241,6 +260,19 @@ func _enforce_limit() -> void:
 		var body: Node = oldest["body"]
 		if is_instance_valid(body):
 			body.queue_free()
+
+
+## Можно ли создать ещё одно физическое тело в этом кадре. Бюджет общий на
+## процесс: снос толпы зрителей не должен ронять кадр.
+static func _take_spawn_slot() -> bool:
+	var frame: int = Engine.get_physics_frames()
+	if frame != _spawn_frame:
+		_spawn_frame = frame
+		_spawn_count = 0
+	if _spawn_count >= SPAWN_BUDGET_PER_FRAME:
+		return false
+	_spawn_count += 1
+	return true
 
 
 ## Детали пропса в мире; длинные доски ломаются пополам.

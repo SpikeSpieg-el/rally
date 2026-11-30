@@ -444,6 +444,9 @@ func _make_panel(mesh_inst: MeshInstance3D, tuning: RallyDamageVisualConfig) -> 
 			"adj_tris": prepared["adj_tris"],
 			"rest": rest,
 			"offsets": offsets,
+			# Границы поверхности в системе машины: быстрый отсев далёких
+			# поверхностей без перебора всех вершин (до 40k на поверхность).
+			"bounds": _rest_bounds(rest),
 		})
 		if bool(prepared["subdivided"]):
 			subdivided = true
@@ -496,6 +499,17 @@ func _refresh_rest(panel: Dictionary) -> void:
 		for i in range(orig.size()):
 			rest[i] = to_space * orig[i]
 		surf["rest"] = rest
+		surf["bounds"] = _rest_bounds(rest)
+
+
+## Границы набора точек в системе машины (пустой набор — нулевой AABB).
+static func _rest_bounds(rest: PackedVector3Array) -> AABB:
+	if rest.is_empty():
+		return AABB()
+	var bounds := AABB(rest[0], Vector3.ZERO)
+	for i in range(1, rest.size()):
+		bounds = bounds.expand(rest[i])
+	return bounds
 
 
 func _compute_bounds() -> void:
@@ -524,9 +538,16 @@ func _find_surface(point: Vector3, push: Vector3, radius: float, search: float) 
 	var found := false
 	var nearest := Vector3.ZERO
 	var nearest_d2 := INF
+	var reach: float = search + radius
 	for panel in _panels:
 		_refresh_rest(panel)
 		for surf in panel["surfaces"]:
+			# Далёкая поверхность: ни одна вершина не в радиусе поиска —
+			# пропускаем перебор тысяч вершин (фриз в кадре удара).
+			if surf.has("bounds"):
+				var surf_bounds: AABB = surf["bounds"]
+				if surf_bounds.distance_to(point) > reach:
+					continue
 			var rest: PackedVector3Array = surf["rest"]
 			var offsets: PackedVector3Array = surf["offsets"]
 			for i in range(rest.size()):
@@ -573,6 +594,7 @@ func _deform(center: Vector3, push: Vector3, radius: float, depth: float, tuning
 	shape.prepare()
 	var max_offset := tuning.max_vertex_offset_m
 	var deepest := 0.0
+	var bound: float = sqrt(shape.bound2)
 	for panel in _panels:
 		var inst := panel["inst"] as MeshInstance3D
 		if inst == null or not is_instance_valid(inst):
@@ -580,6 +602,11 @@ func _deform(center: Vector3, push: Vector3, radius: float, depth: float, tuning
 		_refresh_rest(panel)
 		var changed := false
 		for surf in panel["surfaces"]:
+			# Поверхность дальше поля вмятины: перебор вершин не нужен.
+			if surf.has("bounds"):
+				var surf_bounds: AABB = surf["bounds"]
+				if surf_bounds.distance_to(center) > bound:
+					continue
 			var rest: PackedVector3Array = surf["rest"]
 			var offsets: PackedVector3Array = surf["offsets"]
 			var moved := PackedInt32Array()

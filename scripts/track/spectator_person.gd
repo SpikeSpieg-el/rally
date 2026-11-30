@@ -30,6 +30,20 @@ const BODY_PARTS: Array[Dictionary] = [
 	{"name": "flag", "texture": BODY_DIR + "spectator_part_flag.png", "at": Vector2(210.0, 380.0), "size": Vector2(107.0, 142.0), "mass": 0.6, "spin": 16.0},
 ]
 
+## Кэш текстур деталей тела и лужи: первый наезд на зрителя не должен грузить
+## 8 PNG и компилировать шейдер лужи в кадре удара — это и давало фриз.
+## Текстуры прогреваются в _ready/setup (загрузка этапа), а не в crush().
+static var _part_textures: Dictionary = {}
+static var _puddle_mesh: QuadMesh = null
+static var _puddle_material: ShaderMaterial = null
+static var _puddle_shared_color := Color(0.38, 0.02, 0.04, 0.82)
+## Общий найденный по дереву сцены автомобиль и кадр последнего поиска:
+## find_child по всему дереву на каждого зрителя каждый тик — лишняя работа.
+static var _tree_car: Node3D = null
+static var _tree_lookup_frame := -1
+## Кэш общего менеджера обломков: поиск по группе на каждый сбитый зритель.
+static var _debris_manager_cache: Node = null
+
 @export_group("Внешность")
 ## Куртки для случайного выбора. Пусто — стандартный набор PNG в textures/sprites.
 @export var jacket_textures: Array[Texture2D] = []
@@ -105,6 +119,7 @@ var _body_pieces: Array = []
 func _ready() -> void:
 	if not Engine.is_editor_hint():
 		add_to_group("rally_spectators")
+		_prewarm_crush_assets()
 	_sprite = get_node_or_null("Sprite") as Sprite3D
 	_hitbox = get_node_or_null("Hitbox") as Area3D
 	_capture_idle_sprite()
@@ -133,15 +148,63 @@ func _capture_idle_sprite() -> void:
 	_idle_saved = true
 
 
+## Прогрев ассетов удара один раз на процесс: текстуры деталей тела и лужу
+## грузим при сборке этапа, а не в кадре наезда. Первый crush() без этого
+## синхронно декодировал 8 PNG и создавал меш/материал лужи — фриз в VR.
+static func _prewarm_crush_assets() -> void:
+	for part in BODY_PARTS:
+		_part_texture(String(part["texture"]))
+	_puddle_mesh_and_material()
+
+
+## Текстура детали тела из статического кэша (без load() в кадре удара).
+static func _part_texture(path: String) -> Texture2D:
+	if _part_textures.has(path):
+		return _part_textures[path] as Texture2D
+	var texture := load(path) as Texture2D
+	_part_textures[path] = texture
+	return texture
+
+
+## Общий меш и материал лужи: один на всех зрителей, а не новый на каждый удар.
+## Цвет по умолчанию — общий материал; если сцена задала свой, от него
+## отделяется копия (шейдер при этом не компилируется заново).
+static func _puddle_mesh_and_material(color: Color = Color(0.38, 0.02, 0.04, 0.82)) -> Array:
+	if _puddle_mesh == null:
+		_puddle_mesh = QuadMesh.new()
+		_puddle_mesh.size = Vector2(1.5, 0.95)
+		_puddle_material = ShaderMaterial.new()
+		_puddle_material.shader = PuddleShader
+		_puddle_material.set_shader_parameter("blood_color", color)
+		_puddle_mesh.material = _puddle_material
+		_puddle_shared_color = color
+	if color.is_equal_approx(_puddle_shared_color):
+		return [_puddle_mesh, _puddle_material]
+	var own := _puddle_material.duplicate() as ShaderMaterial
+	own.set_shader_parameter("blood_color", color)
+	return [_puddle_mesh, own]
+
+
+## Закэшировать машину этапа, чтобы _physics_process не дёргал stage.get("car")
+## и не искал машину по дереву каждый тик каждого зрителя.
+func _cache_stage_car() -> void:
+	if _stage != null and is_instance_valid(_stage):
+		var candidate: Variant = _stage.get("car")
+		if candidate is Node3D:
+			_cached_car = candidate as Node3D
+
+
 ## stage — RallyStage (для поиска машины), eager — шаг на полотно навстречу,
 ## toward_road — горизонталь к оси трассы в мире.
 func setup(stage: Node, eager: bool = false, toward_road: Vector3 = Vector3.ZERO) -> void:
 	if not Engine.is_editor_hint():
 		add_to_group("rally_spectators")
+		_prewarm_crush_assets()
 	_sprite = get_node_or_null("Sprite") as Sprite3D
 	_hitbox = get_node_or_null("Hitbox") as Area3D
 	_capture_idle_sprite()
 	_stage = stage
+	_cache_stage_car()
 	_eager = eager or start_eager
 	_road_toward = toward_road
 	_road_toward.y = 0.0
@@ -160,6 +223,9 @@ func is_crushed() -> bool:
 
 func reset_person() -> void:
 	position = _home
+	# После рестарта машина могла смениться — освежаем кэш, иначе зритель
+	# продолжит следить за старой машиной.
+	_cache_stage_car()
 	if not _crushed:
 		return
 	_crushed = false
@@ -227,6 +293,14 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	var car := _find_car()
 	if car == null:
+		return
+	# Дальше радиусов чествования/шага/удара делать нечего: ранний выход
+	# вместо to_local и Variant-чтений скорости на каждый тик каждого зрителя.
+	# Порог — максимум из радиусов плюс запас на скорость машины за кадр.
+	var watch_range: float = maxf(cheer_range, maxf(step_in_range, hit_half_length + 6.0))
+	var to_car: Vector3 = car.global_position - global_position
+	to_car.y = 0.0
+	if to_car.length_squared() > watch_range * watch_range:
 		return
 	_cheer(car)
 	if _eager:
@@ -439,13 +513,15 @@ func _add_puddle(base_yaw: float = 0.0) -> void:
 		puddle = MeshInstance3D.new()
 		puddle.name = "BloodPuddle"
 		add_child(puddle)
-	var quad := QuadMesh.new()
-	quad.size = puddle_extent
-	var paint := ShaderMaterial.new()
-	paint.shader = PuddleShader
-	paint.set_shader_parameter("blood_color", puddle_color)
-	quad.material = paint
-	puddle.mesh = quad
+	# Общий меш/материал на всех зрителей (прогреты в _prewarm_crush_assets):
+	# новый QuadMesh+ShaderMaterial на каждый удар — лишний спайк в кадре.
+	var shared: Array = _puddle_mesh_and_material(puddle_color)
+	puddle.mesh = shared[0] as QuadMesh
+	# Размер лужи — масштабом экземпляра, а не новым мешем.
+	var base_extent := Vector2(1.5, 0.95)
+	puddle.scale = Vector3(
+		puddle_extent.x / maxf(base_extent.x, 0.001),
+		puddle_extent.y / maxf(base_extent.y, 0.001), 1.0)
 	puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	puddle.position = Vector3(0.0, 0.015, 0.0)
 	puddle.rotation_degrees = Vector3(-90.0, base_yaw + _rng.randf_range(-20.0, 20.0), 0.0)
@@ -480,6 +556,10 @@ func _burst_into_parts(car: Node3D, velocity: Vector3, contact: Vector3) -> void
 		var node := _make_part_node(part, part_px)
 		var half := Vector3(size_px.x * part_px * 0.5, size_px.y * part_px * 0.5, 0.02)
 		manager.call("spawn_node", node, world, AABB(-half, half * 2.0), float(part["mass"]), velocity, contact, car)
+		# Бюджет тел на кадр мог исчерпаться — тогда деталь не создана вовсе
+		# и её узел уже освобождён, к нему больше нельзя обращаться.
+		if not is_instance_valid(node):
+			continue
 		var body := node.get_parent() as RigidBody3D
 		if body != null:
 			body.angular_velocity += _random_spin(float(part["spin"]))
@@ -491,7 +571,9 @@ func _make_part_node(part: Dictionary, part_px: float) -> Node3D:
 	node.name = "Part_%s" % part["name"]
 	var sprite := Sprite3D.new()
 	sprite.name = "Sprite"
-	sprite.texture = load(String(part["texture"])) as Texture2D
+	# Из кэша, прогретого при сборке этапа: load() в кадре удара декодировал
+	# PNG синхронно и вешал кадр (фриз в VR на первом наезде).
+	sprite.texture = _part_texture(String(part["texture"]))
 	sprite.pixel_size = part_px
 	sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	sprite.double_sided = true
@@ -506,11 +588,18 @@ func _random_spin(amount: float) -> Vector3:
 
 
 ## Общий менеджер обломков (группа rally_breakable_debris) — как у BreakableProps.
+## Менеджер кэшируется: get_nodes_in_group на каждый сбитый зритель — обход
+## группы в кадре удара.
 func _debris_manager() -> Node:
 	if not is_inside_tree():
 		return null
+	var cached := _debris_manager_cache
+	if cached != null and is_instance_valid(cached) and not cached.is_queued_for_deletion() \
+			and cached.is_inside_tree() and cached.get_tree() == get_tree():
+		return cached
 	for node in get_tree().get_nodes_in_group(DebrisScript.GROUP):
 		if is_instance_valid(node) and not node.is_queued_for_deletion():
+			_debris_manager_cache = node
 			return node
 	var manager := DebrisScript.new()
 	manager.name = "BreakableDebris"
@@ -519,6 +608,7 @@ func _debris_manager() -> Node:
 	while host.get_parent() != null and host.get_parent() != root:
 		host = host.get_parent()
 	host.add_child(manager)
+	_debris_manager_cache = manager
 	return manager
 
 
@@ -538,16 +628,30 @@ func _nudge_car(car: Node3D, velocity: Vector3, impact_pos: Vector3) -> void:
 
 
 func _find_car() -> Node3D:
+	# Кэш первым: stage.get("car") на каждый тик каждого зрителя — Variant-чтение
+	# в горячем пути. Кэш обновляется в setup() и при поиске по дереву ниже.
+	if _cached_car != null and is_instance_valid(_cached_car):
+		return _cached_car
 	if _stage != null and is_instance_valid(_stage):
 		var candidate: Variant = _stage.get("car")
 		if candidate is Node3D:
-			return candidate as Node3D
-	if _cached_car != null and is_instance_valid(_cached_car):
+			_cached_car = candidate as Node3D
+			return _cached_car
+	# У этапа машины пока нет (или это не RallyStage) — ищем единственную
+	# машину по дереву сцены. Поиск общий на всех зрителей и не чаще раза
+	# в кадр: find_child по всему дереву на каждого зрителя дорого стоил.
+	if _tree_car != null and is_instance_valid(_tree_car):
+		_cached_car = _tree_car
 		return _cached_car
+	var frame: int = Engine.get_physics_frames()
+	if frame == _tree_lookup_frame:
+		return null
+	_tree_lookup_frame = frame
 	var tree := get_tree()
 	if tree != null and tree.current_scene != null:
 		var found := tree.current_scene.find_child("*Car*", true, false) as Node3D
 		if found != null:
+			_tree_car = found
 			_cached_car = found
 			return _cached_car
 	return null
@@ -556,6 +660,11 @@ func _find_car() -> Node3D:
 func _car_speed(car: Node) -> float:
 	if car == null:
 		return 0.0
+	# Быстрый путь для RigidBody3D: прямое чтение свойства вместо
+	# динамического get() по строке — этот вызов идёт на каждый зритель
+	# в каждом тике.
+	if car is RigidBody3D:
+		return (car as RigidBody3D).linear_velocity.length()
 	var value: Variant = car.get("linear_velocity")
 	if value is Vector3:
 		return (value as Vector3).length()
@@ -568,6 +677,8 @@ func _car_speed(car: Node) -> float:
 func _car_velocity(car: Node) -> Vector3:
 	if car == null:
 		return Vector3.ZERO
+	if car is RigidBody3D:
+		return (car as RigidBody3D).linear_velocity
 	var value: Variant = car.get("linear_velocity")
 	if value is Vector3:
 		return value as Vector3
