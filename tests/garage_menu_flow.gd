@@ -1,8 +1,8 @@
 # godot --headless --path . --script res://tests/garage_menu_flow.gd
-# Главное меню → гараж → RallyGame → автомобиль заезда, без смены сцены.
+# Титульник → гараж → RallyGame → автомобиль заезда, без смены сцены.
 extends SceneTree
 
-const MainScene = preload("res://scenes/main_menu.tscn")
+const MainScene = preload("res://scenes/title_screen.tscn")
 const StageScene = preload("res://scenes/rally_stage.tscn")
 const Config = preload("res://data/rally_game_config.tres")
 
@@ -62,16 +62,16 @@ func _run() -> void:
 	root.add_child(menu)
 
 	# Вход в гараж и возврат без записи черновика.
-	menu._on_start_pressed()
+	menu._open_tracks()
 	await create_timer(0.5).timeout
-	check(menu.garage != null and menu.garage.visible, "главное меню открывает гараж")
+	check(menu.garage != null and menu.garage.visible, "титульник открывает гараж сразу")
 	var original := (game.get_custom_setup(0) as RallyCarSetup).max_torque
 	menu.garage._create_copy()
 	menu.garage._on_slider_changed(555.0, "max_torque")
 	menu.garage._request_back()
 	await create_timer(0.5).timeout
-	check(not menu.garage.visible and menu.get_node("Content").visible, "возврат показывает меню трассы")
-	menu._on_start_pressed()
+	check(not menu.garage.visible and menu.get_node("Menu").visible, "возврат показывает титульник")
+	menu._open_tracks()
 	await create_timer(0.5).timeout
 	check(is_equal_approx(menu.garage.setup.max_torque, original), "возврат без сохранения отменяет черновик")
 
@@ -91,7 +91,7 @@ func _run() -> void:
 	check(is_equal_approx((game.current_setup as RallyCarSetup).max_torque, 680.0), "текущая настройка обновлена без старта")
 	menu.garage._request_back()
 	await create_timer(0.5).timeout
-	menu._on_start_pressed()
+	menu._open_tracks()
 	await create_timer(0.5).timeout
 	check(menu.garage.selected_index == saved_index and menu.garage.setup.livery == 2, "повторный вход восстанавливает выбранный пресет")
 	check(game.transmission_index == RallyCarSetup.Transmission.MANUAL_CLUTCH, "коробка игрока сохраняется отдельно от пресета")

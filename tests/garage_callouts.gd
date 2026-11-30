@@ -45,6 +45,9 @@ func _run() -> void:
 	var garage = GarageScene.instantiate()
 	root.add_child(garage)
 	garage.open(Config, 0, game)
+	# Выноски и панели частей живут на экране машины: гараж открывается
+	# сегментом выбора трассы, поэтому переходим ко второй фазе явно.
+	garage._enter_car_phase()
 	await _frames(20)
 
 	var callouts: GarageCallouts = garage.get_node("%Callouts")
@@ -102,7 +105,9 @@ func _run() -> void:
 		"камера возвращается"
 	)
 	garage._unhandled_input(esc)
-	check(backs[0] == 1, "второй Esc — выход из гаража")
+	check(backs[0] == 0 and garage._track_phase, "второй Esc возвращает к выбору трассы")
+	garage._unhandled_input(esc)
+	check(backs[0] == 1, "Esc на выборе трассы выходит из гаража")
 
 	garage.queue_free()
 	game.queue_free()

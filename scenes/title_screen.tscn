@@ -1,9 +1,10 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/title_screen.gd" id="script"]
 [ext_resource type="PackedScene" path="res://scenes/menu/menu_stage.tscn" id="stage"]
 [ext_resource type="Shader" path="res://shaders/title_gradient.gdshader" id="gradient"]
 [ext_resource type="Shader" path="res://shaders/speed_fx.gdshader" id="retro"]
+[ext_resource type="Script" path="res://scripts/ui/rally_radio_card.gd" id="radio_card"]
 
 [sub_resource type="ShaderMaterial" id="ShadeMaterial"]
 shader = ExtResource("gradient")
@@ -188,4 +189,23 @@ layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
+
+[node name="RadioCard" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -400.0
+offset_top = -238.0
+offset_right = -44.0
+offset_bottom = -30.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("radio_card")
+compact = false
+show_controls = true
+station_override = ""
 

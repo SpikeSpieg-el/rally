@@ -5,12 +5,12 @@
 ## части, камера подъезжает к ней. Витрина и автомобиль заезда используют одну
 ## реализацию внешности; готовые пресеты доступны только для просмотра.
 ##
-## Порядок: сначала трасса, потом машина и характеристики. На фазе трассы
-## выбор — у стены: доска на полу, стол и полотно с живой картой на стене
-## (текстура вьюпорта на 3D-кваде), машина на витрине. 2D-UI на этой фазе
-## не перекрывает 3D: только нижняя полоса управления и выхода. Условия
-## (сид, погода, покрытие, время, коробка) выбираются уже у машины,
-## слева, камера при этом сдвигает машину вправо.
+## Порядок: сначала трасса со всеми её настройками, потом машина. На фазе
+## трассы слева — сегмент выбора (GarageTrackPanel): список трасс, карточка
+## с картой и характеристиками, погода, покрытие, время, коробка и «Живая
+## лента». Камера смотрит на полотно с живой картой на стене витрины
+## (текстура вьюпорта на 3D-кваде). На фазе машины панель трассы скрыта:
+## справа и сверху — только настройки машины.
 extends Control
 
 signal back_requested
@@ -92,42 +92,20 @@ var _cam_target := Vector3.ZERO
 var _cam_dist := 9.5
 var _cam_shift := 0.0
 var _cam_home_dir := Vector3(0.6, 0.35, 0.7)
-## Фаза гаража: true — выбор трассы у 3D-доски, false — машина (основной гараж).
+## Фаза гаража: true — сегмент выбора трассы, false — машина (основной гараж).
 var _track_phase := false
 var _track_pose_target := Vector3.ZERO
 var _track_pose_dir := Vector3(0.0, 0.3, 1.0)
 var _track_pose_dist := 6.0
-## Интерактивная камера доски: панорама по X (мир, сдвиг цели и камеры),
-## наклон (поворот направления взгляда) и зум (множитель дистанции) с их
-## плавными целями. Камера сама вписывает доску в кадр и догоняет подсветку,
-## если плита уехала за край — иначе первые трассы не выбрать.
-var _track_pan := 0.0
-var _track_pan_target := 0.0
-var _track_pitch := 0.0
-var _track_pitch_target := 0.0
-var _track_zoom := 1.0
-var _track_zoom_target := 1.0
-## Клик против перетаскивания на доске: нажатие запоминается вместе со
-## временем, выбор — только если мышь почти не сдвинулась и отпустила
-## быстро; иначе это движение камеры (панорама + наклон).
-var _track_press_pos := Vector2.ZERO
-var _track_press_time := 0
-var _track_pressing := false
-var _track_panning := false
 ## Полотно с картой на стене витрины: вьюпорт с превью трассы, его текстура
 ## натягивается на 3D-квад (см. garage_showroom.tscn). Кэш для обновления
 ## только при смене трассы или условий.
 var _canvas_viewport: SubViewport = null
+var _canvas_quad: MeshInstance3D = null
 var _canvas_preview: Control = null
 var _canvas_name: Label = null
 var _canvas_stats: Label = null
 var _canvas_cache: Array = []
-## 2D-лента трасс внизу (страховка, если 3D-плита недоступна): кнопки
-## по числу трасс, наведение подсвечивает, клик выбирает.
-var _track_strip: VBoxContainer = null
-var _track_strip_box: HBoxContainer = null
-var _track_strip_buttons: Array[Button] = []
-var _track_strip_hint: Label = null
 
 
 func theme_cfg() -> UiThemeType:
@@ -178,8 +156,7 @@ func turntable_speed() -> float:
 @onready var _callouts: GarageCallouts = %Callouts
 @onready var _detail_panel: PanelContainer = %DetailPanel
 @onready var _panel_title: Label = %PanelTitle
-# Доска выбора трассы и панель условий — в той же витрине; узлы из сцен.
-@onready var _track_board: GarageTrackBoard = _showroom.get_node_or_null("TrackBoard") as GarageTrackBoard
+# Панель выбора трассы — в той же витрине; узел из сцены.
 @onready var _track_panel: GarageTrackPanel = %TrackPanel
 @onready var _back_button: Button = %BackButton
 @onready var _hint: Label = %Hint
@@ -198,9 +175,8 @@ func _ready() -> void:
 	%ResetButton.pressed.connect(_reset_setup)
 	%SaveButton.pressed.connect(_save_button_pressed)
 	_back_button.pressed.connect(_on_back_pressed)
-	if _track_board != null:
-		_track_board.focus_changed.connect(_on_track_focus_changed)
-		_track_board.track_chosen.connect(_choose_track)
+	_track_panel.track_previewed.connect(_on_track_previewed)
+	_track_panel.track_chosen.connect(_on_track_chosen)
 	%ControlsButton.pressed.connect(func() -> void: controls_requested.emit())
 	_start.pressed.connect(_start_race)
 	%PrevCar.pressed.connect(func() -> void: _step_vehicle(-1))
@@ -208,7 +184,6 @@ func _ready() -> void:
 	%ClosePanel.pressed.connect(close_group)
 	_preview_container.mouse_filter = Control.MOUSE_FILTER_STOP
 	_preview_container.gui_input.connect(_on_preview_input)
-	_build_track_strip()
 	_setup_canvas()
 	_model_default_y = _model.position.y
 	_track_wheels(_model, SCENE_WHEEL_NAMES)
@@ -517,7 +492,8 @@ func _process(delta: float) -> void:
 
 func _on_preview_input(event: InputEvent) -> void:
 	if _track_phase:
-		_on_track_board_input(event)
+		# Список трасс управляет всем: камера у полотна фиксированная,
+		# без панорам/зума, чтобы выбор был предсказуемым.
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -887,18 +863,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if _track_phase:
-		# Клавиатура и геймпад: стрелки двигают подсветку доски, Enter — выбор.
-		if event.is_action_pressed("ui_left") and _track_board != null:
-			_track_board.step_focus(-1)
-		elif event.is_action_pressed("ui_right") and _track_board != null:
-			_track_board.step_focus(1)
-		elif event.is_action_pressed("ui_accept") and _track_board != null:
-			_track_board.choose_focused()
-		elif event.is_action_pressed("ui_cancel"):
+		# Список трасс — обычный UI: стрелки и Enter двигают фокус сами.
+		if event.is_action_pressed("ui_cancel"):
 			_request_back()
-		else:
-			return
-		get_viewport().set_input_as_handled()
+			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel"):
 		# Esc сначала закрывает панель части, потом возвращает к выбору трассы.
@@ -909,70 +877,42 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Фаза 1: выбор трассы у стены — доска на полу, стол и полотно с картой
-## на стене, машина на витрине. Панель условий скрыта: 2D-UI не перекрывает
-## 3D, условия выбираются уже у машины.
+## Фаза 1: выбор трассы. Слева — сегмент трассы: список, карточка с картой
+## и характеристиками, все условия заезда. Камера смотрит на полотно с
+## живой картой на стене витрины; машина остаётся на витрине за кадром.
 func _enter_track_phase() -> void:
-	if config == null or _track_board == null or _track_panel == null:
+	if config == null or _track_panel == null:
 		return
 	_track_phase = true
 	close_group()
-	var names := PackedStringArray()
-	for i in range(config.track_count()):
-		var track := config.get_track(i) as TrackType
-		names.append(track.display_name if track != null else "—")
-	_track_board.visible = true
-	_track_board.build(names, _track_panel.selected_track)
-	_track_panel.visible = false
-	if _track_strip != null:
-		_track_strip.visible = false
 	_set_car_ui(false)
 	_turntable.visible = true
-	_reset_track_camera()
 	_back_button.text = "◀  НАЗАД"
+	_track_panel.enter_track_mode()
 	_update_track_pose()
-	_refresh_track_strip()
-	_ensure_focus_visible()
-	_update_canvas(_track_board.focus_index)
+	_track_panel.focus_list()
+	_update_canvas(_track_panel.selected_track)
 
 
-## Фаза 2: камера переезжает к машине, слева панель условий (сид, погода,
-## покрытие, время, коробка), справа — пресеты и настройки части.
+## Фаза 2: камера переезжает к машине. Панель трассы скрыта — все настройки
+## трассы остались в сегменте выбора; справа — пресеты и настройки частей.
 func _enter_car_phase() -> void:
 	_track_phase = false
-	_track_pressing = false
-	_track_panning = false
-	if _track_board != null:
-		_track_board.visible = false
-	if _track_panel != null:
-		_track_panel.visible = true
-		# Панель ниже заголовка машины; карта и сводка живут на полотне.
-		_track_panel.offset_top = 180.0
-		var heading := _track_panel.get_node_or_null("PanelScroll/Column/TracksHeading") as Label
-		if heading != null:
-			heading.text = "УСЛОВИЯ ЗАЕЗДА"
-	if _track_strip != null:
-		_track_strip.visible = false
+	_track_panel.enter_car_mode()
 	_turntable.visible = true
 	_set_car_ui(true)
 	_back_button.text = "◀  К ТРАССЕ"
 
 
-## Выбор трассы (клик, Enter или геймпад): записать в RallyGame и ехать к машине.
-func _choose_track(index: int) -> void:
-	if not _track_phase or _track_board == null:
-		return
-	_track_board.set_focus(index)
-	_track_panel.select_track(index)
-	_enter_car_phase()
-
-
-func _on_track_focus_changed(index: int) -> void:
-	if _track_panel != null:
-		_track_panel.preview_track(index)
-	_refresh_track_strip()
-	_ensure_focus_visible()
+## Наведение или фокус в списке: обновить живую карту на полотне.
+func _on_track_previewed(index: int) -> void:
 	_update_canvas(index)
+
+
+## Клик или Enter в списке: трасса уже записана панелью в RallyGame —
+## камера переезжает к машине.
+func _on_track_chosen(_index: int) -> void:
+	_enter_car_phase()
 
 
 ## Кнопка внизу: в фазе трассы — выход из гаража, у машины — назад к трассе.
@@ -984,8 +924,8 @@ func _on_back_pressed() -> void:
 
 
 ## Элементы машины видны только во второй фазе; панель части закрывается отдельно.
-## Кнопки пресетов (Сохранить/Отменить) — тоже только у машины: на доске
-## внизу остаётся только Назад и Управление.
+## Кнопки пресетов (Сохранить/Отменить) — тоже только у машины: на фазе
+## выбора трассы внизу остаётся только Назад и Управление.
 func _set_car_ui(on: bool) -> void:
 	for path in ["TopLeft", "TopRight"]:
 		var node := get_node_or_null(path) as CanvasItem
@@ -1001,97 +941,7 @@ func _set_car_ui(on: bool) -> void:
 	_save.visible = on and _editing
 
 
-## Ввод на доске: перетаскивание (любая кнопка) двигает камеру — по
-## горизонтали панорама, по вертикали наклон; клик без сдвига и быстро —
-## выбор плиты; двойной клик — сброс камеры; колесо — масштаб.
-func _on_track_board_input(event: InputEvent) -> void:
-	if _track_board == null:
-		return
-	if event is InputEventMouseMotion:
-		if _track_pressing and not _track_panning:
-			if event.position.distance_to(_track_press_pos) > 8.0:
-				_track_panning = true
-		if _track_panning:
-			# Камера едет за мышью: горизонталь — панорама, вертикаль — наклон.
-			var limit := _track_pan_limit()
-			_track_pan_target = clampf(
-				_track_pan_target - event.relative.x * _track_world_per_pixel(),
-				-limit, limit
-			)
-			_track_pitch_target = clampf(
-				_track_pitch_target + event.relative.y * 0.005, -0.7, 0.7
-			)
-			_preview_container.accept_event()
-			return
-		var hover := _track_board.pick(_preview_camera, _viewport_point(event.position))
-		if hover >= 0:
-			_track_board.set_focus(hover)
-	elif event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
-			_track_zoom_target = clampf(_track_zoom_target * 0.9, 0.55, 2.2)
-			_preview_container.accept_event()
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
-			_track_zoom_target = clampf(_track_zoom_target * 1.1, 0.55, 2.2)
-			_preview_container.accept_event()
-		elif event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT or event.button_index == MOUSE_BUTTON_MIDDLE:
-			if event.pressed:
-				if event.button_index == MOUSE_BUTTON_LEFT and event.double_click:
-					_reset_track_camera()
-					_preview_container.accept_event()
-					return
-				_track_pressing = true
-				_track_panning = false
-				_track_press_pos = event.position
-				_track_press_time = Time.get_ticks_msec()
-			elif _track_pressing:
-				# Клик — только без сдвига и быстро, и только левой кнопкой:
-				# перетаскивание никогда не выбирает плиту.
-				var quick: bool = Time.get_ticks_msec() - _track_press_time < 600
-				var still: bool = event.position.distance_to(_track_press_pos) <= 8.0
-				if event.button_index == MOUSE_BUTTON_LEFT and not _track_panning and quick and still:
-					var hit := _track_board.pick(_preview_camera, _viewport_point(event.position))
-					if hit >= 0:
-						_choose_track(hit)
-				_track_pressing = false
-				_track_panning = false
-			_preview_container.accept_event()
-
-
-## Сколько метров доски приходится на пиксель контейнера превью.
-func _track_world_per_pixel() -> float:
-	var container_size := _preview_container.size
-	if container_size.x <= 0.0:
-		return 0.01
-	return _track_visible_width() / container_size.x
-
-
-## Ширина кадра в метрах на дистанции доски (по вертикальному FOV и аспекту).
-func _track_visible_width() -> float:
-	var half := tan(deg_to_rad(_preview_camera.fov) * 0.5) * _track_fit_dist() * _track_zoom
-	return half * 2.0 * _view_aspect()
-
-
-## Предел панорамы: камера не улетает дальше размаха плит от центра доски.
-func _track_pan_limit() -> float:
-	if _track_board == null:
-		return 6.0
-	var span := _track_board.board_span()
-	return maxf((span.y - span.x) * 0.5 + 1.5, 1.5)
-
-
-## Сброс панорамы, наклона и зума к вписанной доске.
-func _reset_track_camera() -> void:
-	_track_pan = 0.0
-	_track_pan_target = 0.0
-	_track_pitch = 0.0
-	_track_pitch_target = 0.0
-	_track_zoom = 1.0
-	_track_zoom_target = 1.0
-	_track_pressing = false
-	_track_panning = false
-
-
-## Доля ширины экрана, занятая левой панелью условий (0 — панели нет).
+## Доля ширины экрана, занятая левой панелью трассы (0 — панели нет).
 func _track_panel_fraction() -> float:
 	if _track_panel == null or not _track_panel.visible:
 		return 0.0
@@ -1104,61 +954,27 @@ func _track_panel_fraction() -> float:
 	return clampf(right / container_size.x, 0.0, 0.6)
 
 
-## Дистанция, на которой вся доска влезает в видимую часть кадра
-## (справа от левой панели). Минимум — поза из сцены.
-func _track_fit_dist() -> float:
-	if _track_board == null:
-		return _track_pose_dist
-	var span := _track_board.board_span()
-	var board_width: float = span.y - span.x + 1.6
-	var visible_fraction: float = 1.0 - _track_panel_fraction()
-	if visible_fraction < 0.4:
-		visible_fraction = 0.4
-	var needed_width: float = board_width / visible_fraction
-	var half := tan(deg_to_rad(_preview_camera.fov) * 0.5) * _view_aspect()
-	if half <= 0.001:
-		return _track_pose_dist
-	return maxf(_track_pose_dist, needed_width / (half * 2.0))
-
-
-## Если подсвеченная плита уехала за панель или за край экрана (стрелки,
-## геймпад, лента), камера плавно догоняет её. Наведение под курсором
-## камеру не трогает — плита и так под мышью. Проверка аналитическая
-## (без проекции камеры), поэтому работает и пока камера ещё едет к доске.
-func _ensure_focus_visible() -> void:
-	if not _track_phase or _track_board == null:
-		return
-	var index: int = _track_board.focus_index
-	if index < 0 or index >= _track_board.pad_count():
-		return
-	var visible_width := _track_visible_width()
-	var fraction := _track_panel_fraction()
-	var panel_shift: float = fraction * 0.5 * visible_width
-	var half_visible: float = visible_width * (1.0 - fraction) * 0.5 - 0.8
-	if half_visible < 0.5:
-		half_visible = 0.5
-	var offset: float = _track_board.pad_local_x(index) - _track_pan - panel_shift
-	if absf(offset) > half_visible:
-		var limit := _track_pan_limit()
-		_track_pan_target = clampf(_track_board.pad_local_x(index) - panel_shift, -limit, limit)
-
-
-## Точка в координатах контейнера -> в координатах вьюпорта витрины.
-func _viewport_point(local: Vector2) -> Vector2:
-	var container_size := _preview_container.size
-	if container_size.x <= 0.0 or container_size.y <= 0.0:
-		return local
-	return local * (Vector2(_preview_viewport.size) / container_size)
-
-
-## Поза камеры у доски берётся из узла TrackBoard (camera_target / camera_offset).
+## Поза камеры фазы трассы: полотно с живой картой на стене витрины.
+## Цель — центр полотна, камера напротив по нормали стены. Дистанция
+## подбирается так, чтобы карта влезла в видимую часть кадра справа от
+## панели выбора; горизонтальный сдвиг делает это в _update_camera_rig.
 func _update_track_pose() -> void:
-	if _track_board == null:
+	if _canvas_quad == null:
 		return
-	_track_pose_target = _track_board.camera_pose_target()
-	var offset := _track_board.camera_pose_offset()
-	_track_pose_dist = maxf(offset.length(), 0.5)
-	_track_pose_dir = offset.normalized() if offset.length() > 0.01 else Vector3(0.0, 0.3, 1.0).normalized()
+	var to_showroom := _showroom.global_transform.affine_inverse()
+	_track_pose_target = to_showroom * _canvas_quad.global_position
+	_track_pose_dir = (to_showroom.basis * _canvas_quad.global_transform.basis.z).normalized()
+	var half := tan(deg_to_rad(_preview_camera.fov) * 0.5)
+	if half <= 0.001:
+		_track_pose_dist = 10.0
+		return
+	var mesh := _canvas_quad.mesh as QuadMesh
+	var canvas_width: float = mesh.size.x if mesh != null else 8.5
+	var fraction: float = 1.0 - _track_panel_fraction()
+	if fraction < 0.4:
+		fraction = 0.4
+	var visible_width: float = 2.0 * half * _view_aspect()
+	_track_pose_dist = maxf(3.0, (canvas_width + 1.4) / (fraction * visible_width))
 
 
 ## Полотно на стене витрины: текстура вьюпорта с картой натягивается на
@@ -1171,30 +987,20 @@ func _setup_canvas() -> void:
 	_canvas_stats = _showroom.get_node_or_null("CanvasViewport/CanvasUI/StatsLabel") as Label
 	if _canvas_preview != null and _canvas_preview.has_signal("track_built"):
 		_canvas_preview.connect("track_built", _on_canvas_track_built)
-	var quad := _showroom.get_node_or_null("CanvasQuad") as MeshInstance3D
-	if _canvas_viewport == null or quad == null:
+	_canvas_quad = _showroom.get_node_or_null("CanvasQuad") as MeshInstance3D
+	if _canvas_viewport == null or _canvas_quad == null:
 		return
 
 	var texture: ViewportTexture = _canvas_viewport.get_texture()
-	var canvas_material := quad.material_override as StandardMaterial3D
+	var canvas_material := _canvas_quad.material_override as StandardMaterial3D
 	if canvas_material != null:
 		canvas_material.albedo_texture = texture
-	# Карта и сводка живут на полотне: в панели условий остаётся только
-	# сид и чипы условий, без превью и карточки трассы.
-	if _track_panel != null:
-		var preview := _track_panel.get_node_or_null("PanelScroll/Column/StagePreview") as CanvasItem
-		if preview != null:
-			preview.visible = false
-		var info := _track_panel.get_node_or_null("PanelScroll/Column/InfoLabel") as CanvasItem
-		if info != null:
-			info.visible = false
 
 
 ## Процедурная трасса построена: повторно обновляем сводку с фактической длиной.
 func _on_canvas_track_built(_track: TrackType) -> void:
-	if _track_board != null:
-		_canvas_cache.clear()
-		_update_canvas(_track_board.focus_index)
+	_canvas_cache.clear()
+	_update_canvas(_track_panel.selected_track)
 
 
 ## Обновить полотно под трассу и условия (вызывается при смене фокуса).
@@ -1223,9 +1029,9 @@ func _update_canvas(index: int) -> void:
 ## Полотно обновляется и при смене условий в панели (чипы, сид), а не только
 ## при смене трассы: сравниваем кэш каждый кадр, пересобираем при отличии.
 func _refresh_canvas_if_changed() -> void:
-	if config == null or _track_board == null or _track_panel == null:
+	if config == null or _track_panel == null:
 		return
-	var index: int = _track_board.focus_index
+	var index: int = _track_panel.selected_track
 	var track := config.get_track(index) as TrackType
 	var gen_seed: int = track.generation_seed if track != null else 0
 	var current: Array = [
@@ -1250,112 +1056,6 @@ func _canvas_stats_text(track: TrackType, weather: RallyWeatherConfig, profile: 
 	var time_index: int = clampi(_track_panel.selected_time, 0, maxi(0, time_names.size() - 1))
 	var time_name: String = time_names[time_index] if not time_names.is_empty() else "ДЕНЬ"
 	return "%s  •  %s  •  ПОГОДА: %s  •  ВРЕМЯ: %s" % [length_line, surface.to_upper(), weather_name, time_name]
-
-
-## 2D-лента трасс: кнопки по числу трасс справа от левой панели, над нижней
-## полосой. 3D-доска может оказаться недоступна (плита за панелью, узкий
-## экран, геймпад без мыши) — лента гарантирует, что первую трассу можно
-## выбрать всегда. Наведение подсвечивает плиту, клик выбирает её.
-func _build_track_strip() -> void:
-	var strip := VBoxContainer.new()
-	strip.name = "TrackStrip"
-	strip.visible = false
-	strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	strip.offset_left = 48.0
-	strip.offset_top = -150.0
-	strip.offset_right = -48.0
-	strip.offset_bottom = -92.0
-	strip.add_theme_constant_override("separation", 4)
-	add_child(strip)
-	_track_strip = strip
-	_track_strip_hint = Label.new()
-	_track_strip_hint.text = "ТЯНИТЕ — КАМЕРА  ·  КОЛЕСО — МАСШТАБ  ·  КЛИК ПО ПЛИТЕ ИЛИ КНОПКЕ — ВЫБРАТЬ  ·  ←/→ — ЛИСТАТЬ"
-	_track_strip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_track_strip_hint.add_theme_color_override("font_color", Color(0.45, 0.53, 0.6, 1.0))
-	_track_strip_hint.add_theme_font_size_override("font_size", 12)
-	strip.add_child(_track_strip_hint)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	strip.add_child(row)
-	var prev := Button.new()
-	prev.text = "◀"
-	prev.custom_minimum_size = Vector2(44, 40)
-	prev.tooltip_text = "Предыдущая трасса"
-	# Фокус не забираем: стрелки всегда листают доску, а не кнопки ленты.
-	prev.focus_mode = Control.FOCUS_NONE
-	prev.pressed.connect(func() -> void: _step_track(-1))
-	row.add_child(prev)
-	var tracks_box := HBoxContainer.new()
-	tracks_box.name = "TrackButtons"
-	tracks_box.add_theme_constant_override("separation", 6)
-	tracks_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(tracks_box)
-	_track_strip_box = tracks_box
-	var next := Button.new()
-	next.text = "▶"
-	next.custom_minimum_size = Vector2(44, 40)
-	next.tooltip_text = "Следующая трасса"
-	next.focus_mode = Control.FOCUS_NONE
-	next.pressed.connect(func() -> void: _step_track(1))
-	row.add_child(next)
-	# Кнопки трасс пересобираются при каждом открытии (число трасс из конфига).
-	_track_strip_buttons.clear()
-
-
-## Пересобрать кнопки ленты под текущий список трасс и подсветить фокус.
-func _refresh_track_strip() -> void:
-	if _track_strip == null or config == null:
-		return
-	# Выбор трассы теперь целиком в 3D: эти legacy-кнопки больше не рисуем.
-	_track_strip.visible = false
-	if not _track_phase:
-		return
-	var tracks_box := _track_strip_box
-	if tracks_box == null:
-		return
-	if _track_strip_buttons.size() != config.track_count():
-		for button in _track_strip_buttons:
-			tracks_box.remove_child(button)
-			button.queue_free()
-		_track_strip_buttons.clear()
-		for i in range(config.track_count()):
-			var track := config.get_track(i) as TrackType
-			var button := Button.new()
-			button.text = track.display_name if track != null else "—"
-			button.custom_minimum_size = Vector2(150, 40)
-			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			button.clip_text = true
-			button.tooltip_text = button.text
-			button.focus_mode = Control.FOCUS_NONE
-			button.add_theme_font_size_override("font_size", 13)
-			button.mouse_entered.connect(_on_track_strip_hover.bind(i))
-			button.pressed.connect(_on_track_strip_pressed.bind(i))
-			tracks_box.add_child(button)
-			_track_strip_buttons.append(button)
-	var focus: int = _track_board.focus_index if _track_board != null else -1
-	for i in range(_track_strip_buttons.size()):
-		_track_strip_buttons[i].modulate = (
-			Color(1.0, 0.62, 0.15, 1.0) if i == focus else Color(1.0, 1.0, 1.0, 1.0)
-		)
-
-
-## Стрелки ленты: подсветка по кругу, как на доске.
-func _step_track(step: int) -> void:
-	if _track_board != null and _track_phase:
-		_track_board.step_focus(step)
-
-
-## Наведение на кнопку ленты: показать карточку трассы, не выбирая её.
-func _on_track_strip_hover(index: int) -> void:
-	if _track_phase and _track_board != null:
-		_track_board.set_focus(index)
-
-
-## Клик по кнопке ленты: выбрать трассу, как клик по 3D-плите.
-func _on_track_strip_pressed(index: int) -> void:
-	if _track_phase:
-		_choose_track(index)
 
 
 ## Трасса для запуска: та, что выбрана в панели (меню берёт её после start_requested).
@@ -1414,18 +1114,14 @@ func _update_camera_rig(delta: float) -> void:
 	var dir := _cam_home_dir
 	var shift := 0.0
 	if _track_phase:
-		# Доска вписывается в кадр: дистанция — по размаху плит, плюс панорама,
-		# наклон и зум пользователя. Цель и камера сдвигаются вместе, поэтому
-		# панорама не меняет направление взгляда; наклон поворачивает его.
-		var track_k := 1.0 - exp(-delta * 10.0)
-		_track_pan = lerpf(_track_pan, _track_pan_target, track_k)
-		_track_pitch = lerpf(_track_pitch, _track_pitch_target, track_k)
-		_track_zoom = lerpf(_track_zoom, _track_zoom_target, track_k)
-		dist = _track_fit_dist() * _track_zoom
-		dir = _track_pose_dir.rotated(Vector3.RIGHT, _track_pitch)
+		# Камера стоит напротив полотна с картой: цель и дистанция подобраны
+		# в _update_track_pose(), панель выбора уходит горизонтальным сдвигом
+		# кадра (h_offset), чтобы карта была в видимой части справа.
+		dist = _track_pose_dist
+		dir = _track_pose_dir
+		target = _track_pose_target
 		var visible_width: float = tan(deg_to_rad(_preview_camera.fov) * 0.5) * 2.0 * dist * _view_aspect()
-		var panel_shift: float = _track_panel_fraction() * 0.5 * visible_width
-		target = _track_pose_target + Vector3(panel_shift + _track_pan, 0.0, 0.0)
+		shift = -_track_panel_fraction() * 0.5 * visible_width
 	else:
 		if not _active_group.is_empty():
 			var anchors := _callouts.part_anchors()
@@ -1445,8 +1141,8 @@ func _update_camera_rig(delta: float) -> void:
 				if eye_dist > 0.1:
 					dist = eye_dist
 					dir = (eye - target) / eye_dist
-		# У машины слева панель условий: машина уходит вправо, чтобы панель
-		# её не перекрывала. Открытая панель части справа сдвигает обратно.
+		# Открытая панель части справа сдвигает машину влево, чтобы кузов
+		# читался рядом с настройками.
 		var half_height := tan(deg_to_rad(_preview_camera.fov) * 0.5) * dist
 		var car_width: float = half_height * 2.0 * _view_aspect()
 		shift = -_track_panel_fraction() * 0.5 * car_width

@@ -1,5 +1,5 @@
 ## Карточка «обложка + имя» для меню и гоночного HUD. Один и тот же контрол
-## используется в scenes/main_menu.tscn и scenes/ui/rally_hud.tscn, поэтому
+## используется в scenes/title_screen.tscn и scenes/ui/rally_hud.tscn, поэтому
 ## тема и поведение не расходятся между экранами.
 ##
 ## Карточка subscribes к автозагрузке RallyRadio: при смене трека обложка
