@@ -396,18 +396,18 @@ func _test_body_follow() -> void:
 	var limit := deg_to_rad(30.0)
 	# Крен 1 рад: доля 0.5 даёт 0.5 рад — ниже предела.
 	var tilt: Basis = vr._body_tilt(Basis(Vector3(0, 0, 1), 1.0), course, s)
-	var tilt_euler := tilt.get_euler(Basis.EULER_ORDER_YXZ)
+	var tilt_euler := tilt.get_euler(EULER_ORDER_YXZ)
 	_check(is_equal_approx(tilt_euler.z, 0.5),
 			"корпус получает долю крена 0.5 от 1 рад, получено %s" % tilt_euler.z)
 	# Переворот (почти 3 рад): предел 30° держит горизонт, а не «догоняет» машину вверх ногами.
-	tilt_euler = vr._body_tilt(Basis(Vector3(0, 0, 1), 3.0), course, s).get_euler(Basis.EULER_ORDER_YXZ)
+	tilt_euler = vr._body_tilt(Basis(Vector3(0, 0, 1), 3.0), course, s).get_euler(EULER_ORDER_YXZ)
 	_check(is_equal_approx(tilt_euler.z, limit),
 			"при перевороте крен корпуса ограничен пределом 30°, получено %s" % tilt_euler.z)
-	tilt_euler = vr._body_tilt(Basis(Vector3(0, 0, 1), -3.0), course, s).get_euler(Basis.EULER_ORDER_YXZ)
+	tilt_euler = vr._body_tilt(Basis(Vector3(0, 0, 1), -3.0), course, s).get_euler(EULER_ORDER_YXZ)
 	_check(is_equal_approx(tilt_euler.z, -limit),
 			"предел симметричен: переворот в другую сторону тоже 30°, получено %s" % tilt_euler.z)
 	# Тангаж: нос вниз на 0.4 рад при доле 0.3 даёт 0.12 рад.
-	tilt_euler = vr._body_tilt(Basis(Vector3.RIGHT, 0.4), course, s).get_euler(Basis.EULER_ORDER_YXZ)
+	tilt_euler = vr._body_tilt(Basis(Vector3.RIGHT, 0.4), course, s).get_euler(EULER_ORDER_YXZ)
 	_check(is_equal_approx(tilt_euler.x, 0.12),
 			"тангаж корпуса — доля 0.3 от 0.4 рад, получено %s" % tilt_euler.x)
 
@@ -426,7 +426,7 @@ func _test_body_follow() -> void:
 	vr._body_ready = false
 	vr._drive_rig(roll_car, 0.0)
 	var rig_basis: Basis = vr.rig.global_transform.basis
-	_check(is_equal_approx(rig_basis.get_euler(Basis.EULER_ORDER_YXZ).z, 0.5),
+	_check(is_equal_approx(rig_basis.get_euler(EULER_ORDER_YXZ).z, 0.5),
 			"включённый корпус: риг наклонён на долю крена 0.5")
 	vr._seat_state = vr.SeatState.SEATED
 	vr._seat_locked_pose = Vector3(0, 1.55, 0)
@@ -447,7 +447,7 @@ func _test_body_follow() -> void:
 	vr._body_ready = true
 	vr._body_basis = Basis.IDENTITY
 	vr._drive_rig(roll_car, 0.05)
-	var eased: float = vr.rig.global_transform.basis.get_euler(Basis.EULER_ORDER_YXZ).z
+	var eased: float = vr.rig.global_transform.basis.get_euler(EULER_ORDER_YXZ).z
 	_check(eased > 0.0 and eased < 0.5,
 			"корпус догоняет машину плавно: за 0.05 с крен %s, цель 0.5" % eased)
 	vr.free()

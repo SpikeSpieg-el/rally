@@ -654,7 +654,8 @@ func _body_tilt(car_basis: Basis, course: Basis, s: RallyVRDebugSettings) -> Bas
 	var limit := deg_to_rad(s.body_follow_max_deg)
 	var roll_out := clampf(roll * s.body_follow_roll, -limit, limit)
 	var pitch_out := clampf(pitch * s.body_follow_pitch, -limit, limit)
-	return Basis.from_euler(Vector3(pitch_out, 0.0, roll_out), Basis.EULER_ORDER_YXZ)
+	# EulerOrder живёт в @GlobalScope: у Basis нет члена EULER_ORDER_*.
+	return Basis.from_euler(Vector3(pitch_out, 0.0, roll_out), EULER_ORDER_YXZ)
 
 
 ## Фиксация посадки по позе: глаза встают в маркер кабины плюс seat_offset.

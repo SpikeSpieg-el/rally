@@ -315,7 +315,8 @@ func _push_motion(pos: Vector2) -> void:
 	var event := InputEventMouseMotion.new()
 	event.position = pos
 	event.global_position = pos
-	event.button_mask = MOUSE_BUTTON_MASK_LEFT if _pressing else MOUSE_BUTTON_MASK_NONE
+	# У MouseButtonMask нет члена «none» в 4.7: пустая маска — это 0.
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if _pressing else 0
 	_viewport.push_input(event, true)
 
 
@@ -325,7 +326,7 @@ func _push_click(pos: Vector2, pressed: bool) -> void:
 	event.global_position = pos
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = pressed
-	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else MOUSE_BUTTON_MASK_NONE
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
 	_viewport.push_input(event, true)
 
 

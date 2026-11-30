@@ -31,6 +31,14 @@
      и движок предупреждает INT_AS_ENUM_WITHOUT_CAST;
   5 г) клуб пыли на пике жизни не крупнее машины: при 5.6 м он рождается под
      аркой и виден «сквозь кузов» (жалоба про пыль, проходящую сквозь кузов);
+  5 д) члены глобального перечисления EulerOrder не доступны через Basis:
+     Basis.EULER_ORDER_* не компилируется («Cannot find member in base Basis»);
+  5 е) идентификаторов, которых нет в Godot 4.7 (MOUSE_BUTTON_MASK_NONE — у
+     MouseButtonMask нет члена «none», пустая маска — это 0), быть не должно;
+  5 ж) `var x := имя.поле` при имени, объявленном без типа (через `= null`,
+     `get()`/`call()` или пустым `var имя`), не выведет тип — «Cannot infer
+     the type …» при загрузке скрипта. Именно так однажды не загрузился
+     title_screen.gd после перевода старта заезда в гараж;
   6) повторное объявление локальной переменной в одной области видимости — это
      parse-ошибка, из-за которой скрипт нельзя даже preload'ить (так один раз
      «упал» surface_effects.gd, и каскадом посыпались машина и этап).
@@ -706,6 +714,8 @@ def check_gdscript_strict():
                 lines = handle.read().splitlines()
             errors.extend(_static_calls_nonstatic(rel, lines))
             errors.extend(_infer_from_variant(rel, lines))
+            errors.extend(_infer_from_untyped(rel, lines))
+            errors.extend(_wrong_base_globals(rel, lines))
             errors.extend(_duplicate_locals(rel, lines))
     return errors
 
@@ -758,6 +768,110 @@ def _infer_from_variant(rel, lines):
             errors.append(
                 "%s:%d: := из .get() без приведения — тип не выводится" % (rel, lineno)
             )
+    return errors
+
+
+def _infer_from_untyped(rel, lines):
+    """`var x := имя.поле` не выводит тип, если имя точно Variant.
+
+    Обычное `var name = …` выводит тип из выражения молча, а при выражении без
+    известного типа остаётся Variant. Проверяем только заведомо Variant-случаи,
+    чтобы не ловить ложные срабатывания: `= null`, пустое `var имя` и
+    `= значение.get()/call()/callv()` (эти методы всегда возвращают Variant).
+    Имена, объявленные где-то в файле с типом, не считаем — консервативно.
+    """
+    untyped = set()
+    typed = set()
+    decls = []
+    for lineno, line in enumerate(lines, 1):
+        code = line.split("#", 1)[0]
+        hit = re.match(r"^\s*var (\w+)\s*:\s*[\w.]", code)
+        if hit:
+            typed.add(hit.group(1))
+            continue
+        hit = re.match(r"^\s*var (\w+)\s*=(?!=)\s*(.*)$", code)
+        if hit:
+            decls.append((lineno, hit.group(1), hit.group(2).strip()))
+            continue
+        hit = re.match(r"^\s*var (\w+)\s*$", code)
+        if hit:
+            decls.append((lineno, hit.group(1), None))
+    for param in re.findall(r"[(,]\s*(\w+)\s*:\s*[\w.]+", "\n".join(lines)):
+        typed.add(param)
+
+    variant_methods = ("get", "call", "callv")
+    seeded = set()
+    for _lineno, name, rhs in decls:
+        if rhs is None or rhs == "null":
+            seeded.add(name)
+        elif rhs in ("true", "false") or re.match(r"^-?\d", rhs):
+            # Литерал: тип известен, но читать поле у Variant всё равно нельзя —
+            # оставляем такие имена вне seeds (ложных срабатываний не даём).
+            pass
+        elif not re.match(r"^\w+\s*\(", rhs):
+            for method in variant_methods:
+                if re.match(r"^\w+\s*\.\s*%s\s*\(" % method, rhs):
+                    seeded.add(name)
+    # Размножение: `var a = b` при b из seeds — a тоже Variant.
+    for _ in range(len(decls)):
+        for _lineno, name, rhs in decls:
+            if name in seeded:
+                continue
+            hit = re.match(r"^(\w+)\b", rhs) if rhs else None
+            if hit and (hit.group(1) in seeded or hit.group(1) == "null"):
+                seeded.add(name)
+    seeded -= typed
+    if not seeded:
+        return []
+
+    errors = []
+    for lineno, line in enumerate(lines, 1):
+        code = line.split("#", 1)[0]
+        hit = re.match(r"^\s*var (\w+) := (.+)$", code)
+        if not hit:
+            continue
+        rhs = hit.group(2).strip()
+        if re.search(r"\.get\s*\([^()]*\)\s*$", rhs):
+            continue  # этот случай уже ловит _infer_from_variant
+        start = re.match(r"^(\w+)\s*(\.|$)", rhs)
+        if start and start.group(1) in seeded:
+            errors.append(
+                "%s:%d: := из %s — он объявлен без типа (Variant), укажите тип явно"
+                % (rel, lineno, start.group(1))
+            )
+    return errors
+
+
+# Члены @GlobalScope-перечислений не живут на классах: Basis.EULER_ORDER_* —
+# ошибка компиляции («Cannot find member … in base Basis»). EulerOrder
+# доступен как глобальная константа EULER_ORDER_YXZ без префикса.
+WRONG_BASE_GLOBALS = {
+    "Basis": {"EULER_ORDER_": "EulerOrder"},
+}
+# Идентификаторов, которых нет в Godot 4.7 (сверено с doc/classes/@GlobalScope.xml),
+# в коде быть не должно.
+MISSING_GLOBALS = {
+    "MOUSE_BUTTON_MASK_NONE": "0 (у MouseButtonMask нет члена «none», пустая маска — это 0)",
+}
+
+
+def _wrong_base_globals(rel, lines):
+    errors = []
+    for lineno, line in enumerate(lines, 1):
+        code = line.split("#", 1)[0]
+        for base, enums in WRONG_BASE_GLOBALS.items():
+            for prefix, enum_name in enums.items():
+                for hit in re.finditer(r"\b%s\s*\.\s*(%s\w+)" % (base, prefix), code):
+                    errors.append(
+                        "%s:%d: %s.%s — %s живёт в @GlobalScope, пишите «%s»"
+                        % (rel, lineno, base, hit.group(1), enum_name, hit.group(1))
+                    )
+        for name, hint in MISSING_GLOBALS.items():
+            if re.search(r"\b%s\b" % name, code):
+                errors.append(
+                    "%s:%d: %s не существует в Godot 4.7 — используйте %s"
+                    % (rel, lineno, name, hint)
+                )
     return errors
 
 
