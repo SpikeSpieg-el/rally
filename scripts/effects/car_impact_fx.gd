@@ -61,6 +61,10 @@ var _next_player := 0
 var _scrape_player: AudioStreamPlayer3D = null
 var _hitstop_until_msec := 0
 var _hitstop_active := false
+## Кэш цвета краски кузова для обломков: find_children по всей модели на каждый
+## удар — обход дерева в кадре столкновения. Сбрасывается в setup/rebuild.
+var _paint_color_cached := Color(0, 0, 0, 0)
+var _paint_color_valid := false
 
 
 func _init() -> void:
@@ -74,6 +78,7 @@ func setup(car: Node3D, settings: RallyImpactFxConfig = null, rumble: Callable =
 	_car = car
 	config = settings
 	_rumble = rumble
+	_paint_color_valid = false
 	rebuild()
 
 
@@ -113,6 +118,10 @@ func rebuild() -> void:
 	_scrape_player = _make_player("ScrapeSound")
 	_scrape_player.stream = tuning.scrape_sound if tuning.scrape_sound != null else scrape_stream()
 	_scrape_player.volume_db = -80.0
+	# Прогрев синтезированных ударов при сборке машины, а не в кадре первого
+	# столкновения: crash_stream() считает ~22k сэмплов в GDScript и вешал кадр.
+	crash_stream(false)
+	crash_stream(true)
 
 
 ## Сообщить об ударе (можно из шага физики). world_point — точка контакта,
@@ -515,8 +524,14 @@ func _make_dust(amount: int) -> GPUParticles3D:
 
 
 ## Цвет краски кузова для обломков: меш rally_body_paint, его активный материал.
+## Результат кэшируется: обход всей модели (find_children) на каждый удар
+## давал спайк в кадре столкновения.
 func _paint_color() -> Color:
+	if _paint_color_valid:
+		return _paint_color_cached
 	var fallback := cfg().debris_color
+	_paint_color_cached = fallback
+	_paint_color_valid = true
 	if _car == null or not is_instance_valid(_car):
 		return fallback
 	for node in _car.find_children("*", "MeshInstance3D", true, false):
@@ -526,7 +541,8 @@ func _paint_color() -> Color:
 		for s in range(mesh_inst.mesh.get_surface_count()):
 			var material := mesh_inst.get_active_material(s) as BaseMaterial3D
 			if material != null:
-				return material.albedo_color
+				_paint_color_cached = material.albedo_color
+				return _paint_color_cached
 		break
 	return fallback
 
