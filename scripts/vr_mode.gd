@@ -55,8 +55,8 @@ var _debug_accum := 0.0
 ## в маркере кабины (позиция шлема компенсируется целиком, каждый кадр).
 enum SeatState { SETTLING, SEATED, LOCKED }
 var _seat_state: SeatState = SeatState.SETTLING
-## Поза, по которой зафиксирована посадка (SEATED): mount считается от неё,
-## поэтому правка seat_offset в инспекторе применяется без перекалибровки.
+## Поза, по которой зафиксирована посадка (SEATED): позиция рига считается от
+## неё, поэтому правка seat_offset в инспекторе применяется без перекалибровки.
 var _seat_locked_pose := Vector3.ZERO
 ## Поза, от которой копится окно устойчивости калибровки; ZERO — окна нет.
 var _settle_pose := Vector3.ZERO
@@ -170,11 +170,23 @@ func _attach_race(scene: Node3D, race_car: RallyCar) -> void:
 	car = race_car
 	_seat_reset()
 	if head_mount != null:
-		# Шлем трекается от пола: опускаем точку старта, чтобы глаза сели
-		# ровно в маркер кабины (± seat_offset из настроек). Уточняется по
-		# факту трекинга (_update_seat), по запасному таймауту и кнопке
-		# рецентрирования шлема (_on_pose_recentered).
-		head_mount.position = _seat_initial_position()
+		# HeadMount — только держатель камеры и плашки. OpenXR в Godot 4.7
+		# рисует кадр не от XRCamera3D, а от XROrigin3D (XRServer.world_origin),
+		# поэтому посадку компенсируем в риге (_update_seat), а mount держим
+		# нулевым. Иначе сдвиг mount в кадр не попадает и глаза остаются на
+		# высоте трекинга над маркером — «камера на крыше».
+		head_mount.position = Vector3.ZERO
+	if rig != null and race_car.cam_cockpit != null:
+		# Стартовая оценка до первого кадра _process: глаза на default_eye_height
+		# над маркером, дальше _update_seat уточняет по трекингу.
+		_drive_rig(race_car.cam_cockpit.global_transform)
+		rig.global_position = race_car.cam_cockpit.global_position \
+				+ rig.global_transform.basis * (s_settings().seat_offset - _seat_initial_pose())
+	if headset != null and is_instance_valid(headset):
+		# Лобби приносит свою кинокамеру и забирает current у XR-viewport'а.
+		# В заезде камерой шлема должен рендерить именно XRCamera3D, иначе
+		# стерео-кадр не соберётся или пойдёт из чужой камеры.
+		headset.make_current()
 	car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
 
 
@@ -190,6 +202,8 @@ func _attach_lobby() -> void:
 	car = null
 	if head_mount != null:
 		# В лобби зритель стоит: снимаем посадочную поправку из кабины.
+		# Риг (XROrigin3D) уже стоит на земле в _place_lobby_view, глаза
+		# поднимаются на высоту трекинга над ним.
 		head_mount.position = Vector3.ZERO
 		_seat_reset()
 	if (lobby == null or not is_instance_valid(lobby)) and ResourceLoader.exists(LOBBY_SCENE):
@@ -292,11 +306,10 @@ func _bind_rig_nodes() -> void:
 	left = rig.get_node_or_null("Left") as XRController3D
 	right = rig.get_node_or_null("Right") as XRController3D
 	if head_mount == null or headset == null:
-		# Без mount'а посадка молча отключается: поза трекинга (высота над
-		# полом рантайма) остаётся некомпенсированной, и глаза оказываются
-		# над маркером кабины — «камера на крыше», а настройки посадки не
-		# действуют вовсе (их consume именно HeadMount/Headset).
-		push_error("VRMode: в scenes/vr/vr_driver_rig.tscn нет узла HeadMount с Headset (XRCamera3D), Overlay и DebugInfo внутри — посадка не работает, глаза будут «на крыше». Верните узел HeadMount в rig-сцену.")
+		# HeadMount — родитель Headset/Overlay/DebugInfo. Без него нет камеры
+		# шлема и плашки; посадка теперь живёт в риге (XROrigin3D), поэтому её
+		# отсутствие само по себе «крышу» не вызывает, но VR-слой не соберётся.
+		push_error("VRMode: в scenes/vr/vr_driver_rig.tscn нет узла HeadMount с Headset (XRCamera3D), Overlay и DebugInfo внутри — шлем и плашка не заработают. Верните узел HeadMount в rig-сцену.")
 	elif overlay == null:
 		push_error("VRMode: в scenes/vr/vr_driver_rig.tscn нет HeadMount/Headset/Overlay — плашка со скоростью в шлеме не будет обновляться.")
 
@@ -421,19 +434,13 @@ func _process(delta: float) -> void:
 	if marker == null:
 		return  # нестандартная машина без маркера кабины
 	var t := marker.global_transform
-	rig.global_position = t.origin
-	var fwd := -t.basis.z
-	fwd.y = 0.0
-	if fwd.length_squared() > 0.000001:
-		rig.global_transform.basis = Basis.looking_at(fwd.normalized(), Vector3.UP)
-		if s.seat_yaw_offset_deg != 0.0:
-			rig.global_transform.basis = rig.global_transform.basis.rotated(
-					Vector3.UP, deg_to_rad(s.seat_yaw_offset_deg))
+	_drive_rig(t)
 	if car.camera_mode != RallyCar.CameraMode.COCKPIT_1ST:
 		car.camera_mode = RallyCar.CameraMode.COCKPIT_1ST
-	_update_seat(delta, s)
+	_update_seat(delta, s, t.origin)
 	if seat_marker != null and is_instance_valid(seat_marker):
-		# Красный шар — точка, куда сели глаза (rig стоит в маркере кабины).
+		# Красный шар — точка глаз в координатах рига. В заезде риг стоит так,
+		# что эта точка попадает в маркер кабины (CamCockpit) + seat_offset.
 		# Обновляем каждый кадр: правка seat_offset в инспекторе видна сразу.
 		seat_marker.position = s.seat_offset
 	var paused: bool = bool(stage.get("is_paused"))
@@ -498,20 +505,26 @@ func _seat_status(s: RallyVRDebugSettings) -> String:
 ## ресурса применяется сразу, посреди заезда, без перезапуска.
 ##
 ## Три состояния (SeatState):
-##  - SETTLING (автокалибровка включена): mount держит стартовую высоту глаз,
+##  - SETTLING (автокалибровка включена): риг держит стартовую высоту глаз,
 ##    пока поза шлема не простоит seat_settle_time на месте. Окно обязательно:
 ##    рантаймы вроде Virtual Desktop отдают первую позу «разогревом» —
 ##    одноразовая фиксация по маленькой позе сажала камеру над кабиной
 ##    («крыша» вместо первого лица). Если за seat_calibration_timeout
 ##    устойчивой позы так и не было (езда, тряска), посадка фиксируется по
 ##    текущей позе — глаза гарантированно в маркере кабины;
-##  - SEATED: mount = -зафиксированная поза + seat_offset, каждый кадр —
+##  - SEATED: rig = маркер - зафиксированная поза + seat_offset, каждый кадр —
 ##    правка seat_offset видна сразу, трекинг после фиксации естественный;
-##  - LOCKED (автокалибровка выключена): mount = -текущая поза + seat_offset
-##    каждый кадр — глаза ровно в маркере плюс seat_offset при любой кривой
-##    позе рантайма («крыша» и «подпол» невозможны), вращение головы работает.
-func _update_seat(delta: float, s: RallyVRDebugSettings) -> void:
-	if head_mount == null or headset == null:
+##  - LOCKED (автокалибровка выключена): rig = маркер - текущая поза +
+##    seat_offset каждый кадр — глаза ровно в маркере плюс seat_offset при любой
+##    кривой позе рантайма («крыша» и «подпол» невозможны), вращение головы
+##    работает.
+##
+## Компенсация всегда в XROrigin3D (rig), а не в HeadMount: XR-рендер Godot 4.7
+## собирает кадр как world_origin * поза шлема (RendererSceneCull::render_camera),
+## а world_origin — это и есть трансформ XROrigin3D. Сдвиг HeadMount в кадр не
+## попадает вообще, поэтому глаза оставались на высоте трекинга над маркером.
+func _update_seat(delta: float, s: RallyVRDebugSettings, marker_origin: Vector3) -> void:
+	if head_mount == null or headset == null or rig == null:
 		return
 	# Режим правится в инспекторе на лету — переключаем состояние сразу.
 	if not s.auto_seat_calibration and _seat_state != SeatState.LOCKED:
@@ -550,16 +563,32 @@ func _update_seat(delta: float, s: RallyVRDebugSettings) -> void:
 			pass
 	# Применяем посадку каждый кадр из ТЕКУЩИХ настроек — правка seat_offset,
 	# режимов и таймаута в инспекторе видна сразу, включая кадр фиксации.
+	# OpenXR прибавит к позиции рига позу шлема, поэтому:
+	#   глаза = rig + поза  =>  rig = маркер - поза + seat_offset.
+	var seat_pose := _seat_initial_pose()
 	match _seat_state:
 		SeatState.LOCKED:
 			# Глаза ровно в маркере плюс seat_offset при любой кривой позе.
-			head_mount.position = -head_pose + s.seat_offset
+			seat_pose = head_pose
 		SeatState.SEATED:
 			# Посадка зафиксирована по позе, трекинг дальше естественный.
-			head_mount.position = -_seat_locked_pose + s.seat_offset
+			seat_pose = _seat_locked_pose
 		SeatState.SETTLING:
-			# До калибровки mount держит стартовую высоту глаз из настроек.
-			head_mount.position = _seat_initial_position()
+			# До калибровки rig держит стартовую высоту глаз из настроек.
+			pass
+	rig.global_position = marker_origin \
+			+ rig.global_transform.basis * (s.seat_offset - seat_pose)
+
+
+## Ставим риг в точку кабины и выравниваем по ходу машины: только рыскание,
+## без крена и тангажа — их в шлеме даёт голова. Именно этот трансформ OpenXR
+## берёт как XRServer.world_origin, поэтому он и задаёт кадр.
+func _drive_rig(marker_transform: Transform3D) -> void:
+	var basis := Basis.looking_at(_flat_forward(marker_transform), Vector3.UP)
+	var s := s_settings()
+	if s.seat_yaw_offset_deg != 0.0:
+		basis = basis.rotated(Vector3.UP, deg_to_rad(s.seat_yaw_offset_deg))
+	rig.global_transform = Transform3D(basis, marker_transform.origin)
 
 
 ## Фиксация посадки по позе: глаза встают в маркер кабины плюс seat_offset.
@@ -571,11 +600,10 @@ func _seat_lock_pose(pose: Vector3) -> void:
 	_settle_total = 0.0
 
 
-## Стартовая поправка mount'а головы до первой калибровки: высота глаз из
-## настроек с постоянной поправкой seat_offset.
-func _seat_initial_position() -> Vector3:
-	var s := s_settings()
-	return Vector3(0.0, -s.default_eye_height, 0.0) + s.seat_offset
+## Стартовая поза глаз до первой калибровки: высота глаз из настроек
+## (seat_offset прибавляется отдельно при расчёте позиции рига).
+func _seat_initial_pose() -> Vector3:
+	return Vector3.UP * s_settings().default_eye_height
 
 
 func _set_action(action: StringName, value: Variant, allowed: bool) -> void:

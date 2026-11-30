@@ -63,7 +63,7 @@ func apply_settings() -> void:
 	var marker_node := get_node_or_null("SeatDebug") as MeshInstance3D
 	if marker_node != null:
 		marker_node.visible = s.debug_seat_marker
-		# Маркер показывает точку, куда сядут глаза. В заезде rig стоит в
-		# маркере кабины (CamCockpit), значит глаза = rig + seat_offset:
-		# правка offset видна и в сцене редактора, и из-под шлема.
+		# Маркер — точка глаз в координатах рига: seat_offset от точки кабины.
+		# В заезде XROrigin3D ставится так, что глаза (rig + поза шлема) попадают
+		# ровно в эту точку; правка offset видна и в редакторе, и из-под шлема.
 		marker_node.position = s.seat_offset

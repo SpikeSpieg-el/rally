@@ -422,4 +422,3 @@ static func section_bands(track: Resource, length: float, fallback: Color) -> Ar
 			"title": String(section.get("surface_name")),
 		})
 	return bands
-

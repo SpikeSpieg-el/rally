@@ -7,11 +7,20 @@ extends SceneTree
 
 const SettingsScript = preload("res://scripts/data/vr_debug_settings.gd")
 const RigScript = preload("res://scripts/vr/vr_driver_rig.gd")
-const VRModeScene = preload("res://scenes/vr/vr_mode.tscn")
 const RigScene = preload("res://scenes/vr/vr_driver_rig.tscn")
 const DefaultSettings = preload("res://data/vr/default_vr_debug.tres")
 
 var _failures: int = 0
+
+
+## Сцену автозагрузки нельзя preload'ить: Godot грузит её как autoload, и
+## статический preload той же сцены даёт «possible cyclic resource inclusion»
+## (PackedScene с нулём узлов). Берём ресурс лениво, уже после старта
+## автозагрузки: load вернёт тот же закэшированный PackedScene.
+func _vr_mode_scene() -> PackedScene:
+	var packed := load("res://scenes/vr/vr_mode.tscn") as PackedScene
+	assert(packed != null, "scenes/vr/vr_mode.tscn должен загружаться")
+	return packed
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -21,6 +30,13 @@ func _check(cond: bool, msg: String) -> void:
 
 
 func _initialize() -> void:
+	# _initialize зовётся до первого кадра: корень дерева ещё не в дереве,
+	# поэтому add_child не вызывает у инстансов _ready и ссылки VRMode пусты.
+	# Прогоняем проверки на первом idle-кадре, когда дерево уже живёт.
+	process_frame.connect(_run_tests, CONNECT_ONE_SHOT)
+
+
+func _run_tests() -> void:
 	_test_settings_resource()
 	_test_settings_defaults()
 	_test_autoload_scene_structure()
@@ -91,7 +107,7 @@ func _test_settings_defaults() -> void:
 
 
 func _test_autoload_scene_structure() -> void:
-	var vr = VRModeScene.instantiate()
+	var vr = _vr_mode_scene().instantiate()
 	root.add_child(vr)
 	var vp = vr.get_node_or_null("XRViewport")
 	_check(vp != null and vp is SubViewport,
@@ -104,7 +120,8 @@ func _test_autoload_scene_structure() -> void:
 			"под XRViewport должен стоять инстанс vr_driver_rig.tscn (DriverXR)")
 	_check(vr.rig != null and vr.head_mount != null and vr.headset != null and vr.overlay != null,
 			"vr_mode._ready должен связать узлы rig'а по именам")
-	_check(vr.headset.far == 850.0 and vr.headset.near == 0.05,
+	_check(is_equal_approx(vr.headset.far, 850.0)
+			and is_equal_approx(vr.headset.near, 0.05),
 			"камера шлема в rig-сцене должна иметь прежние near/far")
 	var left_node = vr.get_node_or_null("XRViewport/DriverXR/Left")
 	var right_node = vr.get_node_or_null("XRViewport/DriverXR/Right")
@@ -144,11 +161,12 @@ func _test_apply_settings_to_rig() -> void:
 	rig.apply_settings()
 	var headset = rig.get_node("HeadMount/Headset")
 	_check(headset.far == 900.0, "headset_far применяется из ресурса, получено %s" % headset.far)
-	_check(headset.near == 0.1, "headset_near применяется из ресурса")
+	_check(is_equal_approx(headset.near, 0.1), "headset_near применяется из ресурса")
 	var overlay_node = rig.get_node("HeadMount/Headset/Overlay")
 	_check(overlay_node.visible == false, "overlay_enabled=false прячет плашку")
 	_check(overlay_node.font_size == 44, "кегль плашки применяется из ресурса")
-	_check(overlay_node.pixel_size == 0.002, "pixel_size плашки применяется из ресурса")
+	_check(is_equal_approx(overlay_node.pixel_size, 0.002),
+			"pixel_size плашки применяется из ресурса")
 	_check(overlay_node.position == Vector3(0.1, -0.4, -0.9), "offset плашки применяется из ресурса")
 	_check(overlay_node.no_depth_test == false, "no_depth_test применяется из ресурса")
 	_check(rig.get_node("HeadMount/Headset/DebugInfo").visible == true,
@@ -162,7 +180,7 @@ func _test_apply_settings_to_rig() -> void:
 
 
 func _test_apply_settings_to_vrmode() -> void:
-	var vr = VRModeScene.instantiate()
+	var vr = _vr_mode_scene().instantiate()
 	root.add_child(vr)
 	var s = vr.s_settings().duplicate()
 	s.msaa = 2
@@ -182,12 +200,12 @@ func _test_apply_settings_to_vrmode() -> void:
 
 
 func _test_seat_and_lobby_math() -> void:
-	var vr = VRModeScene.instantiate()
+	var vr = _vr_mode_scene().instantiate()
 	var s = vr.s_settings()
-	# Стартовая посадка выводится из текущих настроек (файл можно настраивать).
-	_check(vr._seat_initial_position() == Vector3(0, -s.default_eye_height, 0) + s.seat_offset,
-			"стартовая посадка = -default_eye_height + seat_offset, получено %s"
-					% vr._seat_initial_position())
+	# Стартовая поза глаз выводится из текущих настроек (файл можно настраивать).
+	_check(vr._seat_initial_pose() == Vector3(0, s.default_eye_height, 0),
+			"стартовая поза глаз = default_eye_height, получено %s"
+					% vr._seat_initial_pose())
 	var fwd: Vector3 = vr._flat_forward(Transform3D.IDENTITY)
 	_check(fwd == Vector3(0, 0, -1), "машина по -Z: «вперёд» без наклона — FORWARD")
 	var spot: Vector3 = vr._lobby_spot(Transform3D.IDENTITY, fwd, s)
@@ -200,81 +218,101 @@ func _test_seat_and_lobby_math() -> void:
 
 
 func _test_seat_calibration_settle() -> void:
-	var vr = VRModeScene.instantiate()
+	var vr = _vr_mode_scene().instantiate()
 	root.add_child(vr)
 	var s = vr.s_settings().duplicate()
 	s.seat_settle_time = 0.3
 	s.seat_settle_tolerance = 0.02
 	s.seat_calibration_timeout = 0.0
 	s.seat_offset = Vector3.ZERO
+	# Файл data/vr/default_vr_debug.tres держит жёсткую фиксацию (false), а этот
+	# тест проверяет автокалибровку — включаем её явно, не зависим от файла.
+	s.auto_seat_calibration = true
 	vr.rig.debug_settings = s
+	# Точка кабины в мире и базис рига: глаза считаются как rig + поза шлема —
+	# именно так Godot 4.7 собирает XR-кадр (world_origin * поза).
+	var marker := Vector3(1.0, 0.6, -2.0)
+	var basis: Basis = vr.rig.global_transform.basis
 	vr._seat_reset()
-	vr.head_mount.position = Vector3(0, -1.6, 0)
 	# Разогрев рантайма (Virtual Desktop): поза растёт от нуля. Прежняя
 	# одноразовая калибровка фиксировала посадку по первой маленькой позе,
 	# и глаза оказывались над кабиной («камера на крыше»).
 	vr.headset.position = Vector3(0.02, 0.04, 0)
-	vr._update_seat(0.1, s)
+	vr._update_seat(0.1, s, marker)
 	_check(vr._seat_state == vr.SeatState.SETTLING
-			and vr.head_mount.position == Vector3(0, -1.6, 0),
-			"поза меньше seat_min_pose_length не калибрует посадку")
+			and vr.rig.global_position == marker
+					+ basis * (s.seat_offset - vr._seat_initial_pose()),
+			"поза меньше seat_min_pose_length не калибрует посадку: риг на стартовой высоте глаз")
 	vr.headset.position = Vector3(0, 1.55, 0)
-	vr._update_seat(0.1, s)
+	vr._update_seat(0.1, s, marker)
 	_check(vr._seat_state == vr.SeatState.SETTLING,
 			"первая же поза не должна фиксировать посадку сразу")
 	_check(vr._seat_status(s) == s.debug_seat_settling,
 			"пока окно копится, панель отладки показывает «калибрует»")
-	vr._update_seat(0.1, s)
-	vr._update_seat(0.1, s)
-	vr._update_seat(0.2, s)
+	vr._update_seat(0.1, s, marker)
+	vr._update_seat(0.1, s, marker)
+	vr._update_seat(0.2, s, marker)
 	_check(vr._seat_state == vr.SeatState.SEATED,
 			"после окна устойчивости посадка фиксируется по устойчивой позе")
-	_check(vr.head_mount.position == Vector3(0, -1.55, 0),
-			"mount = -поза + seat_offset, получено %s" % vr.head_mount.position)
+	_check(vr.rig.global_position == marker + basis * (s.seat_offset - Vector3(0, 1.55, 0)),
+			"rig = маркер - поза + seat_offset, получено %s" % vr.rig.global_position)
+	_check(vr.rig.global_position + basis * vr.headset.position == marker + basis * s.seat_offset,
+			"глаза (rig + поза) стоят ровно в маркере кабины + seat_offset")
 	_check(vr._seat_status(s) == s.debug_seat_done, "после калибровки статус «готова»")
 	# Правка seat_offset в инспекторе применяется сразу, без перекалибровки.
 	s.seat_offset = Vector3(0.1, -0.05, 0.2)
-	vr._update_seat(0.016, s)
-	_check(vr.head_mount.position == Vector3(0, -1.55, 0) + s.seat_offset,
-			"seat_offset применяется каждый кадр, получено %s" % vr.head_mount.position)
+	vr._update_seat(0.016, s, marker)
+	_check(vr.rig.global_position == marker + basis * (s.seat_offset - Vector3(0, 1.55, 0)),
+			"seat_offset применяется каждый кадр, получено %s" % vr.rig.global_position)
 	s.seat_offset = Vector3.ZERO
 	# Ездящая поза перезапускает окно и не даёт зафиксировать посадку в движении.
 	vr._seat_reset()
 	vr.headset.position = Vector3(0, 1.55, 0)
-	vr._update_seat(0.1, s)
+	vr._update_seat(0.1, s, marker)
 	for offset in [0.2, 0.5, 1.0]:
 		vr.headset.position = Vector3(0, 1.55 + offset, 0)
-		vr._update_seat(0.1, s)
+		vr._update_seat(0.1, s, marker)
 	_check(vr._seat_state == vr.SeatState.SETTLING, "скачущая поза не фиксирует посадку")
 	# Запасной таймаут: сколько бы поза ни прыгала, по истечении лимита глаза
 	# садятся в маркер кабины — «крыша» в начале заезда исключается.
 	s.seat_calibration_timeout = 0.5
 	var last_pose: Vector3 = vr.headset.position
-	vr._update_seat(0.1, s)
-	vr._update_seat(0.1, s)
-	vr._update_seat(0.2, s)
+	vr._update_seat(0.1, s, marker)
+	vr._update_seat(0.1, s, marker)
+	vr._update_seat(0.2, s, marker)
 	_check(vr._seat_state == vr.SeatState.SEATED
-			and vr.head_mount.position == -last_pose + s.seat_offset,
-			"по таймауту посадка фиксируется по текущей позе, mount %s"
-					% vr.head_mount.position)
+			and vr.rig.global_position == marker + basis * (s.seat_offset - last_pose),
+			"по таймауту посадка фиксируется по текущей позе, rig %s"
+					% vr.rig.global_position)
 	# Ручной режим: жёсткая фиксация — глаза каждый кадр ровно в маркере плюс
 	# seat_offset, какой бы ни была поза рантайма.
 	s.auto_seat_calibration = false
-	vr._update_seat(0.1, s)
+	vr._update_seat(0.1, s, marker)
 	_check(vr._seat_state == vr.SeatState.LOCKED,
 			"автокалибровка выключена — жёсткая фиксация глаз в маркере")
 	for pose in [Vector3(0, 1.55, 0), Vector3(0.3, 0.7, -0.1)]:
 		vr.headset.position = pose
-		vr._update_seat(0.016, s)
-		_check(vr.head_mount.position == -pose + s.seat_offset,
-				"жёсткая посадка: mount = -поза + seat_offset, поза %s" % pose)
+		vr._update_seat(0.016, s, marker)
+		_check(vr.rig.global_position + basis * pose == marker + basis * s.seat_offset,
+				"жёсткая посадка: глаза в маркере + seat_offset, поза %s" % pose)
 	s.seat_offset = Vector3(0.2, 0.0, 0.0)
-	vr._update_seat(0.016, s)
-	_check(vr.head_mount.position == -vr.headset.position + s.seat_offset,
+	vr._update_seat(0.016, s, marker)
+	_check(vr.rig.global_position + basis * vr.headset.position
+					== marker + basis * s.seat_offset,
 			"в жёстком режиме seat_offset тоже применяется каждый кадр")
+	# Риг повёрнут по ходу машины: поправка pose/seat_offset считается в его
+	# базисе, поэтому глаза всё равно попадают в маркер + seat_offset.
+	var yaw := Basis(Vector3.UP, deg_to_rad(37.0))
+	vr.rig.global_transform.basis = yaw
+	vr.headset.position = Vector3(0.1, 1.62, -0.2)
+	vr._update_seat(0.016, s, marker)
+	_check((vr.rig.global_position + yaw * vr.headset.position).is_equal_approx(
+					marker + yaw * s.seat_offset),
+			"при повёрнутом ригe глаза стоят в маркере + seat_offset, получено %s"
+					% (vr.rig.global_position + yaw * vr.headset.position))
 	# Возврат автокалибровки — снова ждём устойчивую позу.
 	s.auto_seat_calibration = true
-	vr._update_seat(0.1, s)
+	vr._update_seat(0.1, s, marker)
 	_check(vr._seat_state == vr.SeatState.SETTLING,
 			"включение автокалибровки перезапускает калибровку на лету")
 	vr.free()
@@ -295,11 +333,14 @@ func _test_overlay_texts() -> void:
 
 
 func _test_project_godot_autoload() -> void:
-	var file := FileAccess.open("res://project.godot", FileAccess.READ)
-	var text := file.get_as_text()
-	_check(text.contains("VRMode=\"*res://scenes/vr/vr_mode.tscn\""),
+	# Читаем сам файл, а не ProjectSettings: тест проверяет контракт проекта,
+	# а override.cfg/локальные настройки редактора его менять не должны.
+	var cfg := ConfigFile.new()
+	_check(cfg.load("res://project.godot") == OK, "project.godot должен читаться")
+	_check(String(cfg.get_value("autoload", "VRMode", ""))
+			== "*res://scenes/vr/vr_mode.tscn",
 			"autoload VRMode должен указывать на сцену scenes/vr/vr_mode.tscn")
-	_check(text.contains("xr/openxr/enabled=true"),
+	_check(bool(cfg.get_value("xr", "openxr/enabled", false)),
 			"OpenXR должен оставаться включённым при старте проекта")
 
 
