@@ -234,6 +234,41 @@ class ArcadeSceneTest(unittest.TestCase):
         )
         self.assertEqual(gdtype_check.check_file(correct), [])
 
+    def test_no_calls_to_methods_the_receiver_type_does_not_have(self):
+        # У AABB нет distance_to(): такой вызов Godot считает ошибкой
+        # разбора и НЕ грузит файл вовсе — сцена падает целиком, а
+        # gdparse/gdlint молчат. Проверяем весь проект.
+        for path in sorted((ROOT / 'scripts').rglob('*.gd')):
+            for number, method, owner in gdtype_check.check_missing_methods(
+                    _text(path)):
+                self.fail(f'{path.name}:{number}: у {owner} нет метода '
+                          f'{method}() — Godot не разберёт файл')
+
+    def test_missing_method_check_catches_the_real_failure(self):
+        # Защита от «тест зелёный, потому что ничего не проверяет»: подсовываем
+        # ровно тот вызов, из-за которого игра не запускалась.
+        broken = (
+            'var bounds: AABB = AABB()\n'
+            'func _reach() -> void:\n'
+            '\tvar d: float = bounds.distance_to(Vector3.ZERO)\n'
+        )
+        found = gdtype_check.check_missing_methods(broken)
+        self.assertEqual(len(found), 1, 'проверка не видит несуществующий метод')
+        self.assertEqual(found[0][1], 'distance_to')
+        self.assertEqual(found[0][2], 'AABB')
+
+    def test_missing_method_check_does_not_blame_correct_code(self):
+        correct = (
+            'func _build() -> void:\n'
+            '\tvar box: AABB = AABB(Vector3.ZERO, Vector3.ONE)\n'
+            '\tbox = box.expand(Vector3.ONE)\n'
+            '\tvar hit: bool = box.has_point(Vector3.ZERO)\n'
+            '\tvar mid: Vector3 = box.get_center()\n'
+            '\tvar r: Rect2 = Rect2()\n'
+            '\tr = r.grow(2.0)\n'
+        )
+        self.assertEqual(gdtype_check.check_missing_methods(correct), [])
+
     def test_game_settings_is_preloaded_in_arcade_stage(self):
         text = _text(STAGE)
         if 'GameSettings.' in text:
