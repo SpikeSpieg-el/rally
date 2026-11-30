@@ -205,7 +205,8 @@ func _on_garage_start(index: int, tuned_setup: CarSetupType) -> void:
 	if config != null:
 		scene_path = config.stage_scene
 	if garage != null:
-		var track := garage.current_track()
+		# garage нетипизирован: вызов вернёт Variant, := не выведет тип.
+		var track = garage.current_track()
 		if track != null and not track.stage_scene.is_empty():
 			scene_path = track.stage_scene
 	if not scene_path.is_empty():
