@@ -129,10 +129,10 @@ func _run() -> void:
 			"у каждого OGG должен быть собственный .import")
 
 	# 6. UI-карточка, HUD и 3D-магнитола подключены в сценах.
-	var menu_text := _read_text("res://scenes/main_menu.tscn")
+	var menu_text := _read_text("res://scenes/title_screen.tscn")
 	_check(menu_text.contains("res://scripts/ui/rally_radio_card.gd")
 		and menu_text.contains("node name=\"RadioCard\""),
-		"в главном меню нет карточки «обложка + имя»")
+		"на титульном экране нет карточки «обложка + имя»")
 	var hud_text := _read_text("res://scenes/ui/rally_hud.tscn")
 	_check(hud_text.contains("node name=\"RadioCard\"")
 		and hud_text.contains("compact = true"), "в HUD нет компактной карточки радио")

@@ -39,7 +39,7 @@ extends Resource
 @export var test_track: Resource = null
 
 @export_group("Сцены")
-@export_file("*.tscn") var menu_scene: String = "res://scenes/main_menu.tscn"
+@export_file("*.tscn") var menu_scene: String = "res://scenes/title_screen.tscn"
 @export_file("*.tscn") var stage_scene: String = "res://scenes/rally_stage.tscn"
 @export var records_path: String = "user://rally_records.cfg"
 

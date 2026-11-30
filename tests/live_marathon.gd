@@ -4,7 +4,7 @@ extends SceneTree
 
 const Config = preload("res://data/rally_game_config.tres")
 const Generator = preload("res://scripts/track_generator.gd")
-const MainScene = preload("res://scenes/main_menu.tscn")
+const MainScene = preload("res://scenes/title_screen.tscn")
 
 class TestGame:
 	extends "res://scripts/game_state.gd"
@@ -46,8 +46,8 @@ func _run() -> void:
 	var selected_seed: int = int(game.current_track.get("generation_seed"))
 	var menu = MainScene.instantiate()
 	root.add_child(menu)
-	# Условия и марафон живут в панели гаража: гараж открывается с главного меню.
-	menu._on_start_pressed()
+	# Условия и марафон живут в сегменте выбора трассы: гараж открывается с титульника.
+	menu._open_tracks()
 	await create_timer(0.5).timeout
 	var panel = menu.garage._track_panel
 	check(panel._seed_box.visible and panel._marathon_choice.item_count == 3, "режимы показаны в панели гаража Живой ленты")

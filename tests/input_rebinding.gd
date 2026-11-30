@@ -3,7 +3,7 @@
 extends SceneTree
 
 const InputSettings = preload("res://scripts/ui/input_settings.gd")
-const MainScene = preload("res://scenes/main_menu.tscn")
+const MainScene = preload("res://scenes/title_screen.tscn")
 var failures: Array[String] = []
 
 func check(value: bool, message: String) -> void:
@@ -105,7 +105,7 @@ func _run() -> void:
 	# Настоящее окно: вкладки, ввод, отмена и очистка, в том числе с геймпада.
 	var menu := MainScene.instantiate()
 	root.add_child(menu)
-	menu._open_input_settings()
+	menu._open_settings()
 	var screen = menu.input_settings
 	check(screen.visible and screen.tabs.get_tab_count() == 4, "настройки открыты из главного меню: графика, управление, геймпад, камера")
 	await process_frame
@@ -137,7 +137,8 @@ func _run() -> void:
 	screen._input(axis(JOY_AXIS_LEFT_Y, -0.9))
 	check(screen.capture_action.is_empty() and (service.call("get_binding", "clutch", "gamepad", 1) as Dictionary).sign == -1, "направление аналоговой оси записано")
 	screen.close()
-	menu._on_start_pressed()
+	menu._open_tracks()
+	await create_timer(0.5).timeout
 	menu.garage.controls_requested.emit()
 	check(screen.visible, "экран управления открывается и из гаража")
 	screen.close()

@@ -1,10 +1,16 @@
 ## Вся разметка, стили и настройки фона лежат в title_screen.tscn.
+##
+## СТАРТ открывает 3D-гараж прямо поверх титульника: сначала выбор трассы со
+## всеми настройками заезда, потом машина. Промежуточного экрана меню больше
+## нет (см. README «Быстрый старт»), НАЗАД в гараже возвращает на титульник.
 extends Control
 
+const GameConfigType = preload("res://scripts/data/rally_game_config.gd")
+const CarSetupType = preload("res://scripts/data/rally_car_setup.gd")
+const GarageScene = preload("res://scenes/garage_menu.tscn")
 const InputSettings = preload("res://scripts/ui/input_settings.gd")
 const UiThemeType = preload("res://scripts/data/rally_ui_theme.gd")
 const LayoutType = preload("res://scripts/ui/rally_screen_layout.gd")
-@export_file("*.tscn") var track_menu_scene := "res://scenes/main_menu.tscn"
 @export_range(320, 1920, 10) var preview_max_width := 960
 @export_range(180, 1080, 10) var preview_max_height := 540
 @export_range(5.0, 60.0, 1.0, "suffix:fps") var preview_fps := 30.0
@@ -23,6 +29,11 @@ const LOW_POWER_PREVIEW_HEIGHT := 405
 @onready var quit_button: Button = $Menu/Column/Actions/QuitButton
 var input_settings = null
 var vr_button: Button
+## Гараж поверх титульника: открывается кнопкой СТАРТ, НАЗАД закрывает.
+var garage = null
+var config: GameConfigType = null
+## Машина, выбранная в гараже: индекс в списке сетапов текущей машины.
+var selected_setup: int = 0
 var _preview_clock := 0.0
 ## Размеры шрифтов из .tscn: от них считаем крупность для телефона.
 var _title_base_size: int = 104
@@ -67,6 +78,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# Гараж перекрывает титульник: фон-заставка не обновляется, пока он открыт.
+	if garage != null and garage.visible:
+		return
 	var brightness: float = driver.replay_fade
 	preview.modulate = Color(brightness, brightness, brightness, 1.0)
 	_preview_clock += delta
@@ -133,7 +147,69 @@ func _resize_preview() -> void:
 
 
 func _open_tracks() -> void:
-	get_tree().change_scene_to_file(track_menu_scene)
+	if garage != null and garage.visible:
+		return
+	if garage == null:
+		garage = GarageScene.instantiate()
+		garage.name = "Garage"
+		add_child(garage)
+		garage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		garage.back_requested.connect(_on_garage_back)
+		garage.controls_requested.connect(_open_settings)
+		garage.setup_saved.connect(_on_garage_saved)
+		garage.start_requested.connect(_on_garage_start)
+	# Гараж перекрывает титульник целиком; колонка меню прячется, чтобы не
+	# ловила фокус и не мигала сквозь полупрозрачный фон перехода.
+	var menu_column := get_node_or_null("Menu")
+	if menu_column != null:
+		menu_column.visible = false
+	_resolve_config()
+	var game: Node = _game()
+	var setup_index: int = 0
+	if game != null:
+		setup_index = clampi(int(game.get("setup_index")), 0, maxi(0, int(game.call("setup_count", _vehicle_id())) - 1))
+	selected_setup = setup_index
+	garage.open(config, selected_setup, game)
+
+
+## Возврат из гаража: снова титульник с кнопками.
+func _on_garage_back() -> void:
+	var menu_column := get_node_or_null("Menu")
+	if menu_column != null:
+		menu_column.visible = true
+	if garage != null:
+		garage.visible = false
+	start_button.grab_focus()
+
+
+func _on_garage_saved(index: int) -> void:
+	selected_setup = index
+	var game: Node = _game()
+	if game != null:
+		game.call("select_setup", index)
+
+
+## Старт из гаража: трасса и условия уже записаны панелью гаража (prepare_race),
+## здесь остаётся закрепить сетап именно того пресета, с которого нажали «Старт».
+func _on_garage_start(index: int, tuned_setup: CarSetupType) -> void:
+	selected_setup = index
+	var game: Node = _game()
+	if game != null:
+		game.call("select_setup", index)
+		if garage != null:
+			garage.prepare_race()
+		game.set("current_setup", tuned_setup)
+		game.call("start_race")
+		return
+	var scene_path: String = ""
+	if config != null:
+		scene_path = config.stage_scene
+	if garage != null:
+		var track := garage.current_track()
+		if track != null and not track.stage_scene.is_empty():
+			scene_path = track.stage_scene
+	if not scene_path.is_empty():
+		get_tree().change_scene_to_file(scene_path)
 
 
 ## Прямой вход в тест-полигон: ни выбора трассы, ни гаража — сразу заезд.
@@ -147,11 +223,40 @@ func _game() -> Node:
 	return get_node_or_null("/root/RallyGame")
 
 
+## Конфиг гаража: из RallyGame или ресурс проекта; никогда не null.
+func _resolve_config() -> void:
+	if config != null:
+		return
+	var game: Node = _game()
+	if game != null:
+		var loaded: Variant = game.get("config")
+		if loaded is GameConfigType:
+			config = loaded
+	if config == null:
+		if ResourceLoader.exists("res://data/rally_game_config.tres"):
+			var resource: Resource = ResourceLoader.load("res://data/rally_game_config.tres")
+			if resource is GameConfigType:
+				config = resource
+	if config == null:
+		config = GameConfigType.new()
+
+
+func _vehicle_id() -> String:
+	var game: Node = _game()
+	var fallback: String = config.default_vehicle_id() if config != null else "mitsubishi"
+	if game == null:
+		return fallback
+	var id := String(game.get("vehicle_id")) if game.get("vehicle_id") != null else fallback
+	return id if config != null and config.has_vehicle(id) else fallback
+
+
 func _open_settings() -> void:
 	if input_settings == null:
 		input_settings = InputSettings.new()
 		input_settings.name = "InputSettings"
 		add_child(input_settings)
+	# Гараж мог быть добавлен позже окна: настройки всегда поверх.
+	move_child(input_settings, get_child_count() - 1)
 	input_settings.open()
 
 func _toggle_vr() -> void:

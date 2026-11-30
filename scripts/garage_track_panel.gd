@@ -1,14 +1,16 @@
-## Условия заезда у 3D-витрины гаража: карточка трассы, погода, характер полотна,
+## Сегмент выбора трассы в гараже: список трасс, карточка с картой и
+## характеристиками, а также все настройки заезда — погода, характер полотна,
 ## время суток, коробка передач и «Живая лента» (сид, марафон).
+## Панель видна только на фазе трассы; экран машины показывает только машину.
 ##
 ## Структура — в сцене scenes/garage_track_panel.tscn: каждый блок — обычный узел
 ## с понятным именем, его видно в дереве Godot и можно двигать в инспекторе.
 ## Скрипт только заполняет тексты из MenuLayout, цвета и отступы из UiTheme и
 ## строит кнопки-чипы из узла ChipTemplate (число пресетов задаёт конфиг).
 ##
-## Трасса выбирается на 3D-доске гаража (GarageTrackBoard), которая вызывает
-## select_track(). Каждое изменение сразу пишется в RallyGame (select_*), поэтому
-## гараж, карта и заезд видят одно и то же.
+## Трасса выбирается в списке этой панели, условия — чипами рядом. Каждое
+## изменение сразу пишется в RallyGame (select_*), поэтому гараж, карта на
+## полотне витрины и заезд видят одно и то же.
 class_name GarageTrackPanel
 extends PanelContainer
 
@@ -37,6 +39,12 @@ var selected_profile: int = 0
 var selected_time: int = 0
 var selected_transmission: int = 0
 
+## Наведение/фокус на строке списка: показать карточку и карту, не выбирая.
+signal track_previewed(index: int)
+## Клик или Enter на строке списка: трасса выбрана и записана в RallyGame.
+signal track_chosen(index: int)
+
+var track_buttons: Array[Button] = []
 var weather_buttons: Array[Button] = []
 var profile_buttons: Array[Button] = []
 var time_buttons: Array[Button] = []
@@ -47,6 +55,7 @@ var _marathon_stages: int = 0
 
 @onready var _column: VBoxContainer = $PanelScroll/Column
 @onready var _heading: Label = $PanelScroll/Column/TracksHeading
+@onready var _tracks_list: VBoxContainer = $PanelScroll/Column/TracksList
 @onready var _preview: Control = $PanelScroll/Column/StagePreview
 @onready var _info_label: Label = $PanelScroll/Column/InfoLabel
 @onready var _best_label: Label = $PanelScroll/Column/BestLabel
@@ -99,6 +108,7 @@ func open(game_config: GameConfigType, game_state: Node, theme_data: UiThemeType
 		_built = true
 		_apply_static_texts()
 		_build_chips()
+	_build_track_list()
 	_restore_selection()
 	_refresh()
 
@@ -108,7 +118,7 @@ func selected_track_resource() -> TrackConfigType:
 	return _current_track()
 
 
-## Трасса выбрана на 3D-доске: запоминаем её, пишем в RallyGame и обновляем карточку.
+## Трасса выбрана в списке: запоминаем её, пишем в RallyGame и обновляем карточку.
 func select_track(index: int) -> void:
 	if config == null or index < 0 or index >= config.track_count():
 		return
@@ -497,6 +507,7 @@ func _refresh() -> void:
 	_paint_choices(profile_buttons, selected_profile, t)
 	_paint_choices(time_buttons, selected_time, t)
 	_paint_choices(transmission_buttons, selected_transmission, t)
+	_refresh_track_buttons()
 
 	var track: TrackConfigType = _current_track()
 	var weather: WeatherType = config.get_weather(selected_weather) as WeatherType
@@ -536,7 +547,7 @@ func _paint_choices(buttons: Array[Button], chosen: int, t: UiThemeType) -> void
 		buttons[i].modulate = t.condition_selected_color if i == chosen else t.condition_idle_color
 
 
-## Подсветка на доске (наведение, стрелки): показать карточку и карту трассы,
+## Наведение или фокус на строке списка: показать карточку и карту трассы,
 ## но ещё не записывать выбор в RallyGame — это делает select_track().
 func preview_track(index: int) -> void:
 	if config == null or index < 0 or index >= config.track_count():
@@ -545,3 +556,78 @@ func preview_track(index: int) -> void:
 		return
 	selected_track = index
 	_refresh()
+
+
+# ---------------------------------------------------------------------------
+# Список трасс и режимы фаз гаража
+# ---------------------------------------------------------------------------
+
+
+## Строки списка трасс: строятся один раз по конфигу и живут до смены списка.
+func _build_track_list() -> void:
+	if config == null or _tracks_list == null:
+		return
+	if track_buttons.size() == config.track_count():
+		return
+	for button in track_buttons:
+		_tracks_list.remove_child(button)
+		button.queue_free()
+	track_buttons.clear()
+	var t := theme_cfg()
+	for i in range(config.track_count()):
+		var track := config.get_track(i) as TrackConfigType
+		var button := _chip_template.duplicate() as Button
+		button.visible = true
+		button.text = track.display_name if track != null else "—"
+		button.tooltip_text = track.description if track != null and not track.description.is_empty() else button.text
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.clip_text = true
+		button.custom_minimum_size = Vector2(0.0, t.chip_height)
+		button.add_theme_font_size_override("font_size", t.font_chip)
+		button.mouse_entered.connect(_on_track_button_hover.bind(i))
+		button.focus_entered.connect(_on_track_button_hover.bind(i))
+		button.pressed.connect(_on_track_button_pressed.bind(i))
+		_tracks_list.add_child(button)
+		track_buttons.append(button)
+
+
+## Наведение или фокус: предпросмотр без записи выбора в RallyGame.
+func _on_track_button_hover(index: int) -> void:
+	preview_track(index)
+	track_previewed.emit(index)
+
+
+## Клик или Enter: выбрать трассу и сообщить гаражу, что пора к машине.
+func _on_track_button_pressed(index: int) -> void:
+	if config == null or index < 0 or index >= config.track_count():
+		return
+	select_track(index)
+	track_chosen.emit(index)
+
+
+## Подсветить выбранную строку списка (как чипы условий).
+func _refresh_track_buttons() -> void:
+	var t := theme_cfg()
+	for i in range(track_buttons.size()):
+		track_buttons[i].modulate = t.condition_selected_color if i == selected_track else t.condition_idle_color
+
+
+## Фаза трассы: панель выбора видна целиком.
+func enter_track_mode() -> void:
+	visible = true
+	_heading.text = layout().tracks_heading
+	_refresh()
+
+
+## Фаза машины: сегмент трассы скрыт — настройки трассы живут только здесь.
+func enter_car_mode() -> void:
+	visible = false
+
+
+## Клавиатура и геймпад: фокус на строке выбранной трассы, чтобы стрелки
+## и Enter сразу работали со списком.
+func focus_list() -> void:
+	if track_buttons.is_empty():
+		return
+	var index: int = clampi(selected_track, 0, track_buttons.size() - 1)
+	track_buttons[index].grab_focus()

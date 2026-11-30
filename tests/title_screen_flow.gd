@@ -88,13 +88,12 @@ func _run() -> void:
 	await create_timer(0.5).timeout
 	title.start_button.pressed.emit()
 	await process_frame
-	await process_frame
-	check(current_scene != null and current_scene.scene_file_path == "res://scenes/main_menu.tscn", "старт открывает выбор трассы")
-	if current_scene != null and current_scene.scene_file_path == "res://scenes/main_menu.tscn":
-		var back := current_scene.get_node("Content/Body/Left/ButtonRow/BackButton") as Button
-		back.pressed.emit()
-		await process_frame
-		await process_frame
-		check(current_scene != null and current_scene.scene_file_path == "res://scenes/title_screen.tscn", "назад возвращает на первый экран")
+	await create_timer(0.5).timeout
+	check(title.garage != null and title.garage.visible, "старт сразу открывает гараж: промежуточного экрана нет")
+	check(not title.get_node("Menu").visible, "кнопки титульника скрыты, пока открыт гараж")
+	if title.garage != null and title.garage.visible:
+		title.garage._request_back()
+		await create_timer(0.5).timeout
+		check(not title.garage.visible and title.get_node("Menu").visible, "назад в гараже возвращает на первый экран")
 	print("title_screen_flow: %d failures" % failures.size())
 	quit(1 if not failures.is_empty() else 0)

@@ -669,7 +669,7 @@ func goto_menu() -> void:
 	get_tree().paused = false
 	finish_loading()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var scene_path: String = config.menu_scene if config != null and not config.menu_scene.is_empty() else "res://scenes/main_menu.tscn"
+	var scene_path: String = config.menu_scene if config != null and not config.menu_scene.is_empty() else "res://scenes/title_screen.tscn"
 	call_deferred("_change_scene", scene_path)
 
 

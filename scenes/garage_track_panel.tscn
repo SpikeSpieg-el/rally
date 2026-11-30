@@ -27,6 +27,10 @@ size_flags_horizontal = 3
 [node name="TracksHeading" type="Label" parent="PanelScroll/Column"]
 layout_mode = 2
 
+[node name="TracksList" type="VBoxContainer" parent="PanelScroll/Column"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
 [node name="StagePreview" type="Control" parent="PanelScroll/Column"]
 custom_minimum_size = Vector2(0, 170)
 layout_mode = 2

@@ -1258,7 +1258,7 @@ func _on_menu_pressed() -> void:
 	if game != null and game.has_method("goto_menu"):
 		game.call("goto_menu")
 	else:
-		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
 
 
 func _on_quit_pressed() -> void:
