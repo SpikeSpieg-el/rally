@@ -180,6 +180,9 @@ const STREAM_SLICE_USEC := 1800
 const SPEED_FX_REPORT_KMH := 110.0
 var world_streamer: WorldStreamer = null
 var editor_preview_building: bool = false
+## Обзорный предпросмотр: вся карта одним мешем (см. stage_edit_preview.gd).
+## Ставится студией перед «Вся карта» и сбрасывается после сборки.
+var editor_preview_overview: bool = false
 var _editor_preview_focus := Vector3.ZERO
 var _editor_preview_has_focus: bool = false
 var _editor_local_preview: bool = false
@@ -942,7 +945,9 @@ func _build_world_async(fast_mode: bool = false) -> void:
 		var focus: Vector3 = _editor_preview_focus if _editor_preview_has_focus else curves[0].sample_baked(0.0)
 		_apply_baked_props_visibility()
 		var editor_builder := EditorPreview.new()
-		await editor_builder.build(self, curves, focus, fast_mode)
+		var overview: bool = editor_preview_overview
+		editor_preview_overview = false
+		await editor_builder.build(self, curves, focus, fast_mode, overview)
 		return
 	_clear_generated()
 	_apply_baked_props_visibility()
@@ -1120,7 +1125,9 @@ func _height_with_distance(x: float, z: float, distance: float) -> float:
 ## changed the network's one-entry query cache in the meantime.
 func _height_with_sample(x: float, z: float, distance: float, along: float) -> float:
 	var road_y: float = network.height_at_along(along)
-	var height: float = _blend_height(road_y, _base_height(x, z, distance), distance, along)
+	var base: float = _base_height(x, z, distance)
+	var height: float = _blend_height(road_y, base, distance, along)
+	height = _apply_junction_blend(x, z, height, base, distance, along)
 	return _apply_river(x, z, height, distance)
 
 
@@ -1191,6 +1198,78 @@ func _blend_height(road_y: float, base: float, distance: float, along: float) ->
 		# Кочки/волны полотна — те же, что в меше дороги.
 		height += _surface_bumps_along(along) * near
 	return height
+
+
+# ------------------------------------------------------- соединения дорог
+
+## Радиус смешения высот дорог у перекрёстка (м).
+const JUNCTION_BLEND_RADIUS := 70.0
+
+
+## Бугры на соединениях дорог: у Т-перекрёстка земля строится по полю
+## БЛИЖАЙШЕЙ дороги, а у каждой улицы «свой» километраж и свой профиль.
+## В кармане перекрёстка (между коридорами улиц) поле переключается с одной
+## дороги на другую — поверхность получает ступеньку, а смежные ленты
+## полотна в этом месте тянут землю в разные стороны: вырастают бугры.
+##
+## Лечение: рядом с другими дорогами высота поверхности считается для
+## КАЖДОЙ из них (тот же _blend_height по её дистанции и километражу) и
+## смешивается по гладкому весу расстояния. Внутри своего коридора вес 0 —
+## полотно и обочины не трогаются; дальше поверхность плавно стягивается к
+## соседним улицам, и карман перекрёстка становится седлом, а не бугром.
+func _apply_junction_blend(x: float, z: float, height: float, base: float,
+		distance: float, along: float) -> float:
+	if network == null or not network.sparse or network.curve_count() < 2:
+		return height
+	if distance >= JUNCTION_BLEND_RADIUS:
+		return height
+	var corridor: float = track.half_width_at(along) + track.road_shoulder
+	var strength: float = smoothstep(corridor, corridor + 6.0, distance)
+	if strength <= 0.001:
+		return height
+	var blended: float = _junction_surface_height(x, z, base)
+	if is_nan(blended):
+		return height
+	return lerpf(height, blended, strength)
+
+
+## Средневзвешенная высота поверхности у всех дорог в радиусе перекрёстка.
+## Только чтение общих массивов сети: безопасно в рабочем потоке стримера.
+func _junction_surface_height(x: float, z: float, base: float) -> float:
+	var radius: float = JUNCTION_BLEND_RADIUS
+	var key := Vector2i(floori(x / network.SPARSE_CELL), floori(z / network.SPARSE_CELL))
+	var ring: int = ceili(radius / network.SPARSE_CELL) + 1
+	var acc: float = 0.0
+	var wsum: float = 0.0
+	for dz in range(-ring, ring + 1):
+		for dx in range(-ring, ring + 1):
+			var bucket: Array = network._segments.get(key + Vector2i(dx, dz), [])
+			for index_value in bucket:
+				var i: int = int(index_value)
+				var a: Vector3 = network.samples[i]
+				var b: Vector3 = network.samples[int(network._sparse_ends[i])]
+				var sx: float = b.x - a.x
+				var sz: float = b.z - a.z
+				var length_squared: float = sx * sx + sz * sz
+				var t: float = 0.0
+				if length_squared > 0.000001:
+					t = clampf(((x - a.x) * sx + (z - a.z) * sz) / length_squared, 0.0, 1.0)
+				var px: float = a.x + sx * t
+				var pz: float = a.z + sz * t
+				var dxp: float = x - px
+				var dzp: float = z - pz
+				var dist: float = sqrt(dxp * dxp + dzp * dzp)
+				if dist >= radius:
+					continue
+				var road_y: float = lerpf(a.y, b.y, t)
+				var chord_along: float = lerpf(network.sample_dists[i], network.sample_dists[int(network._sparse_ends[i])], t)
+				var h: float = _blend_height(road_y, base, dist, chord_along)
+				var w: float = 1.0 - smoothstep(0.0, radius, dist)
+				acc += h * w
+				wsum += w
+	if wsum <= 0.0001:
+		return NAN
+	return acc / wsum
 
 
 # ------------------------------------------------------------- река и мосты
@@ -2081,7 +2160,13 @@ func _make_ground_material() -> ShaderMaterial:
 	if surfaces != null and surfaces.ground_material != null:
 		_ground_material = surfaces.ground_material
 	elif s_settings().ground_material is ShaderMaterial:
-		return s_settings().ground_material as ShaderMaterial
+		# Свой материал сцены главнее, но карта биомов в нём — всегда свежая:
+		# она выводится из пятен обстановки, а не хранится в сцене.
+		# Запечённый снимок устаревает при первой же правке биомов.
+		var own: ShaderMaterial = s_settings().ground_material as ShaderMaterial
+		own.set_shader_parameter("biome_map", _biome_map_texture())
+		own.set_shader_parameter("biome_map_extent", BIOME_MAP_EXTENT)
+		return own
 	# Сгенерированный материал один на сцену: параметры обновляются, а не
 	# создаются заново, поэтому материал не «плодится» при пересборке.
 	if _ground_material == null:

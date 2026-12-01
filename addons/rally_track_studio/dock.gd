@@ -45,6 +45,7 @@ var _body: VBoxContainer = null
 var _apply_box: HBoxContainer = null
 var _apply_button: Button = null
 var _apply_full_button: Button = null
+var _apply_overview_button: Button = null
 var _ops_box: GridContainer = null
 var _road_picker: OptionButton
 var _road_picker_hash: int = 0
@@ -90,6 +91,12 @@ func _build() -> void:
 	_apply_full_button.tooltip_text = "Детальный локальный рельеф, дорога, вода и мосты большой карты. Весь мир с лесом — запуск сцены F6."
 	_apply_full_button.pressed.connect(_on_apply_full_pressed)
 	_apply_box.add_child(_apply_full_button)
+
+	_apply_overview_button = Button.new()
+	_apply_overview_button.text = "Вся карта"
+	_apply_overview_button.tooltip_text = "Вся карта целиком одним мешем: рельеф и все дороги для обзора и правки общей картины. Детали у дороги — «Собрать участок»; лес и игра — F6."
+	_apply_overview_button.pressed.connect(_on_apply_overview_pressed)
+	_apply_box.add_child(_apply_overview_button)
 
 	_ops_box = GridContainer.new()
 	_ops_box.columns = 3
@@ -224,6 +231,7 @@ func refresh() -> void:
 			busy = busy or bool(_studio.stage.get("editor_preview_building"))
 		_apply_button.disabled = busy
 		_apply_full_button.disabled = busy
+		_apply_overview_button.disabled = busy
 	if _hint != null:
 		var wanted := "Откройте сцену этапа RallyStage — правки пишутся в её ресурс трассы."
 		if ready_now:
@@ -324,6 +332,11 @@ func _on_apply_pressed() -> void:
 func _on_apply_full_pressed() -> void:
 	if _studio != null:
 		_studio.rebuild_stage(true)
+
+
+func _on_apply_overview_pressed() -> void:
+	if _studio != null:
+		_studio.rebuild_stage(false, true)
 
 
 func _on_snap_ground() -> void:

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Вода и мосты открытого мира. Вызывается после авторинга дорожной сети.
+"""Вода и мосты открытого мира «КОТСУОЛДС». Вызывается после авторинга дорог.
 
-Не перегенерирует дороги: сохраняет 39 веток, петли и перекрёстки.
-Мосты вычисляются по реальным пересечениям записанных кривых, а не по
-ближайшей точке одной основной трассы. Можно запускать отдельно.
+Не перегенерирует дороги: сохраняет всю сеть улиц и перекрёстков.
+Река Уиндраш идёт по оси долины из terrain() (country.windrush_center),
+поэтому русло всегда лежит в самой низине, а мосты вычисляются по
+реальным пересечениям записанных кривых — можно запускать отдельно.
 """
 import math
 import re
@@ -16,11 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def river_points():
+    """Русло вдоль всей долины Уиндраша: 5.2 км с запада на восток."""
     points = []
-    for z in range(-2200, 2301, 50):
-        x = -650.0 + 180.0 * math.sin(z / 480.0) + 70.0 * math.sin(z / 210.0)
-        # Water remains below the rolling countryside and every road deck.
-        points.append((x, float(z), country.terrain(x, z) - 3.6))
+    for x in range(-2600, 2601, 40):
+        z = country.windrush_center(x)
+        # Вода остаётся ниже катящегося рельефа и полотна каждой дороги.
+        points.append((float(x), z, country.terrain(float(x), z) - 3.6))
     return points
 
 
@@ -40,7 +42,7 @@ def bridge_crossings(samples, river):
     result = []
     river_bins = {}
     for c, d in zip(river, river[1:]):
-        for key in range(math.floor(min(c[1], d[1]) / 32), math.floor(max(c[1], d[1]) / 32) + 1):
+        for key in range(math.floor(min(c[0], d[0]) / 32), math.floor(max(c[0], d[0]) / 32) + 1):
             river_bins.setdefault(key, []).append((c, d))
     offset = 0.0
     for name in country.ORDER:
@@ -49,7 +51,7 @@ def bridge_crossings(samples, river):
         last = -1000.0
         for i, (a, b) in enumerate(zip(pts, pts[1:])):
             candidates = []
-            for key in range(math.floor(min(a[1], b[1]) / 32), math.floor(max(a[1], b[1]) / 32) + 1):
+            for key in range(math.floor(min(a[0], b[0]) / 32), math.floor(max(a[0], b[0]) / 32) + 1):
                 candidates.extend(river_bins.get(key, []))
             for c, d in candidates:
                 t = crossing(a, b, c, d)
@@ -65,10 +67,40 @@ def bridge_crossings(samples, river):
     return result
 
 
-# Elliptical basins between roads; all fields remain directly editable resources.
-LAKES = [(-1210.0, -520.0, 115.0, 165.0),
-         (700.0, 1030.0, 140.0, 95.0),
-         (1380.0, -850.0, 95.0, 130.0)]
+def river_road_conflicts(samples, river, gap=11.0, run=45.0):
+    """Дорога идёт ВДОЛЬ реки (не пересекая) в воде дольше `run` метров?
+
+    Пересечения под углом — это мосты, а длинная почти параллельная езда
+    по руслу означает, что вода и полотно сливаются. Метраж считается по
+    настоящему километражу дороги. Возвращает список конфликтов
+    (дорога, метраж), которые автор обязан устранить.
+    """
+    conflicts = []
+    for name in country.ORDER:
+        pts = samples[name]
+        acc = country.xyz_distances(pts)
+        streak = 0.0
+        worst = 0.0
+        for i, p in enumerate(pts):
+            rx = min(math.hypot(p[0] - r[0], p[1] - r[1]) for r in river[::2])
+            if rx < gap:
+                streak += (acc[i + 1] - acc[i]) if i + 1 < len(acc) else 1.0
+                worst = max(worst, streak)
+            else:
+                streak = 0.0
+        if worst > run:
+            conflicts.append((name, worst))
+    return conflicts
+
+
+# Котловины озёр между дорогами; все поля остаются редактируемыми ресурсами.
+# Три — в долине Уиндраша (как у Бортон-на-Уотер), одна в долине Ай,
+# одна на верещатнике юго-востока.
+LAKES = [(-92.0, 1300.0, 100.0, 75.0),
+         (450.0, 1360.0, 140.0, 85.0),
+         (-1600.0, 1150.0, 120.0, 85.0),
+         (-1000.0, -1560.0, 150.0, 100.0),
+         (1700.0, 1450.0, 120.0, 90.0)]
 
 
 def apply_landscape(track_text, samples=None):
@@ -77,7 +109,7 @@ def apply_landscape(track_text, samples=None):
                    ('stage_openworld_%s.tres' % name))) for name in country.ORDER}
     river = river_points()
     river_path = ROOT / 'data/tracks/stage_openworld_river.tres'
-    kit.write_curve(river, str(river_path))
+    kit.write_curve(river, str(river_path), uid=country.read_uid(str(river_path)))
     # Use the written curve for bridge chainages, exactly as for the roads.
     river_samples = country.sample_written(str(river_path))
     bridges = bridge_crossings(samples, river_samples)
@@ -147,6 +179,9 @@ bank_width = 28.0
             track_text += key + ' = ' + value + '\n'
     print('Ландшафт: река %.1f км, мостов %d, озёр %d; дорог %d' %
           (country.xyz_distances(river_samples)[-1] / 1000, len(bridges), len(LAKES), len(samples)))
+    conflicts = river_road_conflicts(samples, river_samples)
+    for name, meters in conflicts:
+        print('  КОНФЛИКТ: %s идёт в русле %.0f м подряд' % (name, meters))
     return re.sub(r'\n{3,}', '\n\n', track_text)
 
 

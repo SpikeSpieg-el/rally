@@ -2642,7 +2642,7 @@ func clear_custom_checkpoints() -> void:
 
 # ------------------------------------------------------------------ сборка и сохранение
 
-func rebuild_stage(force_full: bool = false) -> void:
+func rebuild_stage(force_full: bool = false, overview: bool = false) -> void:
 	if is_instance_valid(stage) and bool(stage.get("editor_preview_building")):
 		return
 	if building or stage == null or not is_instance_valid(stage) or not stage.has_method("rebuild_preview"):
@@ -2658,6 +2658,8 @@ func rebuild_stage(force_full: bool = false) -> void:
 	if stage.has_method("set_editor_preview_focus") and curve != null:
 		var distance: float = maxf(0.0, selected_distance if selected_distance >= 0.0 else hover_distance)
 		stage.call("set_editor_preview_focus", curve.sample_baked(distance))
+	# Обзор всей карты собирается по прямоугольнику сети, не по точке фокуса.
+	stage.set("editor_preview_overview", overview)
 	await stage.call("rebuild_preview", fast)
 	if not is_instance_valid(target_stage) or stage != target_stage:
 		building = false
@@ -2670,7 +2672,9 @@ func rebuild_stage(force_full: bool = false) -> void:
 	_mark_scene_dirty()
 	_refresh_analysis()
 	_request_redraw()
-	if fast:
+	if overview:
+		toast("Вся карта: %.2f с — рельеф и сеть дорог целиком" % last_build_seconds)
+	elif fast:
 		toast("Локальный черновик: %.2f с" % last_build_seconds)
 	else:
 		toast("Предпросмотр собран за %.2f с" % last_build_seconds)
