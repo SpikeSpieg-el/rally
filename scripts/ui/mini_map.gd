@@ -68,6 +68,9 @@ extends Control
 @export_range(0.0, 40.0, 0.1) var car_marker_size: float = 7.5
 
 var route: PackedVector2Array = PackedVector2Array()
+## Все дороги сети (открытый мир): каждая — своя ломаная, без соединяющих
+## линий между дорогами. При одной дороге routes == [route].
+var routes: Array = []
 var checkpoints: PackedVector2Array = PackedVector2Array()
 var start_point: Vector2 = Vector2.ZERO
 var finish_point: Vector2 = Vector2.ZERO
@@ -181,6 +184,7 @@ func set_progress(val: float) -> void:
 
 func _compute_transform() -> void:
 	_screen.clear()
+	_screens.clear()
 	_scale = 1.0
 	_offset = Vector2.ZERO
 	var w := self.size.x
@@ -191,11 +195,15 @@ func _compute_transform() -> void:
 	var min_z: float = INF
 	var max_x: float = -INF
 	var max_z: float = -INF
-	for p in route:
-		min_x = minf(min_x, p.x)
-		max_x = maxf(max_x, p.x)
-		min_z = minf(min_z, p.y)
-		max_z = maxf(max_z, p.y)
+	for route_value in routes:
+		var points := route_value as PackedVector2Array
+		if points == null:
+			continue
+		for p in points:
+			min_x = minf(min_x, p.x)
+			max_x = maxf(max_x, p.x)
+			min_z = minf(min_z, p.y)
+			max_z = maxf(max_z, p.y)
 	var margin: float = 18.0
 	var usable_w: float = maxf(8.0, w - margin * 2.0)
 	var usable_h: float = maxf(8.0, h - margin * 2.0)
@@ -204,9 +212,15 @@ func _compute_transform() -> void:
 	_scale = minf(usable_w / span_x, usable_h / span_z)
 	var center_world := Vector2((min_x + max_x) * 0.5, (min_z + max_z) * 0.5)
 	_offset = Vector2(w, h) * 0.5 - center_world * _scale
-	for p in route:
-		var pt := p * _scale + _offset
-		_screen.append(pt.round() if pixel_mode else pt)
+	for route_value in routes:
+		var points := route_value as PackedVector2Array
+		var screen := PackedVector2Array()
+		if points != null:
+			for p in points:
+				var pt := p * _scale + _offset
+				screen.append(pt.round() if pixel_mode else pt)
+		_screens.append(screen)
+	_screen = _screens[0] as PackedVector2Array if not _screens.is_empty() else PackedVector2Array()
 
 
 func _to_screen(p: Vector2) -> Vector2:

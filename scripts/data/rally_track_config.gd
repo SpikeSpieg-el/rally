@@ -21,6 +21,9 @@ extends Resource
 ## в окне 3D. Формула высоты дороги и земли общая, поэтому полотно никогда
 ## не «клипает» сквозь рельеф.
 @export var road_curve: Curve3D = null
+## Дополнительные осевые линии сети дорог (открытый мир): каждая строится
+## своей лентой полотна, но километраж сквозной. Пусто — одна дорога.
+@export var extra_road_curves: Array[Curve3D] = []
 ## Половина ширины полотна (м). 4.0–4.6 — узкий раллийный спецучасток.
 @export_range(2.0, 10.0, 0.1) var road_half_width: float = 4.2
 ## Грунтовая обочина, которая считается частью полотна (м).
@@ -91,6 +94,12 @@ func _live_width_target(block: int) -> float:
 ## Дорога, земля и обстановка строятся только в радиусе машины.
 ## Автоматически: незапечённые трассы от 5 км и любые маршруты от 20 км.
 @export var stream_world: bool = false
+
+@export_group("Режим заезда")
+## Свободная езда (открытый мир): таймер, КПП, финиш и призрак отключены,
+## машина просто катается. Рекорды не пишутся. Сброс (R) по-прежнему
+## возвращает на ближайшую точку дороги.
+@export var free_roam: bool = false
 
 @export_group("Рельеф")
 ## Сколько метров земли генерировать вокруг трассы с каждой стороны.
@@ -277,23 +286,50 @@ func get_metadata_curve() -> Curve3D:
 	return road_curve
 
 
+## Все осевые линии трассы: основная + сеть дополнительных (открытый мир).
+## Для процедурной трассы — сгенерированная кривая (тяжёлая операция).
+func get_effective_curves() -> Array[Curve3D]:
+	var curves: Array[Curve3D] = []
+	var primary: Curve3D = get_effective_curve()
+	if primary != null:
+		curves.append(primary)
+	for curve in extra_road_curves:
+		if curve != null:
+			curves.append(curve)
+	return curves
+
+
+## Все осевые линии для метаданных (меню, длина, габариты): БЕЗ генерации.
+func get_metadata_curves() -> Array[Curve3D]:
+	var curves: Array[Curve3D] = []
+	var primary: Curve3D = get_metadata_curve()
+	if primary != null:
+		curves.append(primary)
+	for curve in extra_road_curves:
+		if curve != null:
+			curves.append(curve)
+	return curves
+
+
 ## Габарит трассы в плане (x, z) с учётом поля вокруг.
+## У сети дорог — по всем кривым.
 func get_route_bounds() -> Rect2:
-	var curve: Curve3D = get_metadata_curve()
-	if curve == null:
-		return Rect2(Vector2.ZERO, Vector2(64, 64))
-	var points: PackedVector3Array = curve.get_baked_points()
-	if points.is_empty():
+	var curves: Array[Curve3D] = get_metadata_curves()
+	if curves.is_empty():
 		return Rect2(Vector2.ZERO, Vector2(64, 64))
 	var min_x: float = INF
 	var min_z: float = INF
 	var max_x: float = -INF
 	var max_z: float = -INF
-	for p in points:
-		min_x = minf(min_x, p.x)
-		max_x = maxf(max_x, p.x)
-		min_z = minf(min_z, p.z)
-		max_z = maxf(max_z, p.z)
+	for curve in curves:
+		var points: PackedVector3Array = curve.get_baked_points()
+		for p in points:
+			min_x = minf(min_x, p.x)
+			max_x = maxf(max_x, p.x)
+			min_z = minf(min_z, p.z)
+			max_z = maxf(max_z, p.z)
+	if min_x == INF:
+		return Rect2(Vector2.ZERO, Vector2(64, 64))
 	return Rect2(Vector2(min_x, min_z), Vector2(max_x - min_x, max_z - min_z))
 
 
@@ -309,12 +345,12 @@ func get_terrain_rect() -> Rect2:
 
 ## Длина осевой линии (м). Для процедурной трассы — только из кэша
 ## (0.0, пока трасса ни разу не построена), чтобы меню не запускало
-## генерацию втихую.
+## генерацию втихую. У сети дорог — суммарная длина всех кривых.
 func get_route_length() -> float:
-	var curve: Curve3D = get_metadata_curve()
-	if curve == null:
-		return 0.0
-	return curve.get_baked_length()
+	var total: float = 0.0
+	for curve in get_metadata_curves():
+		total += curve.get_baked_length()
+	return total
 
 
 func get_record_key() -> String:

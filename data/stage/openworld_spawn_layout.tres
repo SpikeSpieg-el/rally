@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RallySpawnLayout" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/rally_spawn_layout.gd" id="1_layout"]
+
+[resource]
+script = ExtResource("1_layout")
+spawn_route_markers = false
+start_distance = 25.0
+edge_posts = false
+checkpoints = false
+custom_checkpoint_distances = PackedFloat32Array()
+corner_signs = false
+stage_dressing = false
+car_spawn_distance = 25.0

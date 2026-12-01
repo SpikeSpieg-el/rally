@@ -243,7 +243,6 @@ var _rebuild_pending: bool = false
 var _rebuild_timer: float = 0.0
 var _pending_from_track: bool = false
 var _opening_editor_preview: bool = false
-var _watched_curve: Curve3D = null
 var _built_curve_signature: float = NAN
 
 var _ground_grid := PackedFloat32Array()
@@ -572,7 +571,7 @@ func rebuild_preview(fast_mode: bool = false) -> void:
 	var started: int = Time.get_ticks_msec()
 	_resolve_track()
 	_build_world(fast_mode)
-	_built_curve_signature = _curve_signature(_effective_curve())
+	_built_curve_signature = _curves_signature(_effective_curves())
 	_watch_sources()
 	if Engine.is_editor_hint() and network != null:
 		var curve: Curve3D = _effective_curve()
@@ -593,7 +592,7 @@ func rebuild_preview(fast_mode: bool = false) -> void:
 
 func export_plan_preview() -> String:
 	_resolve_track()
-	if track == null or track.road_curve == null:
+	if track == null or track.get_metadata_curves().is_empty():
 		return ""
 	var st := s_settings()
 	var preview_dir: String = st.plan_preview_dir if st != null else PlanPreview.DEFAULT_PREVIEWS_DIR
@@ -611,7 +610,7 @@ func _maybe_export_plan_preview() -> void:
 	var st := s_settings()
 	if st == null or not st.auto_export_plan_png:
 		return
-	if track == null or track.road_curve == null:
+	if track == null or track.get_metadata_curves().is_empty():
 		return
 	var fallback_stem: String = ""
 	if not scene_file_path.is_empty():
@@ -629,25 +628,24 @@ func _maybe_export_plan_preview() -> void:
 func _watch_sources() -> void:
 	if not Engine.is_editor_hint():
 		return
-	var curve: Curve3D = _effective_curve()
-	if curve != null and curve != _watched_curve:
-		if _watched_curve != null and _watched_curve.changed.is_connected(_queue_rebuild):
-			_watched_curve.changed.disconnect(_queue_rebuild)
-		_watched_curve = curve
-		if not curve.changed.is_connected(_queue_rebuild):
+	var curves: Array[Curve3D] = _effective_curves()
+	for curve in curves:
+		if curve != null and not curve.changed.is_connected(_queue_rebuild):
 			curve.changed.connect(_queue_rebuild)
 	if track != null and not track.changed.is_connected(_queue_rebuild_from_track):
 		track.changed.connect(_queue_rebuild_from_track)
 
 
-## Сигнатура кривой: по ней видно, реально ли сдвинулись точки.
-func _curve_signature(curve: Curve3D) -> float:
-	if curve == null:
-		return 0.0
-	var total: float = float(curve.point_count)
-	for i in range(curve.point_count):
-		var p: Vector3 = curve.get_point_position(i)
-		total += p.x * 0.7919 + p.y * 1.3171 + p.z * 2.1031 + float(i) * 0.017
+## Сигнатура кривых: по ней видно, реально ли сдвинулись точки.
+func _curves_signature(curves: Array[Curve3D]) -> float:
+	var total: float = 0.0
+	for curve in curves:
+		if curve == null:
+			continue
+		total += float(curve.point_count)
+		for i in range(curve.point_count):
+			var p: Vector3 = curve.get_point_position(i)
+			total += p.x * 0.7919 + p.y * 1.3171 + p.z * 2.1031 + float(i) * 0.017
 	return total
 
 
@@ -833,41 +831,61 @@ func _apply_conditions_to_track() -> void:
 # ---------------------------------------------------------------- сборка мира
 
 
-## Осевая линия. В РЕДАКТОРЕ первый источник — узел Route (Path3D) прямо
+## Осевые линии. В РЕДАКТОРЕ первый источник — узел Route (Path3D) прямо
 ## в сцене: его кривую видно и можно тянуть точками в 3D-вьюпорте.
 ## В ИГРЕ выбранный ресурс трассы главнее: в Route лежит авторская кривая
 ## лесного спецучастка, а заездить могли на перевал, северную дугу или
-## сгенерированную трассу.
-func _effective_curve() -> Curve3D:
-	if Engine.is_editor_hint() and track_override != null and track_override.road_curve != null:
-		return track_override.road_curve
+## сгенерированную трассу. У открытого мира кривых несколько (сеть дорог):
+## основная из Route/road_curve + дополнительные из extra_road_curves.
+func _effective_curves() -> Array[Curve3D]:
+	var curves: Array[Curve3D] = []
+	if Engine.is_editor_hint() and track_override != null:
+		if track_override.road_curve != null:
+			curves.append(track_override.road_curve)
+		for extra in track_override.extra_road_curves:
+			if extra != null:
+				curves.append(extra)
+		if not curves.is_empty():
+			return curves
 	if not Engine.is_editor_hint() and track != null:
-		if track.procedural:
-			return track.get_effective_curve()
-		if track.road_curve != null:
-			return track.road_curve
+		for curve in track.get_effective_curves():
+			if curve != null:
+				curves.append(curve)
+		if not curves.is_empty():
+			return curves
 	var path := get_node_or_null("Route") as Path3D
 	if path != null and path.curve != null and path.curve.point_count >= 2:
-		return path.curve
+		curves.append(path.curve)
+		return curves
 	if track != null and track.road_curve != null:
-		return track.road_curve
-	return null
+		curves.append(track.road_curve)
+	return curves
 
 
-## Прямоугольник карты вокруг кривой + отступ terrain_margin.
-func _curve_terrain_rect(curve: Curve3D) -> Rect2:
-	var points: PackedVector3Array = curve.get_baked_points()
-	if points.is_empty():
-		return Rect2(Vector2(-64, -64), Vector2(128, 128))
+func _effective_curve() -> Curve3D:
+	var curves: Array[Curve3D] = _effective_curves()
+	return curves[0] if not curves.is_empty() else null
+
+
+## Прямоугольник карты вокруг кривых + отступ terrain_margin.
+func _curve_terrain_rect(curves: Array[Curve3D]) -> Rect2:
 	var min_x: float = INF
 	var min_z: float = INF
 	var max_x: float = -INF
 	var max_z: float = -INF
-	for p in points:
-		min_x = minf(min_x, p.x)
-		max_x = maxf(max_x, p.x)
-		min_z = minf(min_z, p.z)
-		max_z = maxf(max_z, p.z)
+	var found: bool = false
+	for curve in curves:
+		if curve == null:
+			continue
+		var points: PackedVector3Array = curve.get_baked_points()
+		for p in points:
+			found = true
+			min_x = minf(min_x, p.x)
+			max_x = maxf(max_x, p.x)
+			min_z = minf(min_z, p.z)
+			max_z = maxf(max_z, p.z)
+	if not found:
+		return Rect2(Vector2(-64, -64), Vector2(128, 128))
 	var margin: float = maxf(40.0, track.terrain_margin)
 	return Rect2(
 		Vector2(min_x - margin, min_z - margin),
@@ -888,18 +906,18 @@ func _build_world_async(fast_mode: bool = false) -> void:
 	_sync_visual_settings()
 	var game: Node = null if Engine.is_editor_hint() else get_node_or_null("/root/RallyGame")
 	var has_progress: bool = game != null and game.has_method("set_loading_progress")
-	var curve: Curve3D
+	var curves: Array[Curve3D]
 	if track != null and track.procedural:
 		# Плетение трассы — тяжёлая синхронная работа: даём кадру
 		# прорисоваться ДО неё, чтобы на экране загрузки висел статус,
 		# а не молчание.
 		if has_progress:
 			_report_progress(0.04, "Плетение трассы (сид %d)…" % track.generation_seed)
-			await get_tree().process_frame
-		curve = _effective_curve()
+		await get_tree().process_frame
+		curves = _effective_curves()
 	else:
-		curve = _effective_curve()
-	if track == null or curve == null:
+		curves = _effective_curves()
+	if track == null or curves.is_empty():
 		push_warning("RallyStage: нет осевой линии (road_curve в трассе или узел Route/Path3D).")
 		return
 	_clear_generated()
@@ -908,15 +926,17 @@ func _build_world_async(fast_mode: bool = false) -> void:
 	if has_progress:
 		_report_progress(0.08, "Поле дорог и осевая линия…")
 		await get_tree().process_frame
-	# Границы карты считаем по ТОЙ кривой, что реально используется
+	# Границы карты считаем по ТЕМ кривым, что реально используются
 	# (узел Route в сцене), иначе правка кривой в 3D не меняла бы размер поля.
-	terrain_rect = _curve_terrain_rect(curve)
-	var route_length: float = curve.get_baked_length()
+	terrain_rect = _curve_terrain_rect(curves)
+	var route_length: float = 0.0
+	for curve in curves:
+		route_length += curve.get_baked_length()
 	var streaming: bool = track.stream_world or route_length >= 20000.0 or (not track.use_baked_props and route_length >= 5000.0)
 	var effective_cell: float = maxf(1.5, track.terrain_cell)
 	if fast_mode and Engine.is_editor_hint():
 		effective_cell = maxf(3.0, effective_cell * 2.0)
-	network = RoadNetworkType.build_sparse(curve) if streaming else RoadNetworkType.build(curve, terrain_rect, effective_cell)
+	network = RoadNetworkType.build_sparse_multi(curves) if streaming else RoadNetworkType.build_multi(curves, terrain_rect, effective_cell)
 	var length: float = network.total_length
 	start_pos = network.point_at(0.0)
 	finish_pos = network.point_at(length)
@@ -2066,21 +2086,39 @@ func _weather_snow_cover() -> float:
 # ---------------------------------------------------------------- полотно
 
 
-## Лента дороги: меш + коллизия. Высота краёв совпадает с землёй (та же
-## функция height_at), поэтому стык не просвечивает.
+## Ленты дорог: по одной на кривую сети. Диапазон [distance_start,
+## distance_end] режется по кривым — чанк стриминга, попавший на стык двух
+## дорог, строит две ленты, а не воображаемый отрезок между ними.
 func _build_road(light: bool = false, from_pct: float = 0.0, to_pct: float = 0.0, distance_start: float = 0.0, distance_end: float = -1.0, chunk_parent: Node3D = null) -> void:
+	var length: float = network.total_length
+	var end: float = length if distance_end < 0.0 else minf(length, distance_end)
+	var global_span: float = maxf(end - distance_start, 0.0001)
+	var destination: Node3D = generated if chunk_parent == null else chunk_parent
+	var streamed: bool = light and chunk_parent != null
+	var stream_clock = chunk_parent.get_parent()._clock if streamed else null
+	for curve_index in range(network.curve_count()):
+		var curve_start: float = network.curve_start_distance(curve_index)
+		var curve_end: float = curve_start + network.curve_length(curve_index)
+		var local_start: float = maxf(distance_start, curve_start) - curve_start
+		var local_end: float = minf(end, curve_end) - curve_start
+		if local_end - local_start < 0.5:
+			continue
+		await _build_road_ribbon(curve_index, local_start, local_end, distance_start, global_span, light, from_pct, to_pct, destination, streamed, stream_clock)
+		if destination != null and not is_instance_valid(destination):
+			return
+
+
+## Одна лента одной дороги: меш + коллизия. Высота краёв совпадает с землёй
+## (та же функция height_at), поэтому стык не просвечивает.
+func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, global_start: float, global_span: float, light: bool, from_pct: float, to_pct: float, destination: Node3D, streamed: bool, stream_clock: Node) -> void:
 	var step: float = maxf(0.5, track.road_step)
 	if track.bumps_amplitude > 0.0 or track.bumps_roughness > 0.0:
 		# Самое короткое локальное пятно — 18 м; больше нет синусоиды,
 		# ради которой всё полотно приходилось дробить каждые 0.9 м.
 		step = minf(step, 1.5)
-	var length: float = network.total_length
-	var end: float = length if distance_end < 0.0 else minf(length, distance_end)
-	var span: float = end - distance_start
+	var curve_start: float = network.curve_start_distance(curve_index)
+	var span: float = local_end - local_start
 	var rows: int = maxi(2, ceili(span / step) + 1)
-	var destination: Node3D = generated if chunk_parent == null else chunk_parent
-	var streamed: bool = light and chunk_parent != null
-	var stream_clock = chunk_parent.get_parent()._clock if streamed else null
 	var slice_usec: int = 6000 if not _stage_live else STREAM_SLICE_USEC
 	var slice_deadline: int = Time.get_ticks_usec() + slice_usec
 	var half: float = track.road_half_width
@@ -2098,14 +2136,15 @@ func _build_road(light: bool = false, from_pct: float = 0.0, to_pct: float = 0.0
 	colors.resize(rows * lanes)
 	uvs.resize(rows * lanes)
 	for row in range(rows):
-		var distance: float = distance_start + span * float(row) / float(rows - 1)
+		var local_d: float = local_start + span * float(row) / float(rows - 1)
+		var distance: float = curve_start + local_d
 		half = track.half_width_at(distance)
 		corridor = half + track.road_shoulder
 		outer = corridor + ROAD_EDGE_BAND
 		lateral = [-outer, -corridor, -half, -half * 0.5, 0.0, half * 0.5, half, corridor, outer]
 		var section = track.section_at(distance)
-		var center: Vector3 = network.point_at(distance)
-		var dir: Vector3 = network.direction_at(distance)
+		var center: Vector3 = network.point_at_curve(curve_index, local_d)
+		var dir: Vector3 = network.direction_at_curve(curve_index, local_d)
 		var side := Vector3(dir.z, 0.0, -dir.x)
 		var shade: float = 0.9 + 0.2 * TrackConfigType.hash_noise(distance, track.terrain_seed)
 		var surface_height: float = center.y + _surface_bumps_along(distance)
@@ -5004,7 +5043,9 @@ func _update_hud() -> void:
 			conditions
 		]
 	if split_label != null:
-		if stage_finished:
+		if track != null and track.free_roam:
+			split_label.text = "СВОБОДНАЯ ЕЗДА"
+		elif stage_finished:
 			split_label.text = "ФИНИШ!  %s" % _format_time(stage_time)
 		elif last_cp_index >= 0 and cp_times[last_cp_index] > 0.0:
 			var best_split: float = 0.0
@@ -5090,16 +5131,27 @@ func _update_hud() -> void:
 func _populate_mini_map() -> void:
 	if mini_map == null or network == null:
 		return
-	var route := PackedVector2Array()
-	var count: int = mini(1400, network.samples.size())
-	for i in range(count):
-		var p: Vector3 = network.point_at(network.total_length * float(i) / float(maxi(1, count - 1)))
-		route.append(Vector2(p.x, p.z))
+	# Каждая дорога сети — своя ломаная (без линий между дорогами).
+	# Бюджет 1400 точек делится по длине кривых.
+	var routes: Array = []
+	var total: float = maxf(network.total_length, 0.0001)
+	for curve_index in range(network.curve_count()):
+		var curve_len: float = network.curve_length(curve_index)
+		if curve_len < 1.0:
+			continue
+		var count: int = maxi(2, mini(1400, roundi(1400.0 * curve_len / total)))
+		var route := PackedVector2Array()
+		for i in range(count):
+			var p: Vector3 = network.point_at_curve(curve_index, curve_len * float(i) / float(maxi(1, count - 1)))
+			route.append(Vector2(p.x, p.z))
+		routes.append(route)
+	if routes.is_empty():
+		routes.append(PackedVector2Array())
 	var cps := PackedVector2Array()
 	for cp in checkpoints:
 		cps.append(cp["pos"])
-	mini_map.set_route(
-		route,
+	mini_map.set_routes(
+		routes,
 		cps,
 		Vector2(start_pos.x, start_pos.z),
 		Vector2(finish_pos.x, finish_pos.z)
@@ -5218,14 +5270,16 @@ func _process(delta: float) -> void:
 				_set_paused(false)
 		return
 	_update_route_weather(delta)
-	if not stage_finished:
+	# Свободная езда: без таймера, КПП и финиша — просто катаемся.
+	var free_roam: bool = track != null and track.free_roam
+	if not stage_finished and not free_roam:
 		if Input.get_action_strength("throttle") > 0.05:
 			timer_running = true
 		if timer_running:
 			stage_time += delta
 		_check_checkpoints()
 		_check_finish()
-	if _ghost_look != null and car != null and network != null and not stage_finished:
+	if _ghost_look != null and car != null and network != null and not stage_finished and not free_roam:
 		_last_ghost_state = _ghost_look.update_runtime(delta, stage_time, timer_running, false)
 	var speed: float = car.speed_kmh if car != null else 0.0
 	var camera_mode: int = car.camera_mode if car != null else 0
@@ -5312,14 +5366,14 @@ func _process_editor(delta: float) -> void:
 		return
 	# Кривая могла «измениться» без реального сдвига точек (выделение,
 	# повторный клик) — тогда тяжёлый пересчёт не нужен.
-	var signature: float = _curve_signature(_effective_curve())
+	var signature: float = _curves_signature(_effective_curves())
 	if not from_track and is_equal_approx(signature, _built_curve_signature):
 		return
 	rebuild_preview()
 
 
 func _check_checkpoints() -> void:
-	if car == null or not timer_running:
+	if car == null or not timer_running or (track != null and track.free_roam):
 		return
 	var forward := car.global_transform.basis.z
 	for i in range(checkpoints.size()):

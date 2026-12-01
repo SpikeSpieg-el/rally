@@ -29,6 +29,13 @@ var sample_dirs := PackedVector3Array()
 var total_length: float = 0.0
 ## Габарит осевой линии в плане (x, z).
 var bounds: Rect2 = Rect2()
+## Диапазоны сэмплов каждой кривой: (первый индекс, последний индекс).
+## У одной кривой — один диапазон, как раньше.
+var curve_ranges: Array[Vector2i] = []
+## Отрезки, соединяющие конец одной кривой с началом следующей (индекс i =
+## отрезок samples[i] -> samples[i+1]). Их нет в геометрии: поле и индексы
+## обязаны их пропускать, иначе в полях между дорогами появится «фантом».
+var boundary_segments: Dictionary = {}
 
 # Поле расстояний (прямоугольник покрывает весь рельеф).
 var cell: float = 2.0
@@ -54,8 +61,15 @@ var regional_origin := Vector2.ZERO
 ## area      — прямоугольник рельефа в плане (x, z);
 ## cell_size — шаг сетки поля.
 static func build(curve: Curve3D, area: Rect2, cell_size: float) -> RoadNetwork:
+	return build_multi([curve], area, cell_size)
+
+
+## Сеть дорог: несколько кривых конкатенируются со сквозным километражом.
+## Границы кривых помечаются в boundary_segments, чтобы поле и полотно
+## не строили фантомный отрезок между концами разных дорог.
+static func build_multi(curves: Array, area: Rect2, cell_size: float) -> RoadNetwork:
 	var net := RoadNetwork.new()
-	net._sample_curve(curve)
+	net._sample_curves(curves)
 	net._build_field(area, cell_size)
 	return net
 
@@ -75,12 +89,19 @@ var _last_query := Vector2(INF, INF)
 var _last_result := Vector2(FAR, 0.0)
 
 static func build_sparse(curve: Curve3D) -> RoadNetwork:
+	return build_sparse_multi([curve])
+
+
+static func build_sparse_multi(curves: Array) -> RoadNetwork:
 	var net := RoadNetwork.new()
 	net.sparse = true
-	net._sample_curve(curve)
+	net._sample_curves(curves)
 	for i in range(0, net.samples.size() - 1, SPARSE_STRIDE):
+		var j: int = mini(i + SPARSE_STRIDE, net.samples.size() - 1)
+		if not net._same_curve(i, j):
+			continue
 		var a: Vector3 = net.samples[i]
-		var b: Vector3 = net.samples[mini(i + SPARSE_STRIDE, net.samples.size() - 1)]
+		var b: Vector3 = net.samples[j]
 		var mid: Vector3 = (a + b) * 0.5
 		var key := Vector2i(floori(mid.x / SPARSE_CELL), floori(mid.z / SPARSE_CELL))
 		if not net._segments.has(key):
@@ -103,9 +124,38 @@ func sparse_reader() -> RoadNetwork:
 	reader.sample_dirs = sample_dirs
 	reader.total_length = total_length
 	reader.bounds = bounds
+	reader.curve_ranges = curve_ranges
+	reader.boundary_segments = boundary_segments
 	reader._segments = _segments
 	reader._far_segments = _far_segments
 	return reader
+
+
+## Сколько дорог в сети (1 — обычная трасса).
+func curve_count() -> int:
+	return curve_ranges.size()
+
+
+## Длина отдельной дороги сети (м).
+func curve_length(curve_index: int) -> float:
+	if curve_index < 0 or curve_index >= curve_ranges.size():
+		return 0.0
+	var r: Vector2i = curve_ranges[curve_index]
+	if r.y <= r.x:
+		return 0.0
+	return sample_dists[r.y] - sample_dists[r.x]
+
+
+## Сквозной километраж начала отдельной дороги сети (м).
+func curve_start_distance(curve_index: int) -> float:
+	if curve_index < 0 or curve_index >= curve_ranges.size():
+		return 0.0
+	return sample_dists[curve_ranges[curve_index].x]
+
+
+## Оба индекса сэмплов принадлежат одной дороге (не через границу сети).
+func _same_curve(i: int, j: int) -> bool:
+	return not boundary_segments.has(i) and not boundary_segments.has(j)
 
 
 func _sparse_sample(x: float, z: float) -> Vector2:
@@ -228,39 +278,63 @@ func _regional_node(key: Vector2i) -> float:
 
 
 func _sample_curve(curve: Curve3D) -> void:
+	_sample_curves([curve])
+
+
+## Выборка нескольких кривых в один массив. Километраж сквозной: каждая
+## следующая кривая продолжает нумерацию предыдущей. Касательные считаются
+## внутри кривой (на стыке не смешиваются), границы фиксируются в
+## `boundary_segments`, чтобы поле и индексы не строили фантомный отрезок.
+func _sample_curves(curves: Array) -> void:
 	samples.clear()
 	sample_dists.clear()
 	sample_dirs.clear()
-	var length: float = curve.get_baked_length()
-	total_length = maxf(length, 0.01)
-	if length <= 0.01:
-		samples.append(Vector3.ZERO)
-		sample_dists.append(0.0)
-		sample_dirs.append(Vector3.FORWARD)
-		bounds = Rect2(Vector2.ZERO, Vector2.ZERO)
-		return
-	var count: int = maxi(2, ceili(length) + 1)
-	for i in range(count):
-		var d: float = minf(length, float(i) * length / float(count - 1))
-		samples.append(curve.sample_baked(d))
-		sample_dists.append(d)
+	curve_ranges.clear()
+	boundary_segments.clear()
+	total_length = 0.0
 	var min_x: float = INF
 	var min_z: float = INF
 	var max_x: float = -INF
 	var max_z: float = -INF
-	for i in range(samples.size()):
-		var p: Vector3 = samples[i]
-		min_x = minf(min_x, p.x)
-		max_x = maxf(max_x, p.x)
-		min_z = minf(min_z, p.z)
-		max_z = maxf(max_z, p.z)
-		var ahead: Vector3 = samples[mini(i + 1, samples.size() - 1)]
-		var behind: Vector3 = samples[maxi(i - 1, 0)]
-		var dir: Vector3 = ahead - behind
-		dir.y = 0.0
-		if dir.length() < 0.0001:
-			dir = Vector3.FORWARD
-		sample_dirs.append(dir.normalized())
+	for curve_value in curves:
+		var curve := curve_value as Curve3D
+		if curve == null:
+			continue
+		var length: float = curve.get_baked_length()
+		if length <= 0.01:
+			continue
+		var start_index: int = samples.size()
+		var count: int = maxi(2, ceili(length) + 1)
+		for i in range(count):
+			var d: float = minf(length, float(i) * length / float(count - 1))
+			samples.append(curve.sample_baked(d))
+			sample_dists.append(total_length + d)
+		var end_index: int = samples.size() - 1
+		curve_ranges.append(Vector2i(start_index, end_index))
+		if start_index > 0:
+			boundary_segments[start_index - 1] = true
+		for i in range(start_index, end_index + 1):
+			var p: Vector3 = samples[i]
+			min_x = minf(min_x, p.x)
+			max_x = maxf(max_x, p.x)
+			min_z = minf(min_z, p.z)
+			max_z = maxf(max_z, p.z)
+			var ahead: Vector3 = samples[mini(i + 1, end_index)]
+			var behind: Vector3 = samples[maxi(i - 1, start_index)]
+			var dir: Vector3 = ahead - behind
+			dir.y = 0.0
+			if dir.length() < 0.0001:
+				dir = Vector3.FORWARD
+			sample_dirs.append(dir.normalized())
+		total_length += length
+	if samples.is_empty():
+		samples.append(Vector3.ZERO)
+		sample_dists.append(0.0)
+		sample_dirs.append(Vector3.FORWARD)
+		curve_ranges.append(Vector2i(0, 0))
+		total_length = 0.01
+		bounds = Rect2(Vector2.ZERO, Vector2.ZERO)
+		return
 	bounds = Rect2(Vector2(min_x, min_z), Vector2(max_x - min_x, max_z - min_z))
 
 
@@ -283,6 +357,8 @@ func _build_field(area: Rect2, cell_size: float) -> void:
 
 	# 1) Засев: ячейки вокруг каждого отрезка осевой линии.
 	for i in range(seg_count):
+		if boundary_segments.has(i):
+			continue
 		var a: Vector3 = samples[i]
 		var b: Vector3 = samples[i + 1]
 		var ax: float = (a.x - origin.x) / cell
@@ -585,34 +661,114 @@ func regional_height(x: float, z: float) -> float:
 	return lerpf(top, bottom, tz)
 
 
+## Индекс отрезка для километража d: наибольший i в [lo, hi] с
+## sample_dists[i] <= d (не дальше hi-1). Бинпоиск по сквозному километражу:
+## при нескольких кривых с разным шагом выборки линейное отображение
+## «длина -> индекс» уплывает на десятки метров, а бинпоиск точен всегда.
+## На одной кривой результат совпадает со старым линейным (шаг там равномерный).
+func _index_at_distance_range(d: float, lo: int, hi: int) -> int:
+	var target: float = clampf(d, sample_dists[lo], sample_dists[hi])
+	var a: int = lo
+	var b: int = hi
+	while a < b:
+		var mid: int = (a + b + 1) / 2
+		if sample_dists[mid] <= target:
+			a = mid
+		else:
+			b = mid - 1
+	return mini(a, hi - 1)
+
+
+func _index_at_distance(d: float) -> int:
+	return _index_at_distance_range(d, 0, samples.size() - 1)
+
+
+func _frac_at_distance(d: float, i: int) -> float:
+	var d0: float = sample_dists[i]
+	var d1: float = sample_dists[i + 1]
+	if d1 <= d0:
+		return 0.0
+	return clampf((clampf(d, 0.0, total_length) - d0) / (d1 - d0), 0.0, 1.0)
+
+
 ## Высота осевой линии на расстоянии d метров по трассе.
 func height_at_along(d: float) -> float:
-	if samples.is_empty():
-		return 0.0
-	var f: float = clampf(d, 0.0, total_length) * float(samples.size() - 1) / maxf(total_length, 0.0001)
-	var i: int = clampi(int(floor(f)), 0, samples.size() - 2)
-	return lerpf(samples[i].y, samples[i + 1].y, clampf(f - float(i), 0.0, 1.0))
+	if samples.size() < 2:
+		return samples[0].y if not samples.is_empty() else 0.0
+	var i: int = _index_at_distance(d)
+	return lerpf(samples[i].y, samples[i + 1].y, _frac_at_distance(d, i))
 
 
 ## Точка осевой линии на расстоянии d метров от старта.
 func point_at(d: float) -> Vector3:
 	if samples.is_empty():
 		return Vector3.ZERO
-	var f: float = clampf(d, 0.0, total_length) * float(samples.size() - 1) / maxf(total_length, 0.0001)
-	var i: int = clampi(int(floor(f)), 0, samples.size() - 2)
-	var frac: float = clampf(f - float(i), 0.0, 1.0)
-	return samples[i].lerp(samples[i + 1], frac)
+	if samples.size() < 2:
+		return samples[0]
+	var i: int = _index_at_distance(d)
+	return samples[i].lerp(samples[i + 1], _frac_at_distance(d, i))
 
 
 ## Горизонтальная касательная на расстоянии d (единичная).
 func direction_at(d: float) -> Vector3:
-	if sample_dirs.is_empty():
-		return Vector3.FORWARD
-	var f: float = clampf(d, 0.0, total_length) * float(sample_dirs.size() - 1) / maxf(total_length, 0.0001)
-	var i: int = clampi(int(floor(f)), 0, sample_dirs.size() - 2)
+	if sample_dirs.size() < 2:
+		return sample_dirs[0] if not sample_dirs.is_empty() else Vector3.FORWARD
+	var i: int = _index_at_distance(d)
 	var dir: Vector3 = sample_dirs[i].lerp(sample_dirs[i + 1], 0.5)
 	if dir.length_squared() < 0.0001:
 		dir = sample_dirs[i]
 	if dir.length_squared() < 0.0001:
 		return Vector3.FORWARD
 	return dir.normalized()
+
+
+## Точка кривой № curve_index на локальном расстоянии local_d (м).
+## В отличие от point_at(), на стыке кривых не перескакивает на соседнюю:
+## полотно каждой дороги строится по своей кривой.
+func point_at_curve(curve_index: int, local_d: float) -> Vector3:
+	if curve_index < 0 or curve_index >= curve_ranges.size() or samples.is_empty():
+		return point_at(0.0)
+	var r: Vector2i = curve_ranges[curve_index]
+	if r.y <= r.x:
+		return samples[r.x]
+	var start_d: float = sample_dists[r.x]
+	var target: float = start_d + clampf(local_d, 0.0, sample_dists[r.y] - start_d)
+	var i: int = _index_at_distance_range(target, r.x, r.y)
+	var d0: float = sample_dists[i]
+	var d1: float = sample_dists[i + 1]
+	var frac: float = clampf((target - d0) / (d1 - d0), 0.0, 1.0) if d1 > d0 else 0.0
+	return samples[i].lerp(samples[i + 1], frac)
+
+
+## Касательная кривой № curve_index на локальном расстоянии local_d.
+func direction_at_curve(curve_index: int, local_d: float) -> Vector3:
+	if curve_index < 0 or curve_index >= curve_ranges.size() or sample_dirs.is_empty():
+		return direction_at(0.0)
+	var r: Vector2i = curve_ranges[curve_index]
+	if r.y <= r.x:
+		return sample_dirs[r.x]
+	var start_d: float = sample_dists[r.x]
+	var target: float = start_d + clampf(local_d, 0.0, sample_dists[r.y] - start_d)
+	var i: int = _index_at_distance_range(target, r.x, r.y)
+	var dir: Vector3 = sample_dirs[i].lerp(sample_dirs[i + 1], 0.5)
+	if dir.length_squared() < 0.0001:
+		dir = sample_dirs[i]
+	if dir.length_squared() < 0.0001:
+		return Vector3.FORWARD
+	return dir.normalized()
+
+
+## Высота осевой линии кривой № curve_index на локальном расстоянии local_d.
+func height_at_curve(curve_index: int, local_d: float) -> float:
+	if curve_index < 0 or curve_index >= curve_ranges.size() or samples.is_empty():
+		return height_at_along(0.0)
+	var r: Vector2i = curve_ranges[curve_index]
+	if r.y <= r.x:
+		return samples[r.x].y
+	var start_d: float = sample_dists[r.x]
+	var target: float = start_d + clampf(local_d, 0.0, sample_dists[r.y] - start_d)
+	var i: int = _index_at_distance_range(target, r.x, r.y)
+	var d0: float = sample_dists[i]
+	var d1: float = sample_dists[i + 1]
+	var frac: float = clampf((target - d0) / (d1 - d0), 0.0, 1.0) if d1 > d0 else 0.0
+	return lerpf(samples[i].y, samples[i + 1].y, frac)
