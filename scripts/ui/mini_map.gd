@@ -84,6 +84,9 @@ var progress: float = 0.0
 var _has_progress: bool = false
 
 var _screen: PackedVector2Array = PackedVector2Array()
+## Экранные ломаные всех дорог сети (кэш _compute_transform): каждая дорога
+## рисуется своей линией, без соединителей между дорогами.
+var _screens: Array = []
 var _scale: float = 1.0
 var _offset: Vector2 = Vector2.ZERO
 ## Кэш «пройденного» отрезка: `slice()` в каждом кадре создавал новый массив
@@ -144,6 +147,26 @@ func set_route(new_route: PackedVector2Array, new_checkpoints: PackedVector2Arra
 	for i in range(count):
 		var index: int = roundi(float(i) * float(new_route.size() - 1) / float(maxi(1, count - 1)))
 		route.append(new_route[index])
+	_has_progress = false
+	checkpoints = new_checkpoints
+	start_point = new_start
+	finish_point = new_finish
+	_compute_transform()
+	queue_redraw()
+
+
+## Все дороги сети (открытый мир): каждая — своя ломаная. Маршруты приходят
+## уже прореженными (по ≤1400 точек на дорогу, см. RallyStage). При одной
+## дороге поведение то же, что у set_route().
+func set_routes(new_routes: Array, new_checkpoints: PackedVector2Array, new_start: Vector2, new_finish: Vector2) -> void:
+	routes.clear()
+	for route_value in new_routes:
+		var points := route_value as PackedVector2Array
+		if points != null and not points.is_empty():
+			routes.append(points)
+	route.clear()
+	if not routes.is_empty():
+		route = routes[0]
 	_has_progress = false
 	checkpoints = new_checkpoints
 	start_point = new_start
@@ -238,18 +261,23 @@ func _draw() -> void:
 	if show_grid:
 		_draw_grid(rect)
 
-	if route.is_empty():
+	if route.is_empty() and routes.is_empty():
 		return
 
-	if _screen.is_empty():
+	if _screen.is_empty() and _screens.is_empty():
 		_compute_transform()
 
 	var aa := not pixel_mode
-	if show_route and _screen.size() >= 2:
-		draw_polyline(_screen, route_glow_color, route_line_width + 3.0, aa)
-		draw_polyline(_screen, route_color, route_line_width, aa)
+	if show_route:
+		# Каждая дорога сети — своя линия; соединители между дорогами не рисуем.
+		for screen_value in _screens:
+			var screen_points := screen_value as PackedVector2Array
+			if screen_points != null and screen_points.size() >= 2:
+				draw_polyline(screen_points, route_glow_color, route_line_width + 3.0, aa)
+				draw_polyline(screen_points, route_color, route_line_width, aa)
 
-	if has_car and _screen.size() >= 2:
+	# «Пройденный» отрезок имеет смысл только на одиночной дороге.
+	if routes.size() <= 1 and has_car and _screen.size() >= 2:
 		var along_index: int = clampi(roundi(progress * float(_screen.size() - 1)), 0, _screen.size() - 1) if _has_progress else _nearest_route_index(car_position)
 		if along_index >= 1:
 			if along_index != _passed_index or _passed.size() != along_index + 1:
