@@ -1,46 +1,50 @@
 #!/usr/bin/env python3
-"""Автор открытого мира «ПРОСЁЛОЧНАЯ»: городок + деревни + просёлки.
+"""Автор открытого мира «КОТСУОЛДС» — карта по реальной географии Англии.
 
-Старый метод строил сетку «8 продольных × 5 поперечных + кольцо» — карта
-получалась квадратной и неживой. Новый метод собирает сеть из ОРГАННЫХ
-образцов реальных поселений:
+Прошлая карта была почти плоской (рельеф −8…+9 м) и после пересохранения
+ресурса из редактора теряла авторские поля — земля строилась по размытым
+высотам дорог и на соединениях вырастали бугры. Этот инструмент строит
+карту заново, целиком по мотивам реальных географических карт Англии
+(Котсуолдс, Глостершир — окрестности Стау-на-Уолде):
 
-  * городок-эталон — Стау-на-Уолде (Котсуолдс, Англия): рыночная площадь
-    на гребне холма, от неё радиально расходятся улицы (High Street,
-    Sheep Street, Digbeth Street, Church Street, Park Street, Well Lane,
-    Union Street, Oxford Street), задние проулки-«тюры», петля-новостройка,
-    а западнее проходит Fosse Way — древняя римская дорога, длинная и
-    прямая, в обход площади;
-  * русские посёлки — уличная деревня Никольское (одна длинная кривая
-    улица), дачный посёлок Берёзовка (кривые переулки и смещённые
-    проезды), деревня Заречье у низины с петлёй и проулками, деревня
-    Галкино вдоль просёлка;
-  * английские хутора-грэмджи: Моджерсбери и Лоуэр-Суэлл — маленькие
-    каменные петли у проездов;
-  * изгородные просёлки (hedgerow lanes) со смещёнными перекрёстками и
-    полевые фермерские дороги-тупички.
-
-Каждая дорога принадлежит классу, а класс задаёт ПОКРЫТИЕ и ШИРИНУ:
-городские улицы — асфальт (широко), проулки — узкий асфальт, просёлки —
-гравий, фермерские дороги — узкий гравий. Классы превращаются в
-route_sections трассы: движок рисует полотно с разной шириной и цветом,
-физика меняет сцепление (асфальт/гравий).
+  * рельеф — плато городка (~+30 м), гряда вдоль Fosse Way, крутой
+    западный эскарпмент (как настоящий край Котсуолда), низина реки
+    Уиндраш с широкой долиной, долина реки Ай на северо-западе,
+    холмы Моджерсбери и Риссингтонского плато, вересковая возвышенность
+    на юго-востоке; относительный перепад высот ~70 м;
+  * река Уиндраш меандрирует через всю долину с запада на восток;
+  * озёра — пять котловин: три в долине Уиндраша (как у Бортон-на-Уотер),
+    одна в долине Ай, одна на верещатнике;
+  * городок — Стау-на-Уолде: рыночная площадь на гребне, радиальные
+    улицы (High Street, Sheep Street, Digbeth Street, Church Street,
+    Park Street, Well Lane, Union Street, Oxford Street), задние
+    проулки, петля-новостройка Park Close;
+  * деревни — Бортон-на-Уотер (улица вдоль реки, два моста через
+    Уиндраш — «Венеция Котсуолдса»), Уик-Риссингтон, ОДДИНГТОН,
+    Доннингтон, Бродвелл;
+  * грэмджи-хутора — Моджерсбери, Лоуэр-Суэлл, Айкомб, Адлестроп;
+  * дороги Англии — римская Fosse Way насквозь с севера на юг,
+    B-roads (Moreton Road, Chipping Norton Road, London Road),
+    изгородные просёлки со смещёнными перекрёстками, фермерские
+    дороги-тупички к полям;
+  * восемь густых лесных массивов (Eyford Wood, Maugersbury Wood,
+    Wyck Wood, Icomb Wood, Oddington Copse, Barton Wood, Spring Copse,
+    Great Rissington Wood), луга вдоль рек, пашни, верещатник.
 
 Все дороги следуют единому рельефу h(x,z), поэтому на перекрёстках высоты
-совпадают. После записи кривая проверяется: отклонение от замысла,
-уклон, острые пересечения (< 22°) и параллельный «чулан» (две дороги,
-идущие рядом дольше 60 м). Инструмент дополнительно пишет конфиг трассы
-(route_sections) и пятна биомов для пространственного озеленения.
-
-Расширение карты: добавьте дорогу в build_roads() и пятно в BIOME_SPOTS —
-генераторы поселений (`market_square`, `radial`, `winding`,
-`street_village`, `lollipop`) соберут остальное. Инструмент детерминирован.
+совпадают. Кривые пишутся с монотонными касательными Фрича—Карлсона и
+плотными контрольными точками — интерполяция не создаёт бугров; движок
+дополнительно смешивает высоты всех дорог рядом с перекрёстком, поэтому
+даже соединения, нарисованные вручную в студии, остаются гладкими.
+После записи каждая кривая проверяется: отклонение от замысла, уклон,
+острые пересечения (< 22°), параллельные «чуланы».
 
 Запуск:  python3 tools/author_openworld_countryside.py
 """
 import math
 import os
 import random
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -53,38 +57,67 @@ TRACKS = os.path.join(ROOT, "data", "tracks")
 TRACK_PATH = os.path.join(TRACKS, "stage_openworld.tres")
 SCENERY_PATH = os.path.join(ROOT, "data", "stage", "openworld_scenery.tres")
 
-SEED = 20260
+SEED = 31226
 
 
 # ================================================================= рельеф
-def terrain(x, z):
-    """Единый рельеф карты: городок на гребне, низины, пологие волны.
+def smoothstep(e0, e1, x):
+    """Как smoothstep в Godot: t*t*(3 - 2*t) с клэмпом. Совпадает один в один."""
+    t = min(1.0, max(0.0, (x - e0) / max(1e-9, e1 - e0)))
+    return t * t * (3.0 - 2.0 * t)
 
-    Котсуолдский профиль: плато с мягким гребнем через центр, к северо-
-    западу — низина с лугами, на юго-востоке — вересковая возвышенность.
-    Движок поверх добавит свой шум холмов (hills_*) вне дорожного коридора.
+
+def windrush_center(x):
+    """Ось долины Уиндраша: меандр с запада на восток через всю карту."""
+    return 1000.0 + 140.0 * math.sin(x / 700.0) + 60.0 * math.sin(x / 310.0)
+
+
+def terrain(x, z):
+    """Единый рельеф карты «КОТСУОЛДС»: плато, эскарпмент, долины, холмы.
+
+    Повторяет реальные черты Котсуолдса вокруг Стау-на-Уолде: городок на
+    гребне, римская Fosse Way по гряде, крутой склон на запад (эскарпмент),
+    широкая низина Уиндраша на юге, долина Ай на северо-западе, холмы на
+    востоке. Движок обязан повторять эту функцию один в один — см.
+    scripts/track/countryside_terrain.gd (углы там тоже в градусах).
     """
-    def bump(cx, cz, rx, rz, rot, amp):
+
+    def bump(cx, cz, rx, rz, rot_deg, amp):
+        rot = math.radians(rot_deg)
         u = (math.cos(rot) * (x - cx) + math.sin(rot) * (z - cz)) / rx
         v = (-math.sin(rot) * (x - cx) + math.cos(rot) * (z - cz)) / rz
         return amp * math.exp(-(u * u + v * v))
 
     h = 0.0
-    # Гребень городка: с СВ на ЮЗ через центр карты.
-    h += bump(120.0, -60.0, 900.0, 520.0, math.radians(-38.0), 6.5)
-    # Низина северо-запада (луга Лоуэр-Суэлл).
-    h += bump(-1500.0, -1000.0, 1100.0, 800.0, math.radians(20.0), -6.0)
+    # Плато городка: Стау стоит на гребне холма.
+    h += bump(0.0, 0.0, 950.0, 620.0, -35.0, 14.0)
+    # Холм Моджерсбери к юго-востоку.
+    h += bump(1030.0, 670.0, 380.0, 300.0, 0.0, 12.0)
+    # Риссингтонское плато на востоке.
+    h += bump(1900.0, -150.0, 800.0, 700.0, 15.0, 10.0)
+    # Возвышение Доннингтона на севере.
+    h += bump(350.0, -1750.0, 750.0, 550.0, 0.0, 8.0)
     # Вересковая возвышенность юго-востока.
-    h += bump(1500.0, 1200.0, 900.0, 700.0, math.radians(-15.0), 7.5)
-    # Пашенное плато запада.
-    h += bump(-1900.0, 300.0, 800.0, 700.0, 0.0, 3.5)
-    # Мелкая волна — полевые гребни и лощины.
-    h += 1.6 * math.sin(x / 210.0 + z / 340.0) + 1.1 * math.cos(x / 130.0 - z / 170.0)
-    h += 0.6 * math.sin((x - z) / 90.0)
+    h += bump(1800.0, 1650.0, 800.0, 650.0, -12.0, 13.0)
+    # Долина реки Ай на северо-западе (Лоуэр-Суэлл, луга).
+    h += bump(-800.0, -1450.0, 1050.0, 620.0, 20.0, -14.0)
+    # Пашенное понижение запада за эскарпментом.
+    h += bump(-1900.0, 400.0, 750.0, 650.0, 0.0, -5.0)
+    # Гряда вдоль Fosse Way на севере.
+    h += bump(-500.0, -1200.0, 520.0, 900.0, 0.0, 9.0)
+    # Долина Уиндраша: широкая плавная низина с меандром.
+    dz = (z - windrush_center(x)) / 300.0
+    h += -18.0 * math.exp(-dz * dz)
+    # Полевая волна: гребни и лощины полей.
+    h += 2.0 * math.sin(x / 240.0 + z / 380.0)
+    h += 1.3 * math.cos(x / 150.0 - z / 200.0)
+    h += 0.7 * math.sin((x + z) / 95.0)
+    # Западный эскарпмент Котсуолда: местность обрывается к низине.
+    h -= 30.0 * (1.0 - smoothstep(-1550.0, -750.0, x))
     # Поля за краями карты подрастают, мир не «обрывается в плоскость».
     d = math.hypot(x, z)
-    if d > 1900.0:
-        h += 0.0016 * (d - 1900.0) ** 1.12
+    if d > 2100.0:
+        h += 0.0016 * (d - 2100.0) ** 1.12
     return h
 
 
@@ -237,28 +270,48 @@ def winding(a, b, seed, bulge=90.0, amp=16.0):
 
 
 def lollipop(loop, attach, seed):
-    """Петля-«леденец»: закрытый контур с одним выездом в точке attach."""
+    """Петля-«леденец»: контур с выездом в точке attach (начало = конец)."""
     clean = [p for p in loop if math.dist(p, attach) > 0.5]
     pts = [attach] + clean + [attach]
     pts = fillet(pts, radius=9.0, max_angle=42.0)
     return organic(pts, 3.0, seed)
 
 
+# ================================================================ геодезия
+GEO = {}
+
+
+def attach_at(name, x, z):
+    """Точная точка стыковки: ближайший узел уже построенной ломаной.
+
+    Концы перекрёстка сажаются на реальный узел полилинии другой дороги,
+    поэтому обе дороги гарантированно проходят через одну точку мира
+    (а высота в ней — один terrain()), и соединение получается гладким.
+    """
+    pts = GEO[name]
+    best = min(pts, key=lambda p: math.hypot(p[0] - x, p[1] - z))
+    return (best[0], best[1])
+
+
 # ================================================================= Roads
 def build_roads():
     """Все дороги карты. Каждая: имя -> (класс, ломаная, closed).
 
-    Стыковки: концы дорог совпадают с точками на других дорогах —
-    получаются Т- и Y-перекрёстки; римская дорога режется насквозь.
+    Стыковки — настоящие Т- и Y-перекрёстки: концы улиц совпадают с
+    точками других улиц (литеральные координаты или узлы уже построенных
+    ломаных через vertex_of). Дороги вычисляются в два прохода: сначала
+    независимые (площадь, улицы городка, Fosse Way, деревенские улицы),
+    затем дороги, стыкующиеся с их узлами. Римская Fosse Way режется
+    насквозь с перекрёстками по пути.
     """
-    roads = []
+    roads = {}
 
     def add(name, cls, pts, closed=False):
-        roads.append({"name": name, "cls": cls, "pts": pts, "closed": closed})
+        roads[name] = {"name": name, "cls": cls, "pts": pts, "closed": closed}
+        GEO[name] = pts
 
+    # ---- Проход 1: Стау-на-Уолде — площадь и радиальные улицы ----
     sq_loop, sq_raw = market_square()
-
-    # -------- Стау-на-Уолде: площадь и радиальные улицы --------
     add("town_square", "square", sq_loop, closed=True)
 
     n_sq = on_square(sq_raw, 0, 1, shift=28.0)      # север площади
@@ -286,102 +339,108 @@ def build_roads():
     add("union_street", "street", radial(
         [w_sq, (-168.0, -24.0), (-262.0, -20.0)], SEED + 17, amp=5.0))
     add("oxford_street", "street", radial(
-        [se_sq, (150.0, 55.0), (300.0, 90.0), (450.0, 120.0)], SEED + 18, amp=8.0))
+        [se_sq, (150.0, 55.0), (300.0, 90.0)], SEED + 18, amp=8.0))
 
-    # Задние проулки-«тюры» и петля-новостройка.
-    add("quarry_lane", "lane", radial(
-        [(-168.0, -24.0), (-232.0, -102.0), (-318.0, -168.0), (-352.0, -282.0)],
-        SEED + 21, amp=9.0))
-    add("mill_lane", "lane", radial(
-        [(14.0, 318.0), (118.0, 362.0), (268.0, 338.0), (431.0, 198.0)],
-        SEED + 22, amp=9.0))
-    add("nurse_lane", "lane", radial(
-        [(172.0, 4.0), (214.0, 74.0), (256.0, 112.0)], SEED + 23, amp=6.0))
-    add("park_close", "lane", lollipop(
-        [(238.0, -258.0), (332.0, -318.0), (438.0, -296.0), (486.0, -206.0),
-         (432.0, -132.0), (326.0, -138.0), (262.0, -196.0)],
-        (238.0, -258.0), SEED + 24), closed=True)
-
-    # -------- Страна: римская дорога и B-roads --------
-    add("fosse_way", "country", [
-        (-252.0, -2350.0), (-258.0, -1750.0), (-262.0, -1150.0), (-264.0, -560.0),
-        (-266.0, -120.0), (-258.0, 320.0), (-262.0, 900.0), (-266.0, 1600.0),
-        (-264.0, 2350.0)])
-    add("north_road", "hedgerow", [
-        (10.0, -570.0), (80.0, -820.0), (200.0, -1050.0), (400.0, -1190.0),
-        (600.0, -1240.0), (768.0, -980.0)])
-    add("chipping_road", "country", [
-        (238.0, -258.0), (356.0, -452.0), (540.0, -688.0), (768.0, -980.0),
-        (1002.0, -1290.0), (1138.0, -1566.0), (1152.0, -1746.0)])
-    add("bourton_road", "country", [
-        (-424.0, 318.0), (-560.0, 430.0), (-756.0, 560.0), (-996.0, 718.0),
-        (-1290.0, 906.0), (-1640.0, 1148.0), (-2040.0, 1420.0), (-2360.0, 1660.0)])
-    add("london_road", "country", [
-        (450.0, 120.0), (650.0, 170.0), (900.0, 230.0), (1150.0, 300.0),
-        (1400.0, 390.0), (1580.0, 396.0)])
-
-    # -------- Английские грэмджи (хутора) --------
+    # ---- Проход 1: деревенские улицы с литеральными координатами ----
+    # Бортон-на-Уотер: улица вдоль Уиндраша, дважды переходит реку мостами.
+    add("bourton_street", "village", radial([
+        (-620.0, 760.0), (-240.0, 830.0), (-60.0, 1100.0), (140.0, 1180.0),
+        (520.0, 1230.0), (660.0, 1120.0), (900.0, 1080.0), (1280.0, 1030.0)],
+        SEED + 51, amp=6.0))
+    # ОДДИНГТОН: деревня в низменности к юго-западу, от Fosse Way.
+    add("oddington_street", "village", street_village([
+        (-260.0, 900.0), (-500.0, 980.0), (-760.0, 1100.0), (-1020.0, 1260.0),
+        (-1240.0, 1420.0)], SEED + 55, amp=9.0))
     add("maugersbury_lane", "hedgerow", winding(
         (620.0, 470.0), (1032.0, 668.0), SEED + 41, bulge=60.0))
+
+    # ---- Проход 1: римская дорога и B-roads ----
+    add("fosse_way", "country", [
+        (-256.0, -2350.0), (-258.0, -1750.0), (-260.0, -1150.0), (-262.0, -560.0),
+        (-262.0, -20.0), (-258.0, 320.0), (-260.0, 900.0), (-264.0, 1600.0),
+        (-262.0, 2350.0)])
+    add("north_road", "country", [
+        (10.0, -570.0), (60.0, -900.0), (110.0, -1250.0), (150.0, -1500.0),
+        (170.0, -1800.0), (178.0, -2350.0)])
+    add("chipping_road", "country", [
+        (238.0, -258.0), (356.0, -452.0), (540.0, -688.0), (768.0, -980.0),
+        (1002.0, -1290.0), (1152.0, -1746.0)])
+    add("london_road", "country", [
+        (300.0, 90.0), (650.0, 170.0), (900.0, 230.0), (1150.0, 300.0),
+        (1400.0, 390.0), (1750.0, 420.0)])
+
+    # ---- Проход 2: дороги, стыкующиеся с узлами прохода 1 ----
+    add("bourton_road", "country", [
+        (-424.0, 318.0), (-390.0, 520.0), (-330.0, 700.0), attach_at("bourton_street", -240.0, 830.0)])
+    add("bourton_green", "lane", lollipop(
+        [(-160.0, 1170.0), (-420.0, 1210.0), (-470.0, 1150.0), (-250.0, 1080.0)],
+        attach_at("bourton_street", -60.0, 1100.0), SEED + 52), closed=True)
+    # Уик-Риссингтон: деревня на плато к северо-востоку от Бортон-стрит.
+    add("wyck_road", "village", radial([
+        attach_at("bourton_street", 1280.0, 1030.0), (1330.0, 830.0), (1360.0, 560.0),
+        (1400.0, 320.0), (1450.0, 120.0)], SEED + 53, amp=7.0))
+    add("wyck_loop", "village_lane", lollipop(
+        [(1560.0, 80.0), (1630.0, 170.0), (1560.0, 280.0)],
+        (1450.0, 120.0), SEED + 54), closed=True)
+    add("oddington_lane", "village_lane", lollipop(
+        [(-1370.0, 1480.0), (-1400.0, 1620.0), (-1290.0, 1690.0), (-1180.0, 1600.0)],
+        (-1240.0, 1420.0), SEED + 56), closed=True)
+    add("quarry_lane", "lane", radial(
+        [(w_sq[0] - 52.0, w_sq[1] - 2.0), (-300.0, -120.0), (-352.0, -282.0), (-430.0, -360.0)],
+        SEED + 21, amp=9.0))
+    add("mill_lane", "lane", radial(
+        [(14.0, 318.0), (118.0, 362.0), (268.0, 338.0), attach_at("sheep_street", 380.0, 350.0)],
+        SEED + 22, amp=9.0))
+    add("nurse_lane", "lane", radial(
+        [(172.0, 4.0), (214.0, 74.0), attach_at("sheep_street", 160.0, 200.0)],
+        SEED + 23, amp=6.0))
+    add("park_close", "lane", lollipop(
+        [(332.0, -318.0), (438.0, -296.0), (486.0, -206.0), (432.0, -132.0),
+         (326.0, -138.0), (262.0, -196.0)],
+        (238.0, -258.0), SEED + 24), closed=True)
+
+    # ---- Грэмджи (хутора) ----
     add("maugersbury_loop", "lane", lollipop(
-        [(1032.0, 668.0), (1128.0, 742.0), (1148.0, 852.0), (1076.0, 932.0), (978.0, 892.0), (952.0, 762.0)],
+        [(1130.0, 730.0), (1150.0, 845.0), (1080.0, 925.0), (975.0, 890.0), (950.0, 765.0)],
         (1032.0, 668.0), SEED + 42), closed=True)
     add("swell_lane", "hedgerow", winding(
-        (-352.0, -282.0), (-968.0, -712.0), SEED + 43, bulge=-70.0))
+        attach_at("north_road", 110.0, -1250.0), (-200.0, -1080.0), SEED + 43, bulge=-60.0))
     add("swell_loop", "lane", lollipop(
-        [(-968.0, -712.0), (-1064.0, -790.0), (-1076.0, -902.0), (-986.0, -962.0), (-896.0, -906.0), (-874.0, -792.0)],
-        (-968.0, -712.0), SEED + 44), closed=True)
+        [(-320.0, -1130.0), (-360.0, -1250.0), (-270.0, -1320.0), (-160.0, -1260.0)],
+        (-200.0, -1080.0), SEED + 44), closed=True)
+    add("icomb_lane", "hedgerow", winding(
+        (-262.0, -560.0), (-950.0, -260.0), SEED + 45, bulge=55.0))
+    add("icomb_loop", "lane", lollipop(
+        [(-1070.0, -190.0), (-1140.0, -300.0), (-1080.0, -420.0), (-940.0, -380.0)],
+        (-950.0, -260.0), SEED + 46), closed=True)
+    add("adlestrop_lane", "hedgerow", winding(
+        (1750.0, 420.0), (1850.0, 200.0), SEED + 47, bulge=25.0, amp=6.0))
+    add("adlestrop_loop", "lane", lollipop(
+        [(1880.0, 470.0), (2000.0, 560.0), (2060.0, 450.0), (1960.0, 330.0)],
+        (1750.0, 420.0), SEED + 48), closed=True)
+    # Бродвелл: хутор к северо-востоку от дороги Чиппинг-Нортон.
+    add("broadwell_road", "hedgerow", winding(
+        (1152.0, -1746.0), (1850.0, -1960.0), SEED + 57, bulge=45.0, amp=8.0))
+    add("broadwell_loop", "village_lane", lollipop(
+        [(1970.0, -1900.0), (2020.0, -2020.0), (1930.0, -2120.0), (1810.0, -2080.0)],
+        (1850.0, -1960.0), SEED + 58), closed=True)
+    # Доннингтон: петля у северной дороги.
+    add("donnington_loop", "lane", lollipop(
+        [(360.0, -1560.0), (470.0, -1660.0), (480.0, -1780.0), (380.0, -1740.0)],
+        attach_at("north_road", 150.0, -1500.0), SEED + 59), closed=True)
 
-    # -------- Русские посёлки --------
-    # Никольское: уличная деревня, одна улица насквозь.
-    add("nikolskoe_street", "village", street_village([
-        (1152.0, -1746.0), (1244.0, -1666.0), (1366.0, -1552.0), (1508.0, -1436.0),
-        (1672.0, -1342.0), (1868.0, -1268.0), (2090.0, -1218.0), (2318.0, -1196.0)],
-        SEED + 51, amp=10.0))
-    add("nikolskoe_east", "track", winding(
-        (2318.0, -1196.0), (2560.0, -1080.0), SEED + 52, bulge=40.0))
-    # Берёзовка: дачный посёлок — улица, кривой переулок и смещённый проезд.
-    add("berezovka_street", "village", street_village([
-        (-1210.0, 1090.0), (-1380.0, 1200.0), (-1540.0, 1350.0), (-1690.0, 1510.0),
-        (-1800.0, 1660.0)], SEED + 55, amp=9.0))
-    add("berezovka_lane_1", "village_lane", street_village([
-        (-1080.0, 940.0), (-1250.0, 1020.0), (-1420.0, 1120.0), (-1540.0, 1350.0)],
-        SEED + 56, amp=6.0))
-    add("berezovka_conn", "village_lane", winding(
-        (-1250.0, 1020.0), (-1380.0, 1200.0), SEED + 58, bulge=12.0, amp=5.0))
-    add("berezovka_lane_2", "village_lane", street_village([
-        (-1690.0, 1510.0), (-1550.0, 1480.0), (-1410.0, 1430.0)],
-        SEED + 57, amp=7.0))
-    add("berezovka_link", "hedgerow", radial(
-        [(-1210.0, 1090.0), (-1180.0, 780.0), (-1080.0, 700.0), (-996.0, 718.0)],
-        SEED + 60, amp=10.0))
-    add("berezovka_fosse", "hedgerow", winding(
-        (-1540.0, 1350.0), (-266.0, 1600.0), SEED + 61, bulge=90.0))
-    # Заречье: деревня у низины — улица, петля и два проулка.
-    add("zarechie_street", "village", street_village([
-        (1580.0, 396.0), (1722.0, 358.0), (1886.0, 386.0), (2052.0, 432.0),
-        (2218.0, 470.0)], SEED + 65, amp=7.0))
-    add("zarechie_lane_n", "village_lane", radial(
-        [(1722.0, 358.0), (1690.0, 218.0), (1802.0, 138.0), (1946.0, 172.0),
-         (2010.0, 300.0), (2052.0, 432.0)], SEED + 66, amp=8.0))
-    add("zarechie_lane_s", "village_lane", radial(
-        [(1886.0, 386.0), (1978.0, 508.0), (2134.0, 566.0)], SEED + 67, amp=8.0))
-    add("zarechie_south", "hedgerow", winding(
-        (2218.0, 470.0), (2384.0, 1010.0), SEED + 68, bulge=60.0))
-    # Галкино: деревня вдоль просёлка к югу.
-    add("galkino_road", "hedgerow", winding(
-        (14.0, 318.0), (-382.0, 1286.0), SEED + 71, bulge=35.0, amp=12.0))
-    add("galkino_street", "village", street_village([
-        (-382.0, 1286.0), (-352.0, 1462.0), (-408.0, 1638.0), (-372.0, 1806.0),
-        (-424.0, 1976.0), (-452.0, 2130.0)], SEED + 72, amp=9.0))
-
-    # -------- Полевые фермерские дороги --------
+    # ---- Полевые фермерские дороги ----
     add("farm_track_w", "track", winding(
-        (-1040.0, 1010.0), (-830.0, 290.0), SEED + 81, bulge=35.0, amp=10.0))
+        attach_at("oddington_street", -760.0, 1100.0), (-1180.0, 660.0), SEED + 81,
+        bulge=-30.0, amp=10.0))
     add("farm_track_e", "track", winding(
-        (932.0, 342.0), (706.0, 618.0), SEED + 82, bulge=-40.0, amp=10.0))
+        attach_at("maugersbury_lane", 960.0, 590.0), (1220.0, 420.0), SEED + 82,
+        bulge=-40.0, amp=10.0))
     add("farm_track_n", "track", winding(
-        (-262.0, -1150.0), (-620.0, -1420.0), SEED + 83, bulge=45.0, amp=10.0))
+        (-260.0, -1150.0), (-600.0, -1350.0), SEED + 83, bulge=45.0, amp=10.0))
+    add("farm_track_s", "track", winding(
+        attach_at("bourton_street", 900.0, 1080.0), (1180.0, 1300.0), SEED + 84,
+        bulge=40.0, amp=10.0))
     return roads
 
 
@@ -392,43 +451,69 @@ ORDER = [
     "quarry_lane", "mill_lane", "nurse_lane", "park_close",
     "fosse_way", "north_road", "chipping_road", "bourton_road",
     "london_road", "maugersbury_lane", "maugersbury_loop", "swell_lane",
-    "swell_loop", "nikolskoe_street", "nikolskoe_east", "berezovka_street",
-    "berezovka_lane_1", "berezovka_conn", "berezovka_lane_2",
-    "berezovka_link", "berezovka_fosse",
-    "zarechie_street", "zarechie_lane_n", "zarechie_lane_s",
-    "zarechie_south", "galkino_road", "galkino_street",
-    "farm_track_w", "farm_track_e", "farm_track_n",
+    "swell_loop", "icomb_lane", "icomb_loop", "adlestrop_lane",
+    "adlestrop_loop", "bourton_street", "bourton_green", "wyck_road",
+    "wyck_loop", "oddington_street", "oddington_lane", "broadwell_road",
+    "broadwell_loop", "donnington_loop",
+    "farm_track_w", "farm_track_e", "farm_track_n", "farm_track_s",
 ]
 
 # Пятна биомов (x, z, радиус, зона): 0 лес, 1 верещатник, 2 луг,
-# 4 пашня, 5 русская деревня, 6 английский городок/грэмджи.
+# 4 пашня, 5 английская деревня, 6 городок/грэмджи.
 BIOME_SPOTS = [
-    (-30.0, -12.0, 300.0, 6),      # Стау: площадь и радиусы
+    (-30.0, -12.0, 300.0, 6),      # Стау-на-Уолде: площадь и радиусы
     (330.0, -236.0, 150.0, 6),     # Park Close
     (1064.0, 774.0, 130.0, 6),     # Моджерсбери
-    (-1010.0, -800.0, 120.0, 6),   # Лоуэр-Суэлл
-    (1750.0, -1480.0, 215.0, 5),   # Никольское
-    (-1500.0, 1300.0, 240.0, 5),   # Берёзовка
-    (1950.0, 360.0, 175.0, 5),     # Заречье
-    (-400.0, 1560.0, 145.0, 5),    # Галкино
-    (-820.0, -1650.0, 460.0, 0),   # большой лесной блок на СЗ
-    (1050.0, 1420.0, 540.0, 0),
-    (-1700.0, -200.0, 580.0, 0),  # густой западный бор
-    (700.0, -1150.0, 520.0, 0),   # северный смешанный лес
-    (1750.0, 150.0, 430.0, 0),    # восточная лесная гряда
-    (-300.0, 950.0, 420.0, 0),    # лес между рекой и полями    # лесной блок на ЮВ
-    (1520.0, 1180.0, 470.0, 1),    # верещатник
-    (-620.0, -900.0, 380.0, 2),    # луга Лоуэр-Суэлл
-    (-1900.0, 320.0, 500.0, 4),    # пашенное плато запада
+    (-260.0, -1160.0, 110.0, 6),   # Лоуэр-Суэлл
+    (-950.0, -260.0, 110.0, 6),    # Айкомб
+    (1850.0, 200.0, 110.0, 6),     # Адлестроп
+    (1850.0, -1960.0, 120.0, 6),   # Бродвелл
+    (150.0, -1500.0, 140.0, 5),    # Доннингтон
+    (-240.0, 930.0, 230.0, 5),     # Бортон-на-Уотер
+    (1420.0, 80.0, 140.0, 5),      # Уик-Риссингтон
+    (-1100.0, 1350.0, 200.0, 5),   # ОДДИНГТОН
+    # Густые лесные массивы (как настоящие котсуолдские копсы):
+    (-1500.0, -900.0, 480.0, 0),   # Eyford Wood
+    (1250.0, 900.0, 520.0, 0),     # Maugersbury Wood
+    (1750.0, 900.0, 460.0, 0),     # Wyck Wood
+    (-1500.0, -300.0, 500.0, 0),   # Icomb Wood
+    (-1500.0, 1400.0, 460.0, 0),   # Oddington Copse
+    (600.0, -1500.0, 480.0, 0),    # Barton Wood
+    (2050.0, 500.0, 380.0, 0),     # Spring Copse
+    (1950.0, -1300.0, 420.0, 0),   # Great Rissington Wood
+    # Открытые ландшафты:
+    (1500.0, 1650.0, 450.0, 1),    # верещатник ЮВ
+    (2200.0, 1800.0, 380.0, 1),    # дальний верещатник
+    (-100.0, 1300.0, 380.0, 2),    # луга долины Уиндраша
+    (200.0, 1420.0, 340.0, 2),     # заливные луга у Бортон
+    (-700.0, -1600.0, 360.0, 2),   # луга долины Ай
+    (-1900.0, 300.0, 500.0, 4),    # пашенное плато запада
     (700.0, -700.0, 380.0, 4),     # пашни СВ
+    (-1900.0, 1900.0, 420.0, 4),   # пашни ЮЗ
 ]
 
 
 # ================================================================= запись
+def read_uid(path):
+    """Сохранить uid кривой: сцена ссылается на неё по uid."""
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            head = handle.read(400)
+        match = re.search(r'uid="(uid://[^"]+)"', head)
+        if match:
+            return match.group(1)
+    except FileNotFoundError:
+        pass
+    return None
+
+
 def write_street(name, pts, closed, path):
     intent = densify(pts)
-    ctrl = kit.select_controls(intent, max_gap=46.0, min_gap=13.0)
-    kit.write_curve(ctrl, path, closed=closed)
+    # Плотные контрольные точки: кривая почти не отклоняется от замысла,
+    # поэтому высоты соседних улиц у перекрёстков совпадают с точностью
+    # в считаные сантиметры — соединения без бугров.
+    ctrl = kit.select_controls(intent, max_gap=30.0, min_gap=9.0)
+    kit.write_curve(ctrl, path, closed=closed, uid=read_uid(path))
     return intent
 
 
@@ -537,20 +622,24 @@ def xyz_distances(pts):
 
 
 def main():
-    roads = {r["name"]: r for r in build_roads()}
+    roads = {r["name"]: r for r in build_roads().values()}
     assert set(ORDER) == set(roads), set(ORDER) ^ set(roads)
     print("дорог: %d" % len(roads))
 
+    # Улицы, исчезнувшие из сети, не должны оставаться сиротами на диске:
+    # конфиг их больше не подключает, а Godot продолжит их импортировать.
     import glob
-    for old in glob.glob(os.path.join(TRACKS, "stage_openworld_road_*.tres")):
+    for old in glob.glob(os.path.join(TRACKS, "stage_openworld_*.tres")):
+        stem = os.path.basename(old)[len("stage_openworld_"):-len(".tres")]
+        if stem in ORDER or stem == "river":
+            continue
         os.remove(old)
-        print("  удалён %s" % os.path.basename(old))
+        print("  удалён осиротевший %s" % os.path.basename(old))
 
     total = 0.0
     all_ok = True
     samples = {}
     lengths = {}
-    intents = {}
     for name in ORDER:
         road = roads[name]
         path = os.path.join(TRACKS, "stage_openworld_%s.tres" % name)
@@ -558,7 +647,6 @@ def main():
         ok, dh, grade = check_street(path, intent)
         samples[name] = sample_written(path)
         lengths[name] = xyz_distances(samples[name])[-1]
-        intents[name] = intent
         total += lengths[name]
         flag = "OK" if ok else "ПРОВАЛ"
         print("  %-18s %-12s %5.0f м  Δ%.2f м  уклон %.1f%%  %s"
@@ -589,6 +677,7 @@ def main():
 
     emit_track_config(order=ORDER, lengths=lengths, roads=roads)
     emit_scenery_config()
+    bake_scene_biome_map()
 
     print("\nитог: %s" % ("OK" if all_ok and sharp == 0 else "ЕСТЬ ПРОБЛЕМЫ"))
 
@@ -636,19 +725,27 @@ def emit_track_config(order, lengths, roads):
 
     curves = ", ".join('ExtResource("%d_%s")' % (idx + 2, name)
                        for idx, name in enumerate(order[1:]))
+    # Сцена ссылается на ресурс по uid: пересборка не должна его терять.
+    header = '[gd_resource type="Resource" script_class="RallyTrackConfig" format=3]'
+    existing_uid = read_uid(TRACK_PATH)
+    if existing_uid:
+        header += ' uid="%s"' % existing_uid
     text = (
-        '[gd_resource type="Resource" script_class="RallyTrackConfig" format=3]\n\n'
+        header + '\n\n'
         + "\n".join(ext)
         + "\n\n" + "\n".join(subs)
         + "\n\n[resource]\n"
         'script = ExtResource("1_script")\n'
         'id = "openworld"\n'
-        'display_name = "ПРОСЁЛОЧНАЯ"\n'
-        'description = "Открытый мир по образцу реальных поселений: английский '
-        'городок Стау-на-Уолде (рыночная площадь, радиальные улицы, римская '
-        'Fosse Way) и русские посёлки (уличные деревни, дачи, хутора) среди '
-        'пашен, лугов, лесов и верещатников. Асфальт в городке, гравий на '
-        'просёлках. Свободная езда без таймера и финиша; R возвращает на дорогу."\n'
+        'display_name = "КОТСУОЛДС"\n'
+        'description = "Открытый мир по реальной географии Англии: Котсуолдс '
+        'вокруг Стау-на-Уолде. Плато городка с рыночной площадью, римская '
+        'Fosse Way, крутой западный эскарпмент, долина реки Уиндраш с озёрами '
+        'и мостами, Бортон-на-Уотер на её берегах, деревни Уик-Риссингтон, '
+        'ОДДИНГТОН, Доннингтон и Бродвелл, хутора Моджерсбери, Лоуэр-Суэлл, '
+        'Айкомб и Адлестроп. Восемь густых лесов, луга, пашни и верещатники. '
+        'Асфальт в городке и деревнях, гравий на просёлках. Свободная езда '
+        'без таймера и финиша; R возвращает на дорогу."\n'
         'surface_name = "Смешанное"\n'
         'difficulty = 2\n'
         'target_time = 600.0\n'
@@ -662,31 +759,31 @@ def emit_track_config(order, lengths, roads):
         'offroad_grip = 0.8\n'
         'stream_world = true\n'
         'free_roam = true\n'
-        'terrain_margin = 170.0\n'
-        'terrain_cell = 3.5\n'
+        'terrain_margin = 450.0\n'
+        'terrain_cell = 7.0\n'
         'terrain_seed = 31415\n'
-        'hills_height = 8.0\n'
+        'hills_height = 4.0\n'
         'hills_frequency = 0.0021\n'
         'ridge_height = 0.0\n'
         'ridge_frequency = 0.0012\n'
         'hills_fade_start = 14.0\n'
         'hills_fade_length = 110.0\n'
         'max_terrain_slope_deg = 32.0\n'
-        'road_ditch_depth = 0.35\n'
-        'detail_height = 0.35\n'
+        'road_ditch_depth = 0.12\n'
+        'detail_height = 0.12\n'
         'embankment_slope_deg = 18.0\n'
-        'embankment_min_width = 5.0\n'
+        'embankment_min_width = 18.0\n'
         'embankment_max_width = 42.0\n'
-        'road_feature_height = 0.5\n'
+        'road_feature_height = 0.0\n'
         'road_feature_spacing = 520.0\n'
-        'bumps_amplitude = 0.05\n'
+        'bumps_amplitude = 0.0\n'
         'bumps_wavelength = 13.0\n'
-        'bumps_roughness = 0.012\n'
+        'bumps_roughness = 0.0\n'
         'bumps_cross = 0.0\n'
         'stage_scene = "res://scenes/rally_stage_openworld.tscn"\n'
         'use_baked_props = false\n'
         'procedural_scenery = true\n'
-        'scenery_density = 0.75\n'
+        'scenery_density = 1.25\n'
         'spawn_route_markers = false\n'
         'spawn_edge_posts = false\n'
         'checkpoint_interval = 0.0\n'
@@ -734,8 +831,12 @@ def emit_scenery_config():
         "%.1f, %.1f, %.1f" % (x, z, r) for x, z, r, _ in BIOME_SPOTS)
     zones = "PackedInt32Array(%s)" % ", ".join(str(z) for _, _, _, z in BIOME_SPOTS)
     biome_arr = ", ".join('ExtResource("%s")' % b for b in biomes)
+    header = '[gd_resource type="Resource" script_class="RallySceneryConfig" format=3]'
+    existing_uid = read_uid(SCENERY_PATH)
+    if existing_uid:
+        header += ' uid="%s"' % existing_uid
     text = (
-        '[gd_resource type="Resource" script_class="RallySceneryConfig" format=3]\n\n'
+        header + '\n\n'
         + "\n".join(ext)
         + "\n\n[resource]\n"
         'script = ExtResource("1_scenery")\n'
@@ -764,6 +865,70 @@ def emit_scenery_config():
     with open(SCENERY_PATH, "w", encoding="utf-8") as handle:
         handle.write(text)
     print("конфиг обстановки: %s (пятен: %d)" % (SCENERY_PATH, len(BIOME_SPOTS)))
+
+
+# Подкраска земли по зонам — как в data/biomes/*.tres (ground_tint/strength).
+BIOME_TINTS = {
+    1: (0.95, 0.80, 0.58, 0.50),   # heath
+    4: (1.00, 0.88, 0.60, 0.60),   # arable
+    5: (0.90, 0.88, 0.78, 0.45),   # village
+    6: (0.85, 0.84, 0.80, 0.40),   # town
+}
+
+SCENE_PATH = os.path.join(ROOT, "scenes", "rally_stage_openworld.tscn")
+BIOME_MAP_SIZE = 128
+BIOME_MAP_EXTENT = 6400.0
+
+
+def biome_zone_at(x, z):
+    """Тот же выбор зоны, что RallySceneryConfig.biome_zone_at: ближайшее
+    пятно по весу (1 − d/radius); вне пятен — fallback (-1)."""
+    best_zone, best_weight = -1, 0.0
+    for sx, sz, r, zone in BIOME_SPOTS:
+        d = math.hypot(x - sx, z - sz)
+        if d >= r:
+            continue
+        weight = 1.0 - d / max(1.0, r)
+        if weight > best_weight:
+            best_weight = weight
+            best_zone = zone
+    return best_zone
+
+
+def bake_scene_biome_map(scene_path=SCENE_PATH):
+    """Перезапекает карту биомов 128×128 в сцене открытого мира.
+
+    Материал земли сцены хранит снимок карты биомов; рантайм обновляет
+    параметр из пятен обстановки (см. RallyStage._make_ground_material),
+    а этот снимок нужен, чтобы запечённый вид сцены не расходился с игрой.
+    """
+    step = BIOME_MAP_EXTENT / float(BIOME_MAP_SIZE - 1)
+    half = BIOME_MAP_EXTENT * 0.5
+    bytes_out = []
+    for py in range(BIOME_MAP_SIZE):
+        z = -half + float(py) * step
+        for px in range(BIOME_MAP_SIZE):
+            x = -half + float(px) * step
+            zone = biome_zone_at(x, z)
+            if zone in BIOME_TINTS:
+                r, g, b, a = BIOME_TINTS[zone]
+            else:
+                r, g, b, a = 1.0, 1.0, 1.0, 0.0
+            bytes_out += [max(0, min(255, int(round(v * 255.0)))) for v in (r, g, b, a)]
+    blob = ", ".join(str(v) for v in bytes_out)
+    with open(scene_path, "r", encoding="utf-8") as handle:
+        scene = handle.read()
+    pattern = re.compile(
+        r'(\[sub_resource type="Image" id="Image_6pkee"\]\n'
+        r'data = \{\n"data": PackedByteArray\()[^)]*(\),\n"format": "RGBA8",)')
+    match = pattern.search(scene)
+    if not match:
+        print("сцена: карта биомов не найдена, пропуск перезапекания")
+        return
+    scene = scene[:match.start()] + match.group(1) + blob + match.group(2) + scene[match.end():]
+    with open(scene_path, "w", encoding="utf-8") as handle:
+        handle.write(scene)
+    print("сцена: карта биомов перезапечена (%s)" % os.path.basename(scene_path))
 
 
 if __name__ == "__main__":
