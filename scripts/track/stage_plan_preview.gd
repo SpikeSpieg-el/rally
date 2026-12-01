@@ -132,8 +132,7 @@ static func export_for_track(
 ) -> String:
 	if track == null:
 		return ""
-	var raw_curve: Variant = track.get("road_curve")
-	if not (raw_curve is Curve3D):
+	if _track_curves(track).is_empty():
 		return ""
 	var target_path: String = explicit_out_path
 	if target_path.is_empty():
@@ -154,26 +153,50 @@ static func export_for_track(
 	return target_path
 
 
+## Все осевые линии трассы: основная + сеть дополнительных (открытый мир).
+static func _track_curves(track: Resource) -> Array[Curve3D]:
+	var curves: Array[Curve3D] = []
+	if track == null:
+		return curves
+	var raw_curve: Variant = track.get("road_curve")
+	if raw_curve is Curve3D and (raw_curve as Curve3D).point_count >= 2:
+		curves.append(raw_curve as Curve3D)
+	var raw_extra: Variant = track.get("extra_road_curves")
+	if raw_extra is Array:
+		for entry in (raw_extra as Array):
+			if entry is Curve3D and (entry as Curve3D).point_count >= 2:
+				curves.append(entry as Curve3D)
+	return curves
+
+
 static func render_image(track: Resource, width_px: int = DEFAULT_WIDTH_PX) -> Image:
 	if track == null:
 		return null
-	var raw_curve: Variant = track.get("road_curve")
-	if not (raw_curve is Curve3D):
+	var curves: Array[Curve3D] = _track_curves(track)
+	if curves.is_empty():
 		return null
-	var road_curve: Curve3D = raw_curve as Curve3D
-	if road_curve.point_count < 2:
-		return null
-	var total_len: float = road_curve.get_baked_length()
+	var road_curve: Curve3D = curves[0]
+	var total_len: float = 0.0
+	for curve in curves:
+		total_len += curve.get_baked_length()
 	if total_len <= 1.0:
 		return null
 
-	var step: float = maxf(2.0, total_len / 2000.0) if total_len > 4000.0 else 2.0
-	var count: int = clampi(int(ceil(total_len / step)) + 1, 2, 2400)
+	# Каждая дорога сети — своя ломаная; бюджет точек делится по длине.
+	var pts_list: Array = []
 	var pts := PackedVector3Array()
-	pts.resize(count)
-	for i in range(count):
-		var dist: float = total_len * float(i) / float(count - 1)
-		pts[i] = road_curve.sample_baked(dist)
+	for curve in curves:
+		var curve_len: float = curve.get_baked_length()
+		var step: float = maxf(2.0, curve_len / 2000.0) if curve_len > 4000.0 else 2.0
+		var count: int = clampi(int(ceil(curve_len / step)) + 1, 2, 2400)
+		var curve_pts := PackedVector3Array()
+		curve_pts.resize(count)
+		for i in range(count):
+			var dist: float = curve_len * float(i) / float(count - 1)
+			curve_pts[i] = curve.sample_baked(dist)
+		pts_list.append(curve_pts)
+		for p in curve_pts:
+			pts.append(p)
 
 	var river_pts := PackedVector3Array()
 	var river_width: float = 14.0
@@ -238,14 +261,26 @@ static func render_image(track: Resource, width_px: int = DEFAULT_WIDTH_PX) -> I
 			var ap1: Vector2 = _to_px(river_pts[i + 1], min_x, min_z, origin_x, origin_y, scale)
 			_draw_line(img, ap0, ap1, axis_w * 0.5, RIVER_AXIS_COLOR)
 
-	# 2. Дорога, раскрашенная по высоте.
+	# 2. Дороги сети, раскрашенные по высоте (каждая — своя ломаная).
 	var route_px := PackedVector2Array()
-	route_px.resize(pts.size())
-	for i in range(pts.size()):
-		route_px[i] = _to_px(pts[i], min_x, min_z, origin_x, origin_y, scale)
-	for i in range(pts.size() - 1):
-		var t: float = (pts[i].y - low_h) / elev_span if elev_span > 0.5 else 0.35
-		_draw_line(img, route_px[i], route_px[i + 1], 1.5, _height_color(clampf(t, 0.0, 1.0)))
+	var first_curve_pts: PackedVector3Array = pts_list[0] as PackedVector3Array
+	var last_curve_pts: PackedVector3Array = pts_list[pts_list.size() - 1] as PackedVector3Array
+	for curve_pts_value in pts_list:
+		var curve_pts := curve_pts_value as PackedVector3Array
+		var curve_px := PackedVector2Array()
+		curve_px.resize(curve_pts.size())
+		for i in range(curve_pts.size()):
+			curve_px[i] = _to_px(curve_pts[i], min_x, min_z, origin_x, origin_y, scale)
+		for i in range(curve_pts.size() - 1):
+			var t: float = (curve_pts[i].y - low_h) / elev_span if elev_span > 0.5 else 0.35
+			_draw_line(img, curve_px[i], curve_px[i + 1], 1.5, _height_color(clampf(t, 0.0, 1.0)))
+		if route_px.is_empty():
+			route_px = curve_px.duplicate()
+	# Старт/финиш — концы первой/последней дороги сети.
+	route_px = PackedVector2Array([
+		_to_px(first_curve_pts[0], min_x, min_z, origin_x, origin_y, scale),
+		_to_px(last_curve_pts[last_curve_pts.size() - 1], min_x, min_z, origin_x, origin_y, scale),
+	])
 
 	# 3. Мосты вдоль осевой.
 	var raw_bridges: Variant = track.get("bridges")
@@ -258,7 +293,7 @@ static func render_image(track: Resource, width_px: int = DEFAULT_WIDTH_PX) -> I
 			var bridge: Resource = entry as Resource
 			if not bool(bridge.get("enabled")):
 				continue
-			var bdist: float = clampf(float(bridge.get("distance")), 0.0, total_len)
+			var bdist: float = clampf(float(bridge.get("distance")), 0.0, road_curve.get_baked_length())
 			var bpos: Vector3 = road_curve.sample_baked(bdist)
 			var bp: Vector2 = _to_px(bpos, min_x, min_z, origin_x, origin_y, scale)
 			_draw_circle_outlined(img, bp, 9.0, BRIDGE_FILL_COLOR, BRIDGE_OUTLINE_COLOR, 2.0)
@@ -275,12 +310,17 @@ static func render_image(track: Resource, width_px: int = DEFAULT_WIDTH_PX) -> I
 	var fx: float = route_px[route_px.size() - 1].x
 	var fy: float = route_px[route_px.size() - 1].y
 	var near_pts := PackedVector2Array()
-	var stride: int = maxi(1, route_px.size() / 600)
-	for i in range(0, route_px.size(), stride):
-		near_pts.append(route_px[i])
+	for curve_pts_value in pts_list:
+		var curve_pts := curve_pts_value as PackedVector3Array
+		var stride: int = maxi(1, curve_pts.size() / 600)
+		for i in range(0, curve_pts.size(), stride):
+			near_pts.append(_to_px(curve_pts[i], min_x, min_z, origin_x, origin_y, scale))
 
+	var free_roam: bool = bool(track.get("free_roam"))
 	var same_spot: bool = Vector2(sx, sy).distance_to(Vector2(fx, fy)) < 28.0
-	if same_spot:
+	if free_roam:
+		pass  # свободная езда: без стартов и финишей
+	elif same_spot:
 		_draw_circle_outlined(img, Vector2(sx, sy), 8.0, START_COLOR, BG_COLOR, 2.0)
 		_draw_circle(img, Vector2(fx, fy), 4.0, FINISH_COLOR)
 		_place_endpoint_label(img, sx, sy, "СТАРТ", START_COLOR, w, h, near_pts, -22.0, true)

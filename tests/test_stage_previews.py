@@ -32,6 +32,7 @@ EXPECTED_PREVIEWS = {
     "stage_forest2.tres": "forest2_stage_plan.png",
     "stage_mountain_100.tres": "mountain_100_stage_plan.png",
     "stage_north_arc.tres": "north_arc_stage_plan.png",
+    "stage_openworld.tres": "openworld_stage_plan.png",
     "stage_testpad.tres": "testpad_stage_plan.png",
 }
 EXCLUDED_TRACKS = ("stage_arcade.tres", "stage_dynamic.tres")
@@ -147,6 +148,7 @@ class StagePlanPlotToolTest(unittest.TestCase):
             "tools/author_england_stage.py",
             "tools/author_route.py",
             "tools/author_mountain_100.py",
+            "tools/author_openworld_village.py",
             "tools/author_testpad.py",
             "tools/make_routes.py",
         ):

@@ -449,6 +449,15 @@ def read_track(path):
     if road_match:
         road = ext.get(road_match.group(1))
 
+    # Сеть дорог открытого мира: основная + дополнительные осевые.
+    roads = [road] if road else []
+    extra_match = re.search(r'^extra_road_curves\s*=\s*Array\[Curve3D\]\(\[([^\]]*)\]\)', resource, re.M)
+    if extra_match:
+        for ext_id in re.findall(r'ExtResource\("([^"]+)"\)', extra_match.group(1)):
+            path = ext.get(ext_id)
+            if path and path not in roads:
+                roads.append(path)
+
     river = None
     river_width = 14.0
     river_sub = re.search(r'^river\s*=\s*SubResource\("([^"]+)"\)', resource, re.M)
@@ -480,8 +489,12 @@ def read_track(path):
             'name': _str_prop(block, 'display_name', sid),
         })
 
+    free_roam = _bool_prop(resource, 'free_roam', False)
+
     return {
         'road': road,
+        'roads': roads,
+        'free_roam': free_roam,
         'river': river,
         'river_width': river_width,
         'bridges': sorted(bridges, key=lambda b: b['distance']),
@@ -614,12 +627,19 @@ def build_stage_plan(track_path, out_path=None, width_px=1100):
         out_path = Path(out_path)
     ensure_previews_dir(out_path.parent)
 
-    ctrl = stage_model.load_curve(str(road_path))
-    approx_len = sum(math.dist(a[0], b[0]) for a, b in zip(ctrl, ctrl[1:]))
-    step = max(2.0, approx_len / 2400.0) if (approx_len > 6000.0 or len(ctrl) > 1500) else 2.0
-    route = stage_model.sample_curve(ctrl, step=step)
-    if len(route) < 2:
-        raise ValueError(f'слишком мало точек в {road_path}')
+    # Все дороги сети: каждая — своя ломаная (сквозной километраж не нужен).
+    routes = []
+    for path in info.get('roads') or [road_path]:
+        if not Path(path).exists():
+            raise FileNotFoundError(f'не найден файл кривой: {path}')
+        ctrl = stage_model.load_curve(str(path))
+        approx_len = sum(math.dist(a[0], b[0]) for a, b in zip(ctrl, ctrl[1:]))
+        step = max(2.0, approx_len / 2400.0) if (approx_len > 6000.0 or len(ctrl) > 1500) else 2.0
+        sampled = stage_model.sample_curve(ctrl, step=step)
+        if len(sampled) < 2:
+            raise ValueError(f'слишком мало точек в {path}')
+        routes.append(sampled)
+    route = routes[0]
     acc = _accumulated_lengths(route)
 
     river_path = info['river']
@@ -628,9 +648,9 @@ def build_stage_plan(track_path, out_path=None, width_px=1100):
         if river_path is not None and Path(river_path).exists() else []
     )
 
-    xs = [p[0] for p in route]
-    zs = [p[2] for p in route]
-    heights = [p[1] for p in route]
+    xs = [p[0] for r in routes for p in r]
+    zs = [p[2] for r in routes for p in r]
+    heights = [p[1] for r in routes for p in r]
     min_x, max_x = min(xs), max(xs)
     min_z, max_z = min(zs), max(zs)
     span_x = max(1.0, max_x - min_x)
@@ -659,11 +679,13 @@ def build_stage_plan(track_path, out_path=None, width_px=1100):
         canvas.polyline(river_pts, (186, 213, 226), width=band)
         canvas.polyline(river_pts, (96, 148, 176), width=max(1, band // 6))
 
-    # Дорога: цвет по высоте.
-    route_px = [px(p[0], p[2]) for p in route]
-    for (ax, ay), (bx, by), pt in zip(route_px, route_px[1:], route):
-        t = (pt[1] - low_h) / elev_span if elev_span > 0.5 else 0.35
-        canvas.line(ax, ay, bx, by, height_color(max(0.0, min(1.0, t))), width=3)
+    # Дороги сети: цвет по высоте, каждая — своя ломаная.
+    routes_px = [[px(p[0], p[2]) for p in r] for r in routes]
+    for r_px, r in zip(routes_px, routes):
+        for (ax, ay), (bx, by), pt in zip(r_px, r_px[1:], r):
+            t = (pt[1] - low_h) / elev_span if elev_span > 0.5 else 0.35
+            canvas.line(ax, ay, bx, by, height_color(max(0.0, min(1.0, t))), width=3)
+    route_px = routes_px[0]
 
     placed_bridge_labels = []
     for bridge in info['bridges']:
@@ -677,12 +699,16 @@ def build_stage_plan(track_path, out_path=None, width_px=1100):
         placed_bridge_labels.append((x, y + dy))
         _draw_marker_label(canvas, x, y, '%d м' % round(bridge['distance']), (28, 28, 28), w, size=13, dy=dy)
 
-    sx, sy = route_px[0]
-    fx, fy = route_px[-1]
-    step_pts = max(1, len(route_px) // 800)
-    near_pts = route_px[::step_pts]
+    sx, sy = routes_px[0][0]
+    fx, fy = routes_px[-1][-1]
+    near_pts = []
+    for r_px in routes_px:
+        step_pts = max(1, len(r_px) // 800)
+        near_pts.extend(r_px[::step_pts])
     same_spot = math.hypot(fx - sx, fy - sy) < 28.0
-    if same_spot:
+    if info.get('free_roam'):
+        pass  # свободная езда: без стартов и финишей, просто ездить
+    elif same_spot:
         canvas.circle(sx, sy, 8, (32, 122, 52), outline_color=(243, 241, 236), outline_width=2)
         canvas.circle(fx, fy, 4, (150, 40, 34))
         _place_endpoint_label(canvas, sx, sy, 'СТАРТ', (32, 122, 52), w, h, near_pts, prefer_dy=-22)
@@ -722,8 +748,9 @@ def build_stage_plan(track_path, out_path=None, width_px=1100):
             canvas.text(pad_x + bar_len + 36, bar_y - 20, note, (90, 100, 110), size=13)
 
     canvas.save(out_path)
+    total_len = sum(_accumulated_lengths(r)[-1] for r in routes)
     print('%s: %d×%d px, %.0f м дороги, %.0f–%.0f м' %
-          (out_path, w, h, acc[-1], low_h, low_h + elev_span))
+          (out_path, w, h, total_len, low_h, low_h + elev_span))
     if river:
         print('река: %d точек осевой линии, мостов %d' % (len(river), len(info['bridges'])))
     return out_path

@@ -1,0 +1,94 @@
+[gd_resource type="Resource" script_class="RallyTrackConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/rally_track_config.gd" id="1_script"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_route.tres" id="2_curve"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_main_w.tres" id="3_main_w"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_long_01.tres" id="4_long_01"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_long_02.tres" id="5_long_02"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_long_03.tres" id="6_long_03"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_long_04.tres" id="7_long_04"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_long_05.tres" id="8_long_05"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_long_06.tres" id="9_long_06"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_long_07.tres" id="10_long_07"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_long_08.tres" id="11_long_08"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_cross_01.tres" id="12_cross_01"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_cross_02.tres" id="13_cross_02"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_cross_03.tres" id="14_cross_03"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_cross_04.tres" id="15_cross_04"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_cross_05.tres" id="16_cross_05"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_ring.tres" id="17_ring"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_out_n.tres" id="18_out_n"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_out_s.tres" id="19_out_s"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_out_e.tres" id="20_out_e"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_out_w.tres" id="21_out_w"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_out_ne.tres" id="22_out_ne"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_road_out_sw.tres" id="23_out_sw"]
+
+[resource]
+script = ExtResource("1_script")
+id = "openworld"
+display_name = "ПРОСЁЛОЧНАЯ"
+description = "Открытый мир за городом: посёлок с сеткой улиц (главная, 13 улиц, кольцевая) и выезды в поля — суммарно ~43 км дорог. Свободная езда без таймера, стартов и финиша — просто ездите, съезжайте с дороги на поля. Точки интереса ставятся руками в узле ManualProps сцены rally_stage_openworld."
+surface_name = "Гравий"
+difficulty = 2
+target_time = 600.0
+road_curve = ExtResource("2_curve")
+extra_road_curves = Array[Curve3D]([ExtResource("3_main_w"), ExtResource("4_long_01"), ExtResource("5_long_02"), ExtResource("6_long_03"), ExtResource("7_long_04"), ExtResource("8_long_05"), ExtResource("9_long_06"), ExtResource("10_long_07"), ExtResource("11_long_08"), ExtResource("12_cross_01"), ExtResource("13_cross_02"), ExtResource("14_cross_03"), ExtResource("15_cross_04"), ExtResource("16_cross_05"), ExtResource("17_ring"), ExtResource("18_out_n"), ExtResource("19_out_s"), ExtResource("20_out_e"), ExtResource("21_out_w"), ExtResource("22_out_ne"), ExtResource("23_out_sw")])
+road_half_width = 5.0
+road_shoulder = 2.0
+road_step = 2.0
+road_camber = 0.05
+offroad_grip = 0.85
+stream_world = true
+free_roam = true
+terrain_margin = 160.0
+terrain_cell = 3.0
+terrain_seed = 31415
+hills_height = 10.0
+hills_frequency = 0.0025
+ridge_height = 4.0
+ridge_frequency = 0.0012
+hills_fade_start = 12.0
+hills_fade_length = 80.0
+max_terrain_slope_deg = 35.0
+road_ditch_depth = 0.4
+detail_height = 0.4
+embankment_slope_deg = 18.0
+embankment_min_width = 5.0
+embankment_max_width = 45.0
+road_feature_height = 0.8
+road_feature_spacing = 500.0
+bumps_amplitude = 0.04
+bumps_wavelength = 14.0
+bumps_roughness = 0.01
+bumps_cross = 0.0
+stage_scene = "res://scenes/rally_stage_openworld.tscn"
+use_baked_props = false
+procedural_scenery = true
+scenery_density = 0.7
+spawn_route_markers = false
+spawn_edge_posts = false
+checkpoint_interval = 0.0
+spawn_checkpoints = false
+ground_color = Color(0.35, 0.48, 0.22, 1)
+ground_color_2 = Color(0.45, 0.52, 0.28, 1)
+rock_color = Color(0.38, 0.38, 0.36, 1)
+road_color = Color(0.42, 0.35, 0.24, 1)
+road_color_2 = Color(0.52, 0.44, 0.32, 1)
+shoulder_color = Color(0.4, 0.34, 0.24, 1)
+sky_top_color = Color(0.25, 0.5, 0.85, 1)
+sky_horizon_color = Color(0.75, 0.84, 0.92, 1)
+fog_color = Color(0.75, 0.83, 0.9, 1)
+fog_near = 120.0
+fog_far = 700.0
+night_mode = false
+sun_color = Color(1, 0.97, 0.88, 1)
+ambient_color = Color(0.6, 0.66, 0.75, 1)
+ambient_energy = 0.55
+exposure = 1.05
+fog_density = 0.0008
+volumetric_fog = false
+sun_energy = 1.35
+sun_pitch = -38.0
+sun_yaw = 40.0
+grip_scale = 1.0

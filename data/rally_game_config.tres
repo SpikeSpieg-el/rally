@@ -32,6 +32,7 @@
 [ext_resource type="Resource" uid="uid://c8b7i5ermx2n6" path="res://data/setups/subaru/subaru_tarmac.tres" id="subaru4"]
 [ext_resource type="Resource" uid="uid://10a20jhn4xcx" path="res://data/setups/subaru/subaru_gravel_spec.tres" id="subaru5"]
 [ext_resource type="Resource" uid="uid://e6i06gtccpoj" path="res://data/tracks/stage_testpad.tres" id="testpad"]
+[ext_resource type="Resource" path="res://data/tracks/stage_openworld.tres" id="openworld"]
 [ext_resource type="Resource" uid="uid://bvq3n8wmxs1ka" path="res://data/vehicles/mitsubishi.tres" id="v1"]
 [ext_resource type="Resource" uid="uid://c8lywpq4nr3vd" path="res://data/vehicles/subaru.tres" id="v2"]
 [ext_resource type="Resource" uid="uid://ch3wx22kun04j" path="res://data/vehicles/golf.tres" id="v3"]
@@ -47,7 +48,7 @@
 script = ExtResource("1_script")
 title = "RALLY"
 subtitle = "7 ПОГОД • 4 ХАРАКТЕРА ТРАССЫ • 3 МАШИНЫ"
-tracks = Array[Resource]([ExtResource("2_t"), ExtResource("4_t"), ExtResource("5_t"), ExtResource("mountain100"), ExtResource("england"), ExtResource("arcade"), ExtResource("testpad")])
+tracks = Array[Resource]([ExtResource("2_t"), ExtResource("4_t"), ExtResource("5_t"), ExtResource("mountain100"), ExtResource("england"), ExtResource("arcade"), ExtResource("testpad"), ExtResource("openworld")])
 vehicles = Array[Resource]([ExtResource("v1"), ExtResource("v2"), ExtResource("v3")])
 all_setups = Array[Resource]([ExtResource("6_setup"), ExtResource("7_setup"), ExtResource("8_setup"), ExtResource("engine_rallycross"), ExtResource("engine_classic"), ExtResource("engine_sprint"), ExtResource("engine_endurance"), ExtResource("engine_hillclimb"), ExtResource("engine_snow"), ExtResource("engine_club"), ExtResource("subaru1"), ExtResource("subaru2"), ExtResource("subaru3"), ExtResource("subaru4"), ExtResource("subaru5"), ExtResource("golf1"), ExtResource("golf2"), ExtResource("golf3"), ExtResource("golf4"), ExtResource("golf5")])
 weather_presets = Array[Resource]([ExtResource("w1"), ExtResource("w2"), ExtResource("w3"), ExtResource("w4"), ExtResource("w5"), ExtResource("w6"), ExtResource("w7")])

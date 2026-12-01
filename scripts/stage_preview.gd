@@ -46,6 +46,8 @@ var track: TrackConfigType = null
 var weather: WeatherType = null
 var profile: ProfileType = null
 var _points: PackedVector2Array = PackedVector2Array()
+## Все дороги сети (открытый мир): каждая — своя ломаная.
+var _routes: Array = []
 var _checkpoints: PackedVector2Array = PackedVector2Array()
 var _heights := PackedFloat32Array()
 var _length: float = 0.0
@@ -75,6 +77,7 @@ func set_track(new_track: TrackConfigType) -> void:
 	track = new_track
 	if track == null:
 		_points = PackedVector2Array()
+		_routes.clear()
 		_checkpoints = PackedVector2Array()
 		_heights.clear()
 		_length = 0.0
@@ -90,7 +93,7 @@ func set_track(new_track: TrackConfigType) -> void:
 		if _generating and key == _generating_key:
 			# Уже плетём ровно эту трассу: второй await не нужен.
 			return
-		if track.get_metadata_curve() != null:
+		if not track.get_metadata_curves().is_empty():
 			_built_key = key
 			_generating = false
 			_rebuild(true)
@@ -140,37 +143,47 @@ func _track_key(source: TrackConfigType) -> String:
 
 
 ## force_build: процедурную трассу строим по-настоящему (тяжело, но один раз);
-## обычную — берём как есть. Метаданным без сборки хватает get_metadata_curve().
+## обычную — берём как есть. Метаданным без сборки хватает get_metadata_curves().
 func _rebuild(force_build: bool) -> void:
 	_points = PackedVector2Array()
+	_routes.clear()
 	_checkpoints = PackedVector2Array()
 	_heights.clear()
 	_length = 0.0
 	if track == null:
 		return
-	var curve: Curve3D = track.get_effective_curve() if force_build else track.get_metadata_curve()
-	if curve == null:
+	var curves: Array[Curve3D] = track.get_effective_curves() if force_build else track.get_metadata_curves()
+	if curves.is_empty():
 		return
-	_length = curve.get_baked_length()
+	for curve in curves:
+		_length += curve.get_baked_length()
 	# The menu card cannot show hundreds of thousands of sub-pixel segments.
-	var count: int = clampi(ceili(_length / 2.0) + 1, 2, 2200)
-	for i in range(count):
-		var p: Vector3 = curve.sample_baked(_length * float(i) / float(count - 1))
-		_points.append(Vector2(p.x, p.z))
-	_build_height_tape(curve)
-	if track.checkpoint_interval > 0.0 and _length > 0.0:
+	# Бюджет точек делится по длине дорог сети.
+	for curve in curves:
+		var curve_len: float = curve.get_baked_length()
+		var count: int = clampi(ceili(curve_len / 2.0) + 1, 2, 2200)
+		var route := PackedVector2Array()
+		for i in range(count):
+			var p: Vector3 = curve.sample_baked(curve_len * float(i) / float(count - 1))
+			route.append(Vector2(p.x, p.z))
+		_routes.append(route)
+		for p in route:
+			_points.append(p)
+		_build_height_tape(curve)
+	# КПП — только по основной дороге (у сети километраж сквозной).
+	var primary: Curve3D = curves[0]
+	var primary_len: float = primary.get_baked_length()
+	if track.checkpoint_interval > 0.0 and primary_len > 0.0:
 		var d: float = track.checkpoint_interval
-		while d < _length - 40.0:
-			# Отдельное имя от p выше: та объявлена в соседнем блоке, и повтор
-			# даёт CONFUSABLE_LOCAL_DECLARATION.
-			var mark: Vector3 = curve.sample_baked(d)
+		while d < primary_len - 40.0:
+			var mark: Vector3 = primary.sample_baked(d)
 			_checkpoints.append(Vector2(mark.x, mark.z))
 			d += track.checkpoint_interval
 
 
 ## Лента профиля: высота осевой линии через каждые ~50 м.
+## Вызывается по разу на дорогу сети; _heights очищает вызывающий код.
 func _build_height_tape(curve: Curve3D) -> void:
-	_heights.clear()
 	var length: float = curve.get_baked_length()
 	if length <= 1.0:
 		return
@@ -219,23 +232,34 @@ func _draw() -> void:
 		usable.position.x + usable.size.x * 0.5 - (min_x - pad + span_x * 0.5) * map_scale,
 		usable.position.y + usable.size.y * 0.5 - (min_z - pad + span_z * 0.5) * map_scale
 	)
-	var screen := PackedVector2Array()
-	for p in _points:
-		screen.append(Vector2(p.x * map_scale + offset.x, p.y * map_scale + offset.y))
-
-	draw_polyline(screen, road_color.darkened(road_outline_darken), road_line_width + road_outline_extra, true)
-	draw_polyline(screen, road_color, road_line_width, true)
+	var screens: Array = []
+	for route_value in _routes:
+		var route := route_value as PackedVector2Array
+		var screen := PackedVector2Array()
+		if route != null:
+			for p in route:
+				screen.append(Vector2(p.x * map_scale + offset.x, p.y * map_scale + offset.y))
+		screens.append(screen)
+	for screen_value in screens:
+		var screen := screen_value as PackedVector2Array
+		if screen != null and screen.size() >= 2:
+			draw_polyline(screen, road_color.darkened(road_outline_darken), road_line_width + road_outline_extra, true)
+			draw_polyline(screen, road_color, road_line_width, true)
 
 	for cp in _checkpoints:
 		var point := Vector2(cp.x * map_scale + offset.x, cp.y * map_scale + offset.y)
 		var half: float = checkpoint_size * 0.5
 		draw_rect(Rect2(point.x - half, point.y - half, checkpoint_size, checkpoint_size), checkpoint_color, true)
 
-	var start: Vector2 = screen[0]
-	var finish: Vector2 = screen[screen.size() - 1]
-	draw_circle(start, start_finish_radius, start_color)
-	draw_circle(finish, start_finish_radius, accent_color)
-	_draw_text(Vector2(margin, margin - 12.0), "СТАРТ / ФИНИШ")
+	var free_roam: bool = track != null and track.free_roam
+	if not free_roam:
+		var first_screen: PackedVector2Array = screens[0] as PackedVector2Array if not screens.is_empty() else PackedVector2Array()
+		var last_screen: PackedVector2Array = screens[screens.size() - 1] as PackedVector2Array if not screens.is_empty() else PackedVector2Array()
+		var start: Vector2 = first_screen[0] if first_screen.size() >= 1 else Vector2.ZERO
+		var finish: Vector2 = last_screen[last_screen.size() - 1] if last_screen.size() >= 1 else Vector2.ZERO
+		draw_circle(start, start_finish_radius, start_color)
+		draw_circle(finish, start_finish_radius, accent_color)
+		_draw_text(Vector2(margin, margin - 12.0), "СТАРТ / ФИНИШ")
 	if profile_tape_height > 0.0:
 		_draw_height_tape(Rect2(margin, size.y - profile_tape_height - 24.0,
 			maxf(40.0, size.x - margin * 2.0), profile_tape_height))
