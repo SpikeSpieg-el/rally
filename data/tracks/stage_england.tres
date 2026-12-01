@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="RallyTrackConfig" format=3 uid="uid://cdhbkw801qc7"]
 
+[ext_resource type="Script" uid="uid://de4o0lhumtdtw" path="res://scripts/data/rally_terrain_patch.gd" id="7_oglg5"]
 [ext_resource type="Script" uid="uid://dhqqnoi54ek8o" path="res://scripts/data/rally_bridge_placement.gd" id="bridge"]
 [ext_resource type="Curve3D" uid="uid://fkvjdvnta4xy" path="res://data/tracks/stage_england_route.tres" id="curve"]
 [ext_resource type="Script" uid="uid://bwta8q1g4uui6" path="res://scripts/data/rally_river_config.gd" id="river"]
