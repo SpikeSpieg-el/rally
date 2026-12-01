@@ -46,6 +46,9 @@ var _apply_box: HBoxContainer = null
 var _apply_button: Button = null
 var _apply_full_button: Button = null
 var _ops_box: GridContainer = null
+var _road_picker: OptionButton
+var _road_picker_hash: int = 0
+var _free_roam: CheckBox
 var _dragging_index: int = -1
 var _hint_text := ""
 var _last_refresh_hash := 0
@@ -102,6 +105,31 @@ func _build() -> void:
 	_add_op_button("Пропсы вниз", "Посадить расставленные объекты StudioProps на землю", _on_snap_props)
 	_add_op_button("Очистить лес", "Удалить все объекты из узла StudioProps (с поддержкой Ctrl+Z)", _on_clear_props)
 	_add_op_button("К началу", "Направить камеру к старту спецучастка", _on_focus_start)
+
+	_road_picker = OptionButton.new()
+	_road_picker.tooltip_text = "Выбрать любую дорогу сети или русло реки для правки во вьюпорте"
+	_road_picker.item_selected.connect(_on_road_selected)
+	add_child(_road_picker)
+	_free_roam = CheckBox.new()
+	_free_roam.text = "Открытый мир — без финиша и КПП"
+	_free_roam.toggled.connect(_on_free_roam)
+	add_child(_free_roam)
+	_add_op_button("Новая ветка", "Новая дорога от выбранного километража; далее двигайте и добавляйте точки", _on_add_road)
+	_add_op_button("Ландшафт", "Все локальные правки земли и озёра в инспекторе ресурса карты", _on_inspect_landscape)
+	_add_op_button("Обстановка", "Пространственные биомы: поля, леса, поселения и плотность наполнения", _on_inspect_scenery)
+	for prop in ["terrain_brush_radius", "terrain_brush_strength"]:
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		label.text = "Радиус земли" if prop == "terrain_brush_radius" else "Сила земли"
+		row.add_child(label)
+		var spin := SpinBox.new()
+		spin.min_value = 4.0 if prop == "terrain_brush_radius" else 0.1
+		spin.max_value = 300.0 if prop == "terrain_brush_radius" else 20.0
+		spin.step = 1.0 if prop == "terrain_brush_radius" else 0.1
+		spin.value = _studio.settings.terrain_brush_radius if prop == "terrain_brush_radius" else _studio.settings.terrain_brush_strength
+		spin.value_changed.connect(_on_terrain_setting.bind(prop))
+		row.add_child(spin)
+		add_child(row)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -189,6 +217,7 @@ func refresh() -> void:
 	var target = _resource()
 	var ready_now: bool = target != null
 	var has_stage: bool = ready_now and _studio.stage != null
+	_refresh_world_controls(target)
 	if _hint != null:
 		var wanted := "Откройте сцену этапа RallyStage — правки пишутся в её ресурс трассы."
 		if ready_now:
@@ -334,3 +363,61 @@ func _on_clear_props() -> void:
 func _on_focus_start() -> void:
 	if _studio != null:
 		_studio.focus_distance(0.0)
+
+
+func _refresh_world_controls(target: Resource) -> void:
+	if _road_picker == null:
+		return
+	_road_picker.disabled = target == null
+	_free_roam.disabled = target == null
+	if target == null:
+		return
+	_free_roam.set_pressed_no_signal(target.free_roam)
+	var roads: Array = target.get_effective_curves()
+	var items: Array = [target.get_instance_id()]
+	for road in roads:
+		items.append(road.get_instance_id())
+	items.append(target.river)
+	var wanted: int = hash(items)
+	if wanted != _road_picker_hash:
+		_road_picker_hash = wanted
+		_road_picker.clear()
+		for i in range(roads.size()):
+			var road: Curve3D = roads[i]
+			var title: String = road.resource_path.get_file().get_basename().trim_prefix("stage_openworld_")
+			if title.is_empty():
+				title = road.resource_name if not road.resource_name.is_empty() else "Новая дорога"
+			_road_picker.add_item("%d · %s" % [i + 1, title])
+		if target.river != null and target.river.water_curve != null:
+			_road_picker.add_item("РЕКА · русло / уровень воды")
+	if _studio.selected_road_index < _road_picker.item_count:
+		_road_picker.select(_studio.selected_road_index)
+
+
+func _on_road_selected(index: int) -> void:
+	_studio.select_road(index)
+
+
+func _on_free_roam(value: bool) -> void:
+	_studio.set_free_roam(value)
+
+
+func _on_add_road() -> void:
+	_studio.add_road_branch()
+
+
+func _on_inspect_landscape() -> void:
+	if _studio.track != null:
+		_studio.host.get_editor_interface().edit_resource(_studio.track)
+
+
+func _on_inspect_scenery() -> void:
+	if _studio.stage != null:
+		_studio.host.get_editor_interface().edit_resource(_studio.stage.s_scenery())
+
+
+func _on_terrain_setting(value: float, property: String) -> void:
+	if property == "terrain_brush_radius":
+		_studio.settings.terrain_brush_radius = value
+	else:
+		_studio.settings.terrain_brush_strength = value

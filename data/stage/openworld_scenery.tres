@@ -13,19 +13,21 @@
 [resource]
 script = ExtResource("1_scenery")
 sample_step = 9.0
-attempts_per_step = 2
+attempts_per_step = 6
 success_chance = 0.72
-density_multiplier = 4.0
+density_multiplier = 6.0
 min_offset_plain = 5.0
-max_offset = 85.0
+max_offset = 360.0
 roadside_prop_chance = 0.12
 forest_in_all_zones = false
-cluster_floor = 0.3
+cluster_floor = 0.65
+tree_spacing_scale = 0.72
 biome_length = 500.0
 biomes = Array[ExtResource("biome_type")]([ExtResource("forest"), ExtResource("heath"), ExtResource("meadow"), ExtResource("roadside"), ExtResource("arable"), ExtResource("village"), ExtResource("town")])
 spatial_biomes = true
-biome_spots = PackedVector3Array(-30.0, -12.0, 300.0, 330.0, -236.0, 150.0, 1064.0, 774.0, 130.0, -1010.0, -800.0, 120.0, 1750.0, -1480.0, 215.0, -1500.0, 1300.0, 240.0, 1950.0, 360.0, 175.0, -400.0, 1560.0, 145.0, -820.0, -1650.0, 460.0, 1050.0, 1420.0, 380.0, 1520.0, 1180.0, 470.0, -620.0, -900.0, 380.0, -1900.0, 320.0, 500.0, 700.0, -700.0, 380.0)
-biome_spot_zones = PackedInt32Array(6, 6, 6, 6, 5, 5, 5, 5, 0, 0, 1, 2, 4, 4)
+world_forest = true
+biome_spots = PackedVector3Array(-30.0, -12.0, 300.0, 330.0, -236.0, 150.0, 1064.0, 774.0, 130.0, -1010.0, -800.0, 120.0, 1750.0, -1480.0, 215.0, -1500.0, 1300.0, 240.0, 1950.0, 360.0, 175.0, -400.0, 1560.0, 145.0, -820.0, -1650.0, 460.0, 1050.0, 1420.0, 540.0, -1700.0, -200.0, 580.0, 700.0, -1150.0, 520.0, 1750.0, 150.0, 430.0, -300.0, 950.0, 420.0, 1520.0, 1180.0, 470.0, -620.0, -900.0, 380.0, -1900.0, 320.0, 500.0, 700.0, -700.0, 380.0)
+biome_spot_zones = PackedInt32Array(6, 6, 6, 6, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 1, 2, 4, 4)
 ground_cover_density = 2.4
 extra_grass_density = 2.0
 ground_cover_attempts_per_step = 10

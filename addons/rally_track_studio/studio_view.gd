@@ -101,7 +101,7 @@ func draw_all(overlay: Control, studio, camera: Camera3D, settings: SettingsType
 		_draw_warning_markers(studio)
 	if studio.mode == Modes.Mode.ROUTE:
 		_draw_handles(studio)
-	if in_props and studio.hover_brush_valid:
+	if (in_props or studio.mode == Modes.Mode.TERRAIN) and studio.hover_brush_valid:
 		_draw_brush(studio)
 	if studio.mode == Modes.Mode.ROUTE and studio.hover_new_valid:
 		_draw_new_point(studio)
@@ -402,7 +402,7 @@ func _draw_sections(studio, points: PackedVector3Array, visible: PackedByteArray
 		var section: Resource = sections[i]
 		if section == null:
 			continue
-		var distance := float(section.get("start_distance"))
+		var distance := float(section.get("start_distance")) - studio.road_distance_offset()
 		if distance < 0.0 or distance > studio.length:
 			continue
 		var index := _index_for_distance(studio, distance)
@@ -578,7 +578,7 @@ func _draw_selection(studio) -> void:
 
 
 func _draw_brush(studio) -> void:
-	var radius: float = maxf(1.0, studio.settings.brush_radius)
+	var radius: float = studio.settings.terrain_brush_radius if studio.mode == Modes.Mode.TERRAIN else maxf(1.0, studio.settings.brush_radius)
 	var center: Vector3 = studio.hover_brush
 	var cam_right: Vector3 = _camera.global_transform.basis.x
 	var side := Vector3(cam_right.x, 0.0, cam_right.z)
@@ -594,6 +594,9 @@ func _draw_brush(studio) -> void:
 	var color: Color = _st.danger_color if erasing else _st.hover_color
 	_overlay.draw_arc(at, pixels, 0.0, TAU, 36, _with_alpha(color, 0.85), 1.6, true)
 	_overlay.draw_circle(at, 2.5, color)
+	if studio.mode == Modes.Mode.TERRAIN:
+		_text(at + Vector2(12.0, -12.0), "Земля · %.0f м · ±%.1f м" % [radius, studio.settings.terrain_brush_strength], _st.text_color, _small_size())
+		return
 	var prop_label := ""
 	var props_list: Array = studio.brush_props()
 	if not props_list.is_empty():
@@ -864,6 +867,8 @@ func _draw_hud(studio) -> void:
 
 func _mode_hints(studio) -> PackedStringArray:
 	var current: int = int(studio.mode)
+	if current == Modes.Mode.TERRAIN:
+		return _st.hints_terrain
 	if current == Modes.Mode.ROAD:
 		return _st.hints_road
 	if current == Modes.Mode.PROPS:

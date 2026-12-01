@@ -81,6 +81,7 @@ const SPARSE_STRIDE := 8
 const REGIONAL_NODE_LIMIT := 2048
 var sparse: bool = false
 var _segments: Dictionary = {}
+var _sparse_ends: Dictionary = {}
 var _far_segments: Dictionary = {}
 var _regional_nodes: Dictionary = {}
 var _regional_order: Array[Vector2i] = []
@@ -96,21 +97,21 @@ static func build_sparse_multi(curves: Array) -> RoadNetwork:
 	var net := RoadNetwork.new()
 	net.sparse = true
 	net._sample_curves(curves)
-	for i in range(0, net.samples.size() - 1, SPARSE_STRIDE):
-		var j: int = mini(i + SPARSE_STRIDE, net.samples.size() - 1)
-		if not net._same_curve(i, j):
-			continue
-		var a: Vector3 = net.samples[i]
-		var b: Vector3 = net.samples[j]
-		var mid: Vector3 = (a + b) * 0.5
-		var key := Vector2i(floori(mid.x / SPARSE_CELL), floori(mid.z / SPARSE_CELL))
-		if not net._segments.has(key):
-			net._segments[key] = []
-		net._segments[key].append(i)
-		var far_key := Vector2i(floori(mid.x / SPARSE_FAR_CELL), floori(mid.z / SPARSE_FAR_CELL))
-		if not net._far_segments.has(far_key):
-			net._far_segments[far_key] = []
-		net._far_segments[far_key].append(i)
+	# Restart the stride at each road. A global stride can straddle a curve
+	# boundary and index a kilometre-long imaginary chord through the world.
+	for road_range in net.curve_ranges:
+		for i in range(road_range.x, road_range.y, SPARSE_STRIDE):
+			var j: int = mini(i + SPARSE_STRIDE, road_range.y)
+			net._sparse_ends[i] = j
+			var mid: Vector3 = (net.samples[i] + net.samples[j]) * 0.5
+			var key := Vector2i(floori(mid.x / SPARSE_CELL), floori(mid.z / SPARSE_CELL))
+			if not net._segments.has(key):
+				net._segments[key] = []
+			net._segments[key].append(i)
+			var far_key := Vector2i(floori(mid.x / SPARSE_FAR_CELL), floori(mid.z / SPARSE_FAR_CELL))
+			if not net._far_segments.has(far_key):
+				net._far_segments[far_key] = []
+			net._far_segments[far_key].append(i)
 	return net
 
 # Each terrain worker needs its own query/regional caches. The route arrays and
@@ -127,6 +128,7 @@ func sparse_reader() -> RoadNetwork:
 	reader.curve_ranges = curve_ranges
 	reader.boundary_segments = boundary_segments
 	reader._segments = _segments
+	reader._sparse_ends = _sparse_ends
 	reader._far_segments = _far_segments
 	return reader
 
@@ -155,7 +157,10 @@ func curve_start_distance(curve_index: int) -> float:
 
 ## Оба индекса сэмплов принадлежат одной дороге (не через границу сети).
 func _same_curve(i: int, j: int) -> bool:
-	return not boundary_segments.has(i) and not boundary_segments.has(j)
+	for boundary in boundary_segments:
+		if int(boundary) >= mini(i, j) and int(boundary) < maxi(i, j):
+			return false
+	return true
 
 
 func _sparse_sample(x: float, z: float) -> Vector2:
@@ -177,7 +182,7 @@ func _sparse_sample(x: float, z: float) -> Vector2:
 				for index in _segments.get(key + Vector2i(dx, dz), []):
 					var i: int = int(index)
 					var a: Vector3 = samples[i]
-					var b: Vector3 = samples[mini(i + SPARSE_STRIDE, samples.size() - 1)]
+					var b: Vector3 = samples[int(_sparse_ends[i])]
 					var sx: float = b.x - a.x
 					var sz: float = b.z - a.z
 					var length_squared: float = sx * sx + sz * sz
@@ -200,6 +205,8 @@ func _sparse_sample(x: float, z: float) -> Vector2:
 	best_squared = INF
 	var best_along: float = 0.0
 	for i in range(maxi(0, best_index - SPARSE_STRIDE), mini(samples.size() - 1, best_index + SPARSE_STRIDE * 2)):
+		if boundary_segments.has(i):
+			continue
 		var a: Vector3 = samples[i]
 		var b: Vector3 = samples[i + 1]
 		var sx: float = b.x - a.x
@@ -232,7 +239,7 @@ func _far_bucket_nearest(key: Vector2i, x: float, z: float, current: Vector2) ->
 	for index in _far_segments.get(key, []):
 		var i: int = int(index)
 		var a: Vector3 = samples[i]
-		var b: Vector3 = samples[mini(i + SPARSE_STRIDE, samples.size() - 1)]
+		var b: Vector3 = samples[int(_sparse_ends[i])]
 		var sx: float = b.x - a.x
 		var sz: float = b.z - a.z
 		var length_squared: float = sx * sx + sz * sz

@@ -54,6 +54,7 @@ var _fx_profile_from_scene: bool = false
 const TireMarksType = preload("res://scripts/tire_marks.gd")
 const GroundShader = preload("res://shaders/forest_ground.gdshader")
 const RoadShader = preload("res://shaders/gravel_road.gdshader")
+const CountrysideTerrain = preload("res://scripts/track/countryside_terrain.gd")
 const RiverWaterShader = preload("res://shaders/river_water.gdshader")
 const RiverConfigType = preload("res://scripts/data/rally_river_config.gd")
 const RiverNetworkType = preload("res://scripts/track/river_network.gd")
@@ -989,6 +990,7 @@ func _build_world_async(fast_mode: bool = false) -> void:
 		_report_progress(0.815, "Река и мосты…")
 		await get_tree().process_frame
 	_build_river()
+	_build_lakes()
 	_spawn_bridges()
 	if has_progress:
 		_report_progress(0.82, "Ассеты, ворота и КПП…")
@@ -1138,7 +1140,12 @@ func _base_height(x: float, z: float, distance: float) -> float:
 		track.hills_fade_start + track.hills_fade_length,
 		distance
 	)
-	return network.regional_height(x, z) + _hills_at(x, z) * fade
+	var base: float = CountrysideTerrain.height_at(x, z) if track.countryside_terrain else network.regional_height(x, z)
+	base += _hills_at(x, z) * fade
+	for patch in track.terrain_patches:
+		if patch != null:
+			base = patch.apply_height(x, z, base)
+	return base
 
 
 ## Сведение «полотно ↔ рельеф»: на полотне высота ровно дорожная, вдали —
@@ -1180,7 +1187,7 @@ func _setup_bridges() -> void:
 	for placement in track.bridges:
 		if placement == null or not placement.enabled:
 			continue
-		var point: Vector3 = network.point_at(clampf(placement.distance, 0.0, network.total_length))
+		var point: Vector3 = network.point_at(_bridge_distance(placement))
 		_bridge_points.append(point)
 		_bridge_radii.append(maxf(1.0, placement.open_radius))
 		_bridge_scales.append(maxf(1.0, placement.channel_scale))
@@ -1243,7 +1250,7 @@ func _warn_bridge_clearance() -> void:
 	for placement in track.bridges:
 		if placement == null or not placement.enabled:
 			continue
-		var center: Vector3 = network.point_at(clampf(placement.distance, 0.0, network.total_length))
+		var center: Vector3 = network.point_at(_bridge_distance(placement))
 		var info: Vector3 = river_network.channel_at(center.x, center.z)
 		if info.x == INF:
 			continue
@@ -1352,7 +1359,7 @@ func _spawn_bridges() -> void:
 	for placement in track.bridges:
 		if placement == null or not placement.enabled:
 			continue
-		var distance: float = clampf(placement.distance, 0.0, network.total_length)
+		var distance: float = _bridge_distance(placement)
 		var center: Vector3 = network.point_at(distance)
 		var direction: Vector3 = network.direction_at(distance)
 		var yaw: float = atan2(-direction.z, direction.x) + deg_to_rad(placement.yaw_offset_deg)
@@ -1603,6 +1610,9 @@ func _sample_hills_cache(x: float, z: float) -> float:
 const RoadProfile = preload("res://scripts/road_profile.gd")
 
 func _surface_bumps_along(along: float) -> float:
+	# Each branch has unrelated chainage; never imprint that profile on junctions.
+	if track != null and track.free_roam:
+		return 0.0
 	var micro_scale: float = 1.0
 	var section = track.section_at(along)
 	if section != null:
@@ -2824,9 +2834,11 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 				# Проба ставится до выбора вида: вид зависит от биома, а
 				# точка посадки — от вида (его отступы).
 				var pool: Array[RallyProp] = zone_pools[zone]
+				var spatial_probe := Vector3.ZERO
 				if cfg.spatial_biomes:
 					var probe: Vector3 = center + side * ((corridor + rng.randf_range(minimum_offset, cfg.max_offset)) * side_sign) \
 						+ dir * rng.randf_range(-jitter, jitter)
+					spatial_probe = probe
 					var probe_zone: int = cfg.biome_zone_at(probe.x, probe.z, zone)
 					if probe_zone != zone:
 						pool = zone_pools[probe_zone]
@@ -2843,12 +2855,14 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 				# объектов: jitter не смешивает камни, поле и лес на границе.
 				var block_position: float = fposmod(distance, maxf(1.0, cfg.biome_length))
 				var skip_seam: bool = prop.category != RallyProp.Category.VEGETATION and not (cfg.forest_in_all_zones and prop.category == RallyProp.Category.FOREST)
-				if skip_seam and (block_position < 8.0 or block_position > maxf(1.0, cfg.biome_length) - 8.0):
+				if skip_seam and not cfg.spatial_biomes and (block_position < 8.0 or block_position > maxf(1.0, cfg.biome_length) - 8.0):
 					continue
 				var prop_index: int = pickable.find(prop)
 				var far: float = cfg.max_offset
 				if prop.max_offset > 0.0:
 					far = minf(far, prop.max_offset)
+				if cfg.world_forest and world_streamer != null and prop.category == RallyProp.Category.FOREST:
+					far = minf(far, cfg.world_forest_start - corridor)
 				# На лесной трассе не дублируем запечённые деревья у дороги.
 				var near: float = minimum_offset if prop.min_offset < 0.0 else prop.min_offset
 				near = maxf(near, cfg.road_clearance)
@@ -2859,15 +2873,22 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 					max_band = minf(far, near + 16.0)
 				var lateral: float = corridor + rng.randf_range(near, max_band)
 				var point: Vector3 = center + side * (lateral * side_sign) + dir * rng.randf_range(-jitter, jitter)
+				if cfg.spatial_biomes:
+					# Species was chosen for this exact world-space biome. Do not
+					# re-roll a different point and put a forest tree in a field.
+					point = spatial_probe
+					var probe_offset: float = absf((point - center).dot(side)) - corridor
+					if probe_offset < near or probe_offset > far:
+						continue
 				if not terrain_rect.has_point(Vector2(point.x, point.z)):
 					continue
-				if network.distance_to_road(point.x, point.z) < corridor + cfg.road_clearance:
+				if network.distance_to_road(point.x, point.z) < track.half_width_at(network.along_road(point.x, point.z)) + track.road_shoulder + cfg.road_clearance:
 					continue
 				# В воду и на береговой откос ничего не сажаем: лес стоит по берегам,
 				# а не посреди реки.
 				if river_network != null and river_network.blocks(point.x, point.z, cfg.road_clearance):
 					continue
-				if _bridge_open_at(point.x, point.z):
+				if _bridge_open_at(point.x, point.z) or _lake_blocks(point.x, point.z):
 					continue
 				var ground: float = ground_height(point.x, point.z)
 				var size: float = rng.randf_range(prop.size.x, prop.size.y)
@@ -5776,3 +5797,114 @@ func _on_quit_pressed() -> void:
 func _reload_scene() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+## Озёра используют ту же локальную правку, что и земля/коллизия/редактор.
+func _lake_blocks(x: float, z: float) -> bool:
+	for patch in track.terrain_patches:
+		if patch != null and patch.water:
+			var r := Vector2(maxf(1.0, patch.radius.x), maxf(1.0, patch.radius.y))
+			if (Vector2(x - patch.center.x, z - patch.center.z) / r).length() < 1.15:
+				return true
+	return false
+
+
+func _build_lakes() -> void:
+	if generated == null:
+		return
+	for patch in track.terrain_patches:
+		if patch == null or not patch.water:
+			continue
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var center: Vector3 = patch.center - Vector3.UP * 0.05
+		# Concentric rings, rather than one giant fan: skip triangles over a
+		# raised bank or road, so subsequent terrain edits cannot flood them.
+		for ring in range(8):
+			for segment in range(96):
+				var points: Array[Vector3] = []
+				for corner in [Vector2(ring, segment), Vector2(ring + 1, segment), Vector2(ring + 1, segment + 1), Vector2(ring, segment + 1)]:
+					var angle: float = corner.y * TAU / 96.0
+					points.append(center + Vector3(cos(angle) * patch.radius.x, 0.0, sin(angle) * patch.radius.y) * corner.x / 8.0)
+				for tri in [[0, 2, 1], [0, 3, 2]]:
+					var visible_water := true
+					for index in tri:
+						var p: Vector3 = points[index]
+						if height_at(p.x, p.z) > center.y + 0.1:
+							visible_water = false
+					if not visible_water:
+						continue
+					for index in tri:
+						surface.set_normal(Vector3.UP)
+						surface.set_uv(Vector2(points[index].x, points[index].z) / 9.0)
+						surface.add_vertex(points[index])
+		var lake := MeshInstance3D.new()
+		lake.name = "Lake"
+		lake.mesh = surface.commit()
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.045, 0.19, 0.22)
+		mat.roughness = 0.22
+		lake.material_override = mat
+		generated.add_child(lake)
+
+
+## Дальний лес принадлежит тайлу земли, не километражу дороги: можно
+## свернуть в чащу и ехать между любыми ветками, не покидая наполненный мир.
+func _spawn_world_forest(tile: Node3D, tile_size: float, stream_clock) -> void:
+	var cfg := s_scenery()
+	if not cfg.world_forest or tile.has_meta("world_forest"):
+		return
+	tile.set_meta("world_forest", true)
+	var root := Node3D.new()
+	root.name = "WorldForest"
+	tile.add_child(root)
+	root.position = -tile.position
+	var kinds: Array[RallyProp] = []
+	for id in ["fir_tree", "pine_tree", "birch_tree", "fern", "grass"]:
+		var prop: RallyProp = s_props().by_id(id)
+		if prop != null:
+			kinds.append(prop)
+	if kinds.size() < 3:
+		return
+	var buffer := SceneryBuffer.new()
+	var trunks := PackedFloat32Array()
+	var count: int = maxi(1, floori(tile_size / cfg.world_forest_spacing))
+	var spacing: float = tile_size / float(count)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3(tile.position.x, float(track.terrain_seed), tile.position.z))
+	var deadline: int = Time.get_ticks_usec() + STREAM_SLICE_USEC
+	for z in range(count):
+		for x in range(count):
+			if Time.get_ticks_usec() >= deadline:
+				await stream_clock.tick
+				if not is_instance_valid(root) or not root.is_inside_tree():
+					return
+				deadline = Time.get_ticks_usec() + STREAM_SLICE_USEC
+			var px: float = tile.position.x + (float(x) + rng.randf_range(0.2, 0.8)) * spacing
+			var pz: float = tile.position.z + (float(z) + rng.randf_range(0.2, 0.8)) * spacing
+			if cfg.biome_zone_at(px, pz, 2) != 0 or rng.randf() > 0.88:
+				continue
+			if network.distance_to_road(px, pz) < cfg.world_forest_start or _lake_blocks(px, pz):
+				continue
+			if river_network != null and river_network.blocks(px, pz, 4.0):
+				continue
+			var ground: float = world_streamer.terrain_height(px, pz)
+			var index: int = rng.randi_range(0, 2)
+			var prop: RallyProp = kinds[index]
+			var size: float = rng.randf_range(prop.size.x, prop.size.y)
+			var yaw: float = rng.randf_range(0.0, TAU)
+			var cell: int = _scenery_cell(px, pz, tile_size)
+			buffer.push(index, px, ground + prop.y_offset * size, pz, yaw, size, size, size, cell, SCENERY_CELL_SPAN)
+			if prop.has_collider():
+				trunks.append_array(PackedFloat32Array([float(index), px, ground + prop.y_offset * size, pz, yaw, size, size]))
+			for under in range(3, kinds.size()):
+				buffer.push(under, px + 1.0, ground, pz + 1.0, yaw, 1.2, 1.2, 1.2, cell, SCENERY_CELL_SPAN)
+	await _build_scenery_multimeshes(root, buffer, kinds, tile_size, 0.0, true, stream_clock)
+	if is_instance_valid(root) and root.is_inside_tree():
+		await _add_prop_colliders(root, trunks, kinds, tile_size, true, stream_clock)
+
+
+func _bridge_distance(placement: RallyBridgePlacement) -> float:
+	if placement.use_world_anchor:
+		return network.along_road(placement.world_anchor.x, placement.world_anchor.z)
+	return clampf(placement.distance, 0.0, network.total_length)

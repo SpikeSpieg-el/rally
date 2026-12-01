@@ -412,7 +412,11 @@ BIOME_SPOTS = [
     (1950.0, 360.0, 175.0, 5),     # Заречье
     (-400.0, 1560.0, 145.0, 5),    # Галкино
     (-820.0, -1650.0, 460.0, 0),   # большой лесной блок на СЗ
-    (1050.0, 1420.0, 380.0, 0),    # лесной блок на ЮВ
+    (1050.0, 1420.0, 540.0, 0),
+    (-1700.0, -200.0, 580.0, 0),  # густой западный бор
+    (700.0, -1150.0, 520.0, 0),   # северный смешанный лес
+    (1750.0, 150.0, 430.0, 0),    # восточная лесная гряда
+    (-300.0, 950.0, 420.0, 0),    # лес между рекой и полями    # лесной блок на ЮВ
     (1520.0, 1180.0, 470.0, 1),    # верещатник
     (-620.0, -900.0, 380.0, 2),    # луга Лоуэр-Суэлл
     (-1900.0, 320.0, 500.0, 4),    # пашенное плато запада
@@ -710,6 +714,8 @@ def emit_track_config(order, lengths, roads):
         'sun_yaw = 35.0\n'
         'grip_scale = 1.0\n'
     )
+    from author_openworld_landscape import apply_landscape
+    text = apply_landscape(text)
     with open(TRACK_PATH, "w", encoding="utf-8") as handle:
         handle.write(text)
     print("\nконфиг трассы: %s (секций покрытия: %d)" % (TRACK_PATH, len(subs)))
@@ -734,17 +740,19 @@ def emit_scenery_config():
         + "\n\n[resource]\n"
         'script = ExtResource("1_scenery")\n'
         'sample_step = 9.0\n'
-        'attempts_per_step = 2\n'
+        'attempts_per_step = 6\n'
         'success_chance = 0.72\n'
-        'density_multiplier = 4.0\n'
+        'density_multiplier = 6.0\n'
         'min_offset_plain = 5.0\n'
-        'max_offset = 85.0\n'
+        'max_offset = 360.0\n'
         'roadside_prop_chance = 0.12\n'
         'forest_in_all_zones = false\n'
-        'cluster_floor = 0.3\n'
+        'cluster_floor = 0.65\n'
+        'tree_spacing_scale = 0.72\n'
         'biome_length = 500.0\n'
         'biomes = Array[ExtResource("biome_type")]([' + biome_arr + '])\n'
         'spatial_biomes = true\n'
+        'world_forest = true\n'
         'biome_spots = ' + spots + '\n'
         'biome_spot_zones = ' + zones + '\n'
         'ground_cover_density = 2.4\n'

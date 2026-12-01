@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RallyRiverConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/rally_river_config.gd" id="script"]
+[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_river.tres" id="curve"]
+
+[resource]
+script = ExtResource("script")
+enabled = true
+water_curve = ExtResource("curve")
+half_width = 6.0
+bank_width = 24.0
+bed_depth = 2.4
+road_keep_zone = 7.0
+bank_rock_chance = 0.35
+bank_wall_chance = 0.0

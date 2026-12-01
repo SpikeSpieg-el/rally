@@ -315,6 +315,8 @@ func _request(centre_pos: Vector3, radius: float = LOAD_RADIUS) -> void:
 			_retired_tiles.erase(key)
 		if not tiles.has(key):
 			_pending.append({"kind": "terrain", "key": key, "priority": tile_priorities[key]})
+		elif stage.s_scenery().world_forest and not tiles[key].has_meta("world_forest"):
+			_pending.append({"kind": "forest", "key": key, "priority": float(tile_priorities[key]) + DECOR_PRIORITY_OFFSET})
 		for id in _road_index.get(key, {}):
 			_wanted_roads[id] = true
 	for id in road_priorities:
@@ -461,7 +463,7 @@ func prepare_for_restart(start_pos_local: Vector3) -> void:
 			continue
 		var next_idx := -1
 		for i in range(_pending.size()):
-			if _pending[i].kind != "decor":
+			if _pending[i].kind != "decor" and _pending[i].kind != "forest":
 				next_idx = i
 				break
 		if next_idx < 0:
@@ -540,7 +542,7 @@ func _process(delta: float) -> void:
 		# coroutine is yielding. Only one decoration job runs at a time.
 		var next := -1
 		for i in range(_pending.size()):
-			if _pending[i].kind != "decor" or not _decor_busy:
+			if (_pending[i].kind != "decor" and _pending[i].kind != "forest") or not _decor_busy:
 				next = i
 				break
 		if next >= 0:
@@ -560,6 +562,12 @@ func _run_job(index: int = 0) -> void:
 	var job: Dictionary = _pending[index]
 	_pending.remove_at(index)
 	_jobs_since_retire += 1
+	if job.kind == "forest":
+		_decor_busy = true
+		if tiles.has(job.key):
+			await stage._spawn_world_forest(tiles[job.key], TILE_SIZE, _clock)
+		_decor_busy = false
+		return
 	if job.kind == "decor":
 		_decor_busy = true
 		_decor_id = int(job.key)
@@ -659,6 +667,9 @@ func _build_tile(key: Vector2i) -> void:
 	body.add_child(collider)
 	add_child(body)
 	tiles[key] = body
+	if stage.s_scenery().world_forest:
+		_pending.append({"kind": "forest", "key": key, "priority": DECOR_PRIORITY_OFFSET})
+		_sort_pending()
 	_terrain_collider_max_usec = maxi(_terrain_collider_max_usec, Time.get_ticks_usec() - started)
 
 
