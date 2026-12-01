@@ -15,6 +15,7 @@ extends VBoxContainer
 const TITLE := "МИР ТРАССЫ"
 const MIN_LABEL_WIDTH := 104.0
 const MIN_VALUE_WIDTH := 62.0
+const Modes = preload("res://addons/rally_track_studio/studio_modes.gd")
 
 ## Таблица ползунков. Диапазоны повторяют подсказки @export_range в
 ## rally_track_config.gd — чтобы движение ползунка не выходило за допустимое.
@@ -53,6 +54,9 @@ var _free_roam: CheckBox
 var _dragging_index: int = -1
 var _hint_text := ""
 var _last_refresh_hash := 0
+## Кнопка новой дороги и раллийные операции (прячутся в открытом мире).
+var _branch_button: Button = null
+var _rally_only_buttons: Array = []
 
 
 func setup(studio) -> void:
@@ -105,10 +109,10 @@ func _build() -> void:
 	add_child(_ops_box)
 	_add_op_button("По рельефу", "Посадить точки трассы на поверхность земли (G)", _on_snap_ground)
 	_add_op_button("Уклон", "Плавно выровнять профиль высот / уклон точки (L)", _on_level_grade)
-	_add_op_button("Реверс", "Развернуть направление старта и финиша (I)", _on_reverse_route)
-	_add_op_button("Кольцо", "Замкнуть или разомкнуть кольцо трассы", _on_toggle_loop)
-	_add_op_button("Авто-КПП", "Равномерно расставить контрольные точки по длине (A)", _on_auto_cp)
-	_add_op_button("Сброс КПП", "Очистить ручные КПП и вернуться к шагу ресурса", _on_clear_cp)
+	_rally_only_buttons.append(_add_op_button("Реверс", "Развернуть направление старта и финиша (I)", _on_reverse_route))
+	_rally_only_buttons.append(_add_op_button("Кольцо", "Замкнуть или разомкнуть кольцо трассы", _on_toggle_loop))
+	_rally_only_buttons.append(_add_op_button("Авто-КПП", "Равномерно расставить контрольные точки по длине (A)", _on_auto_cp))
+	_rally_only_buttons.append(_add_op_button("Сброс КПП", "Очистить ручные КПП и вернуться к шагу ресурса", _on_clear_cp))
 	_add_op_button("Пропсы вниз", "Посадить расставленные объекты StudioProps на землю", _on_snap_props)
 	_add_op_button("Очистить лес", "Удалить все объекты из узла StudioProps (с поддержкой Ctrl+Z)", _on_clear_props)
 	_add_op_button("К началу", "Направить камеру к старту спецучастка", _on_focus_start)
@@ -121,7 +125,7 @@ func _build() -> void:
 	_free_roam.text = "Открытый мир — без финиша и КПП"
 	_free_roam.toggled.connect(_on_free_roam)
 	add_child(_free_roam)
-	_add_op_button("Новая ветка", "Новая дорога от выбранного километража; далее двигайте и добавляйте точки", _on_add_road)
+	_branch_button = _add_op_button("Новая ветка", "Новая дорога от выбранного километража; далее двигайте и добавляйте точки", _on_add_road)
 	_add_op_button("Ландшафт", "Все локальные правки земли и озёра в инспекторе ресурса карты", _on_inspect_landscape)
 	_add_op_button("Обстановка", "Пространственные биомы: поля, леса, поселения и плотность наполнения", _on_inspect_scenery)
 	for prop in ["terrain_brush_radius", "terrain_brush_strength"]:
@@ -155,7 +159,7 @@ func _build() -> void:
 		_body.add_child(_make_row(entry))
 
 
-func _add_op_button(label_text: String, tip: String, handler: Callable) -> void:
+func _add_op_button(label_text: String, tip: String, handler: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
 	btn.tooltip_text = tip
@@ -163,6 +167,7 @@ func _add_op_button(label_text: String, tip: String, handler: Callable) -> void:
 	btn.add_theme_font_size_override("font_size", 11)
 	btn.pressed.connect(handler)
 	_ops_box.add_child(btn)
+	return btn
 
 
 func _make_group_label(text: String) -> Label:
@@ -243,7 +248,7 @@ func refresh() -> void:
 		_apply_box.visible = has_stage
 	if _ops_box != null:
 		_ops_box.visible = has_stage
-	var state_items: Array = [ready_now, has_stage, _dragging_index]
+	var state_items: Array = [ready_now, has_stage, _dragging_index, int(_studio.workspace)]
 	if ready_now:
 		for i in range(_rows.size()):
 			var entry_probe: Dictionary = _rows[i]
@@ -252,6 +257,18 @@ func refresh() -> void:
 	if current_hash == _last_refresh_hash:
 		return
 	_last_refresh_hash = current_hash
+	# Открытый мир: раллийные операции скрыты, «Новая ветка» становится дорогой.
+	var open_world: bool = int(_studio.workspace) == Modes.Workspace.OPENWORLD
+	if _branch_button != null:
+		if open_world:
+			_branch_button.text = "Новая дорога"
+			_branch_button.tooltip_text = "Новая дорога от общего узла сети; первый клик по земле продолжит её"
+		else:
+			_branch_button.text = "Новая ветка"
+			_branch_button.tooltip_text = "Новая дорога от выбранного километража; далее двигайте и добавляйте точки"
+	for rally_item in _rally_only_buttons:
+		var rally_button: Button = rally_item
+		rally_button.visible = not open_world
 	for i in range(_rows.size()):
 		var entry: Dictionary = _rows[i]
 		var slider: HSlider = entry["slider"]
@@ -419,6 +436,9 @@ func _on_road_selected(index: int) -> void:
 
 func _on_free_roam(value: bool) -> void:
 	_studio.set_free_roam(value)
+	# Без свободной езды раллийные зоны снова имеют смысл — вернём «Старт–финиш».
+	if not value and int(_studio.workspace) == Modes.Workspace.OPENWORLD:
+		_studio.set_workspace(Modes.Workspace.RALLY)
 
 
 func _on_add_road() -> void:

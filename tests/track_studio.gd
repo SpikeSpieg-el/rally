@@ -29,7 +29,13 @@ func _elbow() -> Curve3D:
 func _initialize() -> void:
 	var settings = load("res://data/editor/track_studio.tres")
 	assert(settings is RallyTrackStudioSettings, "ресурс настроек студии на месте")
-	assert(settings.mode_names.size() == 4, "четыре режима: трасса, полотно, лес, зоны")
+	assert(settings.mode_names.size() == 5, "пять режимов ралли: трасса, полотно, лес, зоны, земля")
+	# Два пространства студии: раллийный спецучасток и открытая сеть дорог.
+	assert(settings.workspace_names.size() == 2, "два пространства: старт–финиш и открытый мир")
+	assert(settings.openworld_mode_names.size() == 4, "в открытом мире четыре режима без «ЗОНЫ»")
+	assert(not settings.openworld_mode_names.has("ЗОНЫ"), "в открытой сети нет старт/финиш-режима")
+	assert(settings.junction_snap_radius > 0.0 and settings.junction_link_radius > 0.0,
+		"радиусы общих узлов сети заданы")
 	assert(settings.surface_names.size() == settings.surface_colors.size(), "покрытия и цвета сходятся")
 	assert(settings.hints_route.size() > 0 and settings.hints_props.size() > 0)
 	# Быстродействие разметки: подсказка под курсором и «призрак» точки по

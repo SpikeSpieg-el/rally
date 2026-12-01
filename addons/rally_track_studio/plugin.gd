@@ -5,6 +5,8 @@
 ## секунд, а ширина, покрытие, лес и зоны вообще жили в других файлах.
 ##
 ## Что делает плагин:
+##   * два пространства — «Старт–финиш» (раллийный спецучасток) и
+##     «Открытый мир» (общая сеть дорог: общие узлы, снап к чужим дорогам);
 ##   * режим «Трасса» — рисование кликом по земле, вставка точки на линии,
 ##     перетаскивание, высота по Shift, удаление ПКМ, сглаживание;
 ##   * режим «Полотно» — ширина и покрытие участков мышиными ручками;
@@ -33,6 +35,8 @@ var _bar: HBoxContainer = null
 var _toggle: Button = null
 var _mode_box: HBoxContainer = null
 var _mode_buttons: Array = []
+var _workspace_box: HBoxContainer = null
+var _workspace_buttons: Array = []
 var _focus_button: Button = null
 var _rebuild_button: Button = null
 var _fast_button: Button = null
@@ -104,6 +108,22 @@ func _build_toolbar() -> void:
 	_toggle.tooltip_text = "Студия трассы: рисование и разметка прямо в 3D-вьюпорте"
 	_toggle.toggled.connect(_on_toggle)
 	_bar.add_child(_toggle)
+
+	# Два пространства: раллийный спецучасток и открытая карта (сеть дорог).
+	_workspace_box = HBoxContainer.new()
+	_workspace_box.add_theme_constant_override("separation", 2)
+	_bar.add_child(_workspace_box)
+	var ws_group := ButtonGroup.new()
+	for i in range(_settings.workspace_names.size()):
+		var ws_button := Button.new()
+		ws_button.text = _settings.workspace_names[i]
+		ws_button.toggle_mode = true
+		ws_button.button_group = ws_group
+		ws_button.focus_mode = Control.FOCUS_NONE
+		ws_button.tooltip_text = "Пространство «%s»: набор режимов и поведение студии" % _settings.workspace_names[i]
+		ws_button.toggled.connect(_on_workspace_toggled.bind(i))
+		_workspace_box.add_child(ws_button)
+		_workspace_buttons.append(ws_button)
 
 	_mode_box = HBoxContainer.new()
 	_mode_box.add_theme_constant_override("separation", 2)
@@ -198,16 +218,28 @@ func _sync_toolbar() -> void:
 	if studio == null or _toggle == null or _settings == null:
 		return
 	var state_hash := hash([
-		studio.active, studio.stage != null, int(studio.mode), studio.building,
-		_settings.auto_rebuild, _settings.show_hud, _settings.eco_mode, _settings.fast_rebuild
+		studio.active, studio.stage != null, int(studio.mode), int(studio.workspace),
+		studio.building, _settings.auto_rebuild, _settings.show_hud,
+		_settings.eco_mode, _settings.fast_rebuild
 	])
 	if state_hash == _last_toolbar_state:
 		return
 	_last_toolbar_state = state_hash
 	_rebuild_button.disabled = studio.building
 	_toggle.set_pressed_no_signal(studio.active)
+	for i in range(_workspace_buttons.size()):
+		var ws_button: Button = _workspace_buttons[i]
+		ws_button.set_pressed_no_signal(i == int(studio.workspace))
+	var chips: Array = studio.chip_modes()
+	var labels: PackedStringArray = studio.chip_labels()
 	for i in range(_mode_buttons.size()):
 		var button: Button = _mode_buttons[i]
+		var chip_at: int = chips.find(i)
+		button.visible = chip_at >= 0
+		if chip_at >= 0 and chip_at < labels.size():
+			var chip_label: String = labels[chip_at]
+			button.text = chip_label
+			button.tooltip_text = "Режим «%s» (клавиша %d)" % [chip_label, chip_at + 1]
 		button.set_pressed_no_signal(i == studio.mode)
 	if _fast_button != null and _fast_button.button_pressed != _settings.fast_rebuild:
 		_fast_button.set_pressed_no_signal(_settings.fast_rebuild)
@@ -225,6 +257,7 @@ func _update_visibility() -> void:
 		return
 	var ready_now: bool = studio.active and studio.stage != null
 	_mode_box.visible = ready_now
+	_workspace_box.visible = ready_now
 	_focus_button.visible = ready_now
 	_rebuild_button.visible = ready_now
 	_fast_button.visible = ready_now
@@ -245,6 +278,13 @@ func _on_mode_toggled(pressed: bool, index: int) -> void:
 	if studio == null or not pressed:
 		return
 	studio.set_mode(index)
+	_sync_toolbar()
+
+
+func _on_workspace_toggled(pressed: bool, index: int) -> void:
+	if studio == null or not pressed:
+		return
+	studio.set_workspace(index)
 	_sync_toolbar()
 
 
