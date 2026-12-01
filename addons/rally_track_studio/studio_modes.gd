@@ -5,3 +5,7 @@
 extends RefCounted
 
 enum Mode { ROUTE, ROAD, PROPS, ZONES, TERRAIN }
+
+## Два верхних пространства студии: раллийный спецучасток «старт–финиш»
+## и открытая карта (сетевая сборка дорог, как в городских симуляторах).
+enum Workspace { RALLY, OPENWORLD }

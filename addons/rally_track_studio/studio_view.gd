@@ -47,6 +47,7 @@ func draw_all(overlay: Control, studio, camera: Camera3D, settings: SettingsType
 	studio.warnings_rect = Rect2()
 	studio.profile_rect = Rect2()
 	studio.mode_chip_rects = []
+	studio.workspace_chip_rects = []
 	studio.warning_item_rects = []
 	if not _st.show_overlay:
 		return
@@ -60,6 +61,12 @@ func draw_all(overlay: Control, studio, camera: Camera3D, settings: SettingsType
 		_panel_style.set_border_width_all(1)
 	var points: PackedVector3Array = studio.samples.get("points", PackedVector3Array())
 	if points.size() < 2 or not studio.route_ready:
+		if int(studio.workspace) == Modes.Workspace.OPENWORLD and studio.track != null:
+			# Открытый мир: пока у дороги <2 точек, сеть и чипы всё равно видны.
+			_draw_network(studio)
+			if _st.show_hud:
+				_draw_hud(studio)
+			return
 		_draw_empty(studio)
 		return
 	var count: int = points.size()
@@ -81,6 +88,8 @@ func draw_all(overlay: Control, studio, camera: Camera3D, settings: SettingsType
 	var depth: PackedFloat32Array = _cache_depth
 	var eco: bool = _st.eco_mode
 	var in_props: bool = studio.mode == Modes.Mode.PROPS
+	if int(studio.workspace) == Modes.Workspace.OPENWORLD and not eco:
+		_draw_network(studio)
 	if _st.show_ribbon and not eco:
 		_draw_ribbon(studio, screen, left_edge, right_edge, visible, depth, dists)
 	_draw_edges(left_edge, right_edge, visible, depth)
@@ -92,7 +101,7 @@ func draw_all(overlay: Control, studio, camera: Camera3D, settings: SettingsType
 		_draw_km(studio, points, visible)
 	if studio.mode == Modes.Mode.ROAD:
 		_draw_sections(studio, points, visible)
-	if _st.show_pace_notes and not in_props:
+	if _st.show_pace_notes and not in_props and int(studio.workspace) != Modes.Workspace.OPENWORLD:
 		_draw_corners(studio)
 	var markers: Array = studio.zone_markers()
 	if not in_props:
@@ -533,16 +542,33 @@ func _draw_zones(studio, markers: Array) -> void:
 func _draw_handles(studio) -> void:
 	if studio.curve == null:
 		return
-	for i in range(studio.curve.point_count):
-		var world: Vector3 = studio.curve.get_point_position(i)
+	if int(studio.workspace) == Modes.Workspace.OPENWORLD and studio.track != null:
+		# Открытый мир: узлы всех дорог сети, своя дорога — ярче.
+		var roads: Array = studio.track.get_effective_curves()
+		for road_index in range(roads.size()):
+			if road_index == int(studio.selected_road_index):
+				continue
+			_draw_road_handles(studio, roads[road_index], road_index, false)
+		_draw_road_handles(studio, studio.curve, int(studio.selected_road_index), true)
+		return
+	_draw_road_handles(studio, studio.curve, int(studio.selected_road_index), true)
+
+
+func _draw_road_handles(studio, road: Curve3D, road_index: int, primary: bool) -> void:
+	if road == null:
+		return
+	for i in range(road.point_count):
+		var world: Vector3 = road.get_point_position(i)
 		if _camera.is_position_behind(world):
 			continue
 		var at: Vector2 = studio.project_point(_camera, world)
 		if not _inside(at):
 			continue
-		var selected: bool = i == studio.selected_control
-		var hovered: bool = i == studio.hover_control
+		var selected: bool = primary and i == int(studio.selected_control)
+		var hovered: bool = i == int(studio.hover_control) and road_index == int(studio.hover_road)
 		var color: Color = _st.selection_color if selected else _st.road_edge_color
+		if not primary:
+			color = _with_alpha(_st.road_edge_color, 0.8)
 		if hovered:
 			color = _st.hover_color
 		var radius: float = _st.handle_dot_radius + (2.0 if (selected or hovered) else 0.0)
@@ -550,6 +576,41 @@ func _draw_handles(studio) -> void:
 		_overlay.draw_arc(at, radius + 2.0, 0.0, TAU, 18, _with_alpha(_st.panel_bg, 0.9), 1.6, true)
 		if selected:
 			_overlay.draw_arc(at, radius + 5.0, 0.0, TAU, 20, _with_alpha(_st.selection_color, 0.8), 1.0, true)
+
+
+func _draw_network(studio) -> void:
+	# Тонкие осевые линии всех дорог и общие узлы сети (открытый мир).
+	if studio.track == null or _camera == null:
+		return
+	var roads: Array = studio.track.get_effective_curves()
+	var primary: int = int(studio.selected_road_index)
+	for road_index in range(roads.size()):
+		if road_index == primary:
+			continue
+		var road: Curve3D = roads[road_index]
+		var prev_at := Vector2.ZERO
+		var prev_ok: bool = false
+		for i in range(road.point_count):
+			var world: Vector3 = road.get_point_position(i)
+			var ok: bool = not _camera.is_position_behind(world) \
+				and _camera.is_position_in_frustum(world)
+			var at: Vector2 = Vector2.ZERO
+			if ok:
+				at = studio.project_point(_camera, world)
+				ok = _inside(at)
+			if ok and prev_ok:
+				_overlay.draw_line(prev_at, at, _with_alpha(_st.road_edge_color, 0.5), 1.5, true)
+			prev_at = at
+			prev_ok = ok
+	for raw_node in studio.junction_nodes():
+		var node_pos: Vector3 = raw_node
+		if _camera.is_position_behind(node_pos):
+			continue
+		var node_at: Vector2 = studio.project_point(_camera, node_pos)
+		if not _inside(node_at):
+			continue
+		_overlay.draw_circle(node_at, 4.5, _with_alpha(_st.accent_color, 0.85))
+		_overlay.draw_arc(node_at, 7.5, 0.0, TAU, 20, _with_alpha(_st.accent_color, 0.6), 1.4, true)
 
 
 func _draw_new_point(studio) -> void:
@@ -609,6 +670,9 @@ func _draw_brush(studio) -> void:
 
 func _draw_cursor(studio) -> void:
 	if not studio.hover_valid:
+		return
+	if studio.hover_distance < 0.0:
+		# Узел чужой дороги в открытом мире: километража своей трассы у него нет.
 		return
 	var lines: Array = []
 	lines.append("%.0f м · %.2f км" % [studio.hover_distance, studio.hover_distance / 1000.0])
@@ -849,15 +913,31 @@ func _draw_hud(studio) -> void:
 		else:
 			_text(Vector2(rect.position.x + 12.0, y + float(used)), text, color, used)
 		y += float(line.get("height", 16.0))
-	# линейка режимов
+	# линейка пространств, затем режимов текущего пространства
 	var modes_y: float = rect.position.y + rect.size.y + 8.0
 	var chip_x: float = rect.position.x
-	for i in range(_st.mode_names.size()):
-		var label: String = _st.mode_names[i]
+	var ws_labels: PackedStringArray = _st.workspace_names
+	for i in range(ws_labels.size()):
+		var ws_label: String = ws_labels[i]
+		var ws_w: float = _text_width(ws_label, _small_size()) + 16.0
+		var ws_chip := Rect2(Vector2(chip_x, modes_y), Vector2(ws_w, 22.0))
+		studio.workspace_chip_rects.append(ws_chip)
+		var ws_selected: bool = i == int(studio.workspace)
+		_panel(ws_chip, _st.accent_color if ws_selected else _with_alpha(_st.muted_color, 0.5),
+			_with_alpha(_st.accent_color, 0.18) if ws_selected else _with_alpha(_st.panel_bg, 0.92))
+		_text_centered(ws_chip.position + ws_chip.size * 0.5 + Vector2(0.0, -1.0), ws_label,
+			_st.accent_color if ws_selected else _st.muted_color, _small_size())
+		chip_x += ws_w + 6.0
+	modes_y += 26.0
+	chip_x = rect.position.x
+	var labels: PackedStringArray = studio.chip_labels()
+	var chips: Array = studio.chip_modes()
+	for i in range(mini(labels.size(), chips.size())):
+		var label: String = labels[i]
 		var chip_w: float = _text_width(label, _small_size()) + 16.0
 		var chip := Rect2(Vector2(chip_x, modes_y), Vector2(chip_w, 22.0))
 		studio.mode_chip_rects.append(chip)
-		var selected: bool = i == studio.mode
+		var selected: bool = int(chips[i]) == int(studio.mode)
 		_panel(chip, _st.accent_color if selected else _with_alpha(_st.muted_color, 0.5),
 			_with_alpha(_st.accent_color, 0.18) if selected else _with_alpha(_st.panel_bg, 0.92))
 		_text_centered(chip.position + chip.size * 0.5 + Vector2(0.0, -1.0), label,
@@ -875,6 +955,8 @@ func _mode_hints(studio) -> PackedStringArray:
 		return _st.hints_props
 	if current == Modes.Mode.ZONES:
 		return _st.hints_zones
+	if int(studio.workspace) == Modes.Workspace.OPENWORLD:
+		return _st.hints_openroad
 	return _st.hints_route
 
 

@@ -63,6 +63,21 @@ var hud_rect := Rect2()
 var warnings_rect := Rect2()
 var profile_rect := Rect2()
 var mode_chip_rects: Array = []
+## Чипы пространств («Старт–финиш» / «Открытый мир») в оверлее.
+var workspace_chip_rects: Array = []
+## Текущее пространство: раллийный спецучасток или открытая карта.
+var workspace: int = Modes.Workspace.RALLY
+## Дорога под курсором в открытом мире (-1 — своя дорога или ничего).
+var hover_road: int = -1
+## Общие узлы сети: двигаются вместе с перетаскиваемой точкой.
+var _drag_members: Array = []
+## Снимки кривых-соседей до правки — один UndoRedo на весь узел.
+var _members_before: Array = []
+## Заглушка новой дороги: первый клик по земле заменит её, не добавив точку.
+var _pending_stub: bool = false
+## Кэш общих узлов сети (Vector3): пересобирается при смене route_version.
+var _junction_cache: Array = []
+var _junction_cache_version: int = -1
 var warning_item_rects: Array = []
 var mouse_pos := Vector2(-1000.0, -1000.0)
 
@@ -180,17 +195,78 @@ func set_active(value: bool) -> void:
 
 
 func set_mode(value: int) -> void:
-	mode = clampi(value, 0, int(Modes.Mode.TERRAIN))
+	# Допустимы только чипы текущего пространства: в открытом мире нет «ЗОНЫ».
+	var chips: Array = chip_modes()
+	if not chips.has(value):
+		value = int(chips[0])
+	mode = value
 	_cancel_drag()
+	_drag_members = []
+	_members_before = []
+	_pending_stub = false
 	_dirty = true
 	_update_hover(_camera, mouse_pos)
 	_request_redraw()
 
 
+## Чипы текущего пространства: порядок соответствует клавишам 1..N.
+func chip_modes() -> Array:
+	if workspace == Modes.Workspace.OPENWORLD:
+		return [Modes.Mode.ROUTE, Modes.Mode.ROAD, Modes.Mode.PROPS, Modes.Mode.TERRAIN]
+	return [Modes.Mode.ROUTE, Modes.Mode.ROAD, Modes.Mode.PROPS, Modes.Mode.ZONES, Modes.Mode.TERRAIN]
+
+
+## Названия чипов текущего пространства (параллельно chip_modes).
+func chip_labels() -> PackedStringArray:
+	if settings == null:
+		return PackedStringArray()
+	if workspace == Modes.Workspace.OPENWORLD:
+		return settings.openworld_mode_names
+	return settings.mode_names
+
+
+## Название текущего режима из чипов пространства.
 func mode_name() -> String:
-	if settings == null or mode >= settings.mode_names.size():
+	var labels: PackedStringArray = chip_labels()
+	var chips: Array = chip_modes()
+	var at: int = chips.find(mode)
+	if at < 0 or at >= labels.size():
 		return ""
-	return settings.mode_names[mode]
+	return labels[at]
+
+
+## Название текущего пространства для HUD и тостов.
+func workspace_name() -> String:
+	if settings == null or workspace < 0 or workspace >= settings.workspace_names.size():
+		return ""
+	return settings.workspace_names[workspace]
+
+
+## Переключение пространства: «Старт–финиш» ↔ «Открытый мир».
+func set_workspace(value: int) -> void:
+	var next: int = clampi(value, 0, int(Modes.Workspace.OPENWORLD))
+	if next == workspace:
+		return
+	workspace = next
+	_cancel_drag()
+	_drag_members = []
+	_members_before = []
+	_pending_stub = false
+	if workspace == Modes.Workspace.OPENWORLD:
+		# Открытый мир: старт/финиш не нужны — free_roam включаем сразу.
+		if track != null and not track.free_roam:
+			set_free_roam(true)
+	var chips: Array = chip_modes()
+	if not chips.has(mode):
+		mode = int(chips[0])
+	_dirty = true
+	_update_hover(_camera, mouse_pos)
+	_request_redraw()
+	if host != null:
+		var panel: CanvasLayer = host.get_tree().get_first_node_in_group("track_studio_dock")
+		if panel != null and panel.has_method("refresh"):
+			panel.call("refresh")
+	toast("Пространство: " + workspace_name())
 
 
 ## Найти сцену этапа в текущем редакторе. Возвращает true, если нашли.
@@ -198,7 +274,8 @@ func sync_scene() -> bool:
 	if host == null:
 		return false
 	var edited: Node = host.get_editor_interface().get_edited_scene_root()
-	if edited != scene_root or (stage != null and not is_instance_valid(stage)):
+	var scene_switched: bool = edited != scene_root or (stage != null and not is_instance_valid(stage))
+	if scene_switched:
 		_set_stage_suspend(false)
 		_reset_scene()
 		scene_root = edited
@@ -209,6 +286,15 @@ func sync_scene() -> bool:
 		return false
 	_set_stage_suspend(active)
 	_bind_resources()
+	if scene_switched and track != null:
+		# Пространство выбирается по сцене: free_roam — открытый мир.
+		if track.free_roam:
+			workspace = Modes.Workspace.OPENWORLD
+		else:
+			workspace = Modes.Workspace.RALLY
+		var chips: Array = chip_modes()
+		if not chips.has(mode):
+			mode = int(chips[0])
 	return true
 
 
@@ -555,10 +641,17 @@ func _on_mouse_button(camera: Camera3D, event: InputEventMouseButton) -> int:
 	if not event.pressed:
 		return INPUT_PASS
 	if left:
+		for i in range(workspace_chip_rects.size()):
+			var wchip: Rect2 = workspace_chip_rects[i]
+			if wchip.has_point(event.position):
+				set_workspace(i)
+				return INPUT_STOP
 		for i in range(mode_chip_rects.size()):
 			var chip: Rect2 = mode_chip_rects[i]
 			if chip.has_point(event.position):
-				set_mode(i)
+				var chips: Array = chip_modes()
+				if i >= 0 and i < chips.size():
+					set_mode(int(chips[i]))
 				return INPUT_STOP
 		for item in warning_item_rects:
 			var wrect: Rect2 = item.get("rect", Rect2())
@@ -603,12 +696,22 @@ func _press_left(camera: Camera3D, event: InputEventMouseButton) -> int:
 
 
 func _press_route(camera: Camera3D, event: InputEventMouseButton) -> int:
+	_members_before = []
+	_drag_members = []
 	var control := _nearest_control(camera, event.position)
+	if control < 0 and _network_editing():
+		# Открытый мир: щелчок по узлу чужой дороги — переключаемся на неё.
+		var foreign: Dictionary = _nearest_foreign_control(camera, event.position)
+		if not foreign.is_empty():
+			select_road(int(foreign.get("road", -1)))
+			control = int(foreign.get("point", -1))
 	if control >= 0:
 		selected_control = control
 		selected_distance = _control_distance(control)
 		_drag_index = control
 		_curve_before = capture_curve(curve)
+		_pending_stub = false
+		_capture_junction(control)
 		dragging = true
 		drag_kind = "point_height" if event.shift_pressed else "point"
 		_last_mouse = event.position
@@ -623,6 +726,8 @@ func _press_route(camera: Camera3D, event: InputEventMouseButton) -> int:
 			selected_control = index
 			selected_distance = insert_at
 			_drag_index = index
+			_pending_stub = false
+			_capture_junction(index)
 			dragging = true
 			drag_kind = "point_height" if event.shift_pressed else "point"
 			_last_mouse = event.position
@@ -634,17 +739,50 @@ func _press_route(camera: Camera3D, event: InputEventMouseButton) -> int:
 		return INPUT_PASS
 	_curve_before = capture_curve(curve)
 	var point: Vector3 = ground["point"]
-	var appended := _append_point(point)
-	if appended >= 0:
-		selected_control = appended
-		selected_distance = length
-		_drag_index = appended
-		dragging = true
-		drag_kind = "point_height" if event.shift_pressed else "point"
-		_last_mouse = event.position
-		_request_redraw()
-		return INPUT_STOP
-	return INPUT_PASS
+	var exact: bool = false
+	if _network_editing():
+		# Точка у чужой дороги становится общим узлом: вставляем её в обе кривые.
+		var shared: Dictionary = _snap_to_network(point, curve)
+		if not shared.is_empty():
+			var host_curve: Curve3D = shared["curve"]
+			var node_offset: float = float(shared["offset"])
+			var node_point: Vector3 = shared["point"]
+			_members_before = [{"curve": host_curve, "state": capture_curve(host_curve)}]
+			var node: int = _nearest_control_on(host_curve, node_point)
+			if node < 0:
+				node = _insert_point_on(host_curve, node_offset, node_point)
+			else:
+				node_point = host_curve.get_point_position(node)
+			if node >= 0:
+				_drag_members = [{"curve": host_curve, "index": node}]
+				point = node_point
+				exact = true
+	var use_stub: bool = _pending_stub and curve.point_count == 2
+	_pending_stub = false
+	var appended: int = -1
+	if use_stub:
+		# Первая точка заменяет диагональ-заглушку новой дороги.
+		var stub_point: Vector3 = point
+		if not exact:
+			stub_point = _snapped_point(point)
+		curve.set_point_position(1, stub_point)
+		_refresh_handles([0, 1])
+		_after_curve_changed()
+		appended = 1
+	else:
+		appended = _append_point(point, not exact)
+	if appended < 0:
+		return INPUT_PASS
+	if not exact and _network_editing():
+		_capture_junction(appended)
+	selected_control = appended
+	selected_distance = length
+	_drag_index = appended
+	dragging = true
+	drag_kind = "point_height" if event.shift_pressed else "point"
+	_last_mouse = event.position
+	_request_redraw()
+	return INPUT_STOP
 
 
 func _press_road(camera: Camera3D, event: InputEventMouseButton) -> int:
@@ -786,24 +924,16 @@ func _on_key(camera: Camera3D, event: InputEventKey) -> int:
 	if event.ctrl_pressed and code == KEY_R:
 		rebuild_stage()
 		return INPUT_STOP
+	if code >= KEY_1 and code <= KEY_9:
+		# Клавиши 1..N повторяют чипы текущего пространства.
+		var chips: Array = chip_modes()
+		var chip_index: int = int(code) - int(KEY_1)
+		if chip_index >= 0 and chip_index < chips.size():
+			set_mode(int(chips[chip_index]))
+			return INPUT_STOP
 	match code:
 		KEY_0:
 			toggle_active()
-			return INPUT_STOP
-		KEY_1:
-			set_mode(Modes.Mode.ROUTE)
-			return INPUT_STOP
-		KEY_2:
-			set_mode(Modes.Mode.ROAD)
-			return INPUT_STOP
-		KEY_3:
-			set_mode(Modes.Mode.PROPS)
-			return INPUT_STOP
-		KEY_5:
-			set_mode(Modes.Mode.TERRAIN)
-			return INPUT_STOP
-		KEY_4:
-			set_mode(Modes.Mode.ZONES)
 			return INPUT_STOP
 		KEY_ESCAPE:
 			if dragging:
@@ -869,7 +999,10 @@ func _on_key(camera: Camera3D, event: InputEventKey) -> int:
 
 func _delete_hovered() -> int:
 	if mode == Modes.Mode.ROUTE and curve != null:
-		var idx := hover_control if hover_control >= 0 else selected_control
+		# Чужой узел открытой сети: Del не удалит по его индексу точку своей дороги.
+		var hovered_here: bool = hover_control >= 0 \
+			and (hover_road < 0 or hover_road == selected_road_index)
+		var idx := hover_control if hovered_here else selected_control
 		if idx >= 0 and idx < curve.point_count:
 			_curve_before = capture_curve(curve)
 			curve.remove_point(idx)
@@ -892,6 +1025,7 @@ func _delete_hovered() -> int:
 func _update_hover(camera: Camera3D, screen_pos: Vector2) -> bool:
 	var old_valid: bool = hover_valid
 	var old_control: int = hover_control
+	var old_road: int = hover_road
 	var old_zone: int = hover_zone
 	var old_section: int = hover_section
 	var old_distance: float = hover_distance
@@ -904,6 +1038,7 @@ func _update_hover(camera: Camera3D, screen_pos: Vector2) -> bool:
 		or hover_brush_valid or hover_new_valid
 	hover_valid = false
 	hover_control = -1
+	hover_road = -1
 	hover_zone = -1
 	hover_section = -1
 	hover_brush_valid = false
@@ -923,9 +1058,19 @@ func _update_hover(camera: Camera3D, screen_pos: Vector2) -> bool:
 	if mode == Modes.Mode.ROUTE:
 		hover_control = _nearest_control(camera, screen_pos)
 		if hover_control >= 0:
+			hover_road = selected_road_index
 			hover_valid = true
 			hover_point = curve.get_point_position(hover_control)
 			hover_distance = _control_distance(hover_control)
+		elif _network_editing():
+			# Открытый мир: узлы чужих дорог тоже подсвечиваются (без километража).
+			var foreign: Dictionary = _nearest_foreign_control(camera, screen_pos)
+			if not foreign.is_empty():
+				hover_control = int(foreign.get("point", -1))
+				hover_road = int(foreign.get("road", -1))
+				hover_point = foreign.get("world", Vector3.ZERO)
+				hover_distance = -1.0
+				hover_valid = true
 	if mode == Modes.Mode.ZONES:
 		var zone := _nearest_zone(camera, screen_pos)
 		if not zone.is_empty():
@@ -943,9 +1088,9 @@ func _update_hover(camera: Camera3D, screen_pos: Vector2) -> bool:
 		if bool(ghost.get("ok", false)):
 			hover_new_point = ghost["point"]
 			hover_new_valid = true
-	if old_valid != hover_valid or old_control != hover_control or old_zone != hover_zone \
-			or old_section != hover_section or old_brush_valid != hover_brush_valid \
-			or old_ghost_valid != hover_new_valid:
+	if old_valid != hover_valid or old_control != hover_control or old_road != hover_road \
+			or old_zone != hover_zone or old_section != hover_section \
+			or old_brush_valid != hover_brush_valid or old_ghost_valid != hover_new_valid:
 		return true
 	if hover_valid and old_point.distance_squared_to(hover_point) > 0.01:
 		return true
@@ -964,6 +1109,10 @@ func _hud_contains(point: Vector2) -> bool:
 	for raw_chip in mode_chip_rects:
 		var chip: Rect2 = raw_chip
 		if chip.has_point(point):
+			return true
+	for raw_chip in workspace_chip_rects:
+		var wchip: Rect2 = raw_chip
+		if wchip.has_point(point):
 			return true
 	return false
 
@@ -1035,6 +1184,188 @@ func _nearest_control(camera: Camera3D, screen_pos: Vector2) -> int:
 			best_dist = dist
 			best = i
 	return best
+
+
+## Открытый мир: ближайшая точка любой другой дороги для клика и наведения.
+func _nearest_foreign_control(camera: Camera3D, screen_pos: Vector2) -> Dictionary:
+	var best: Dictionary = {}
+	if camera == null or track == null or settings == null:
+		return best
+	var best_dist: float = settings.handle_radius_px
+	var proj_scale: Vector2 = screen_scale(camera)
+	var roads: Array = track.get_effective_curves()
+	for road_index in range(roads.size()):
+		if road_index == selected_road_index:
+			continue
+		var road: Curve3D = roads[road_index]
+		for point_index in range(road.point_count):
+			var world: Vector3 = road.get_point_position(point_index)
+			if camera.is_position_behind(world):
+				continue
+			var dist: float = (camera.unproject_position(world) * proj_scale).distance_to(screen_pos)
+			if dist < best_dist:
+				best_dist = dist
+				best = {"road": road_index, "point": point_index, "world": world}
+	return best
+
+
+## Индекс точки кривой в пределах junction_link_radius по XZ (-1 — нет).
+func _nearest_control_on(target: Curve3D, world: Vector3) -> int:
+	if target == null or settings == null:
+		return -1
+	var radius: float = maxf(0.25, settings.junction_link_radius)
+	var best: int = -1
+	var best_d: float = radius
+	for i in range(target.point_count):
+		var point: Vector3 = target.get_point_position(i)
+		var dx: float = world.x - point.x
+		var dz: float = world.z - point.z
+		var dist: float = sqrt(dx * dx + dz * dz)
+		if dist <= best_d:
+			best_d = dist
+			best = i
+	return best
+
+
+## Режим сборки общей сети: открытый мир и выбранная кривая — часть дорог.
+func _network_editing() -> bool:
+	if workspace != Modes.Workspace.OPENWORLD or track == null or curve == null:
+		return false
+	return track.get_effective_curves().has(curve)
+
+
+## Ближайшая чужая дорога в радиусе junction_snap_radius (только поиск).
+func _snap_to_network(world_point: Vector3, exclude: Curve3D) -> Dictionary:
+	var best: Dictionary = {}
+	if not _network_editing() or exclude == null or settings == null:
+		return best
+	var best_xz: float = settings.junction_snap_radius
+	var roads: Array = track.get_effective_curves()
+	for road in roads:
+		var target: Curve3D = road
+		if target == null or target == exclude or target.point_count < 2:
+			continue
+		var offset: float = target.get_closest_offset(world_point)
+		var on_road: Vector3 = target.sample_baked(offset)
+		var dx: float = world_point.x - on_road.x
+		var dz: float = world_point.z - on_road.z
+		var dist: float = sqrt(dx * dx + dz * dz)
+		if dist < best_xz:
+			best_xz = dist
+			best = {"curve": target, "offset": offset, "point": on_road}
+	return best
+
+
+## Снимок чужих кривых-соседей узла и список точек, тянущихся вместе.
+func _capture_junction(point_index: int) -> void:
+	_drag_members = []
+	_members_before = []
+	if not _network_editing() or curve == null or point_index < 0:
+		return
+	var origin: Vector3 = curve.get_point_position(point_index)
+	var radius: float = maxf(0.25, settings.junction_link_radius)
+	var seen: Dictionary = {}
+	var roads: Array = track.get_effective_curves()
+	for road in roads:
+		var target: Curve3D = road
+		if target == null or target == curve:
+			continue
+		for i in range(target.point_count):
+			var point: Vector3 = target.get_point_position(i)
+			var dx: float = origin.x - point.x
+			var dz: float = origin.z - point.z
+			if dx * dx + dz * dz > radius * radius:
+				continue
+			_drag_members.append({"curve": target, "index": i})
+			var key: int = target.get_instance_id()
+			if not seen.has(key):
+				seen[key] = true
+				_members_before.append({"curve": target, "state": capture_curve(target)})
+
+
+## Тянуть связанные узлы чужих дорог тем же дельта-вектором.
+func _apply_junction_delta(from: Vector3, to: Vector3) -> void:
+	var delta: Vector3 = to - from
+	if _drag_members.is_empty() or delta == Vector3.ZERO:
+		return
+	for member in _drag_members:
+		var target: Curve3D = member.get("curve")
+		var index: int = int(member.get("index", -1))
+		if target == null or index < 0 or index >= target.point_count:
+			continue
+		target.set_point_position(index, target.get_point_position(index) + delta)
+		_refresh_handles_on(target, [index - 1, index, index + 1])
+	_dirty = true
+
+
+## Вставить общий узел в чужую дорогу по километражу её контрольных точек.
+func _insert_point_on(target: Curve3D, offset: float, world: Vector3) -> int:
+	if target == null or target.point_count < 1:
+		return -1
+	var index: int = target.point_count
+	for i in range(target.point_count):
+		var control_offset: float = target.get_closest_offset(target.get_point_position(i))
+		if control_offset > offset:
+			index = i
+			break
+	target.add_point(world, Vector3.ZERO, Vector3.ZERO, index)
+	_refresh_handles_on(target, [index - 1, index, index + 1])
+	target.emit_changed()
+	return index
+
+
+## Общие узлы сети для оверлея: точки разных дорог в радиусе junction_link_radius.
+func junction_nodes() -> Array:
+	if _junction_cache_version == route_version:
+		return _junction_cache
+	_junction_cache = []
+	_junction_cache_version = route_version
+	if workspace != Modes.Workspace.OPENWORLD or track == null or settings == null:
+		return _junction_cache
+	var radius: float = maxf(0.25, settings.junction_link_radius)
+	var cell: float = radius
+	var grid: Dictionary = {}
+	var roads: Array = track.get_effective_curves()
+	for road_index in range(roads.size()):
+		var road: Curve3D = roads[road_index]
+		for point_index in range(road.point_count):
+			var pos: Vector3 = road.get_point_position(point_index)
+			var key: Vector2i = Vector2i(int(floor(pos.x / cell)), int(floor(pos.z / cell)))
+			if not grid.has(key):
+				grid[key] = []
+			grid[key].append({"road": road_index, "pos": pos})
+	var seen: Dictionary = {}
+	for road_index in range(roads.size()):
+		var road: Curve3D = roads[road_index]
+		for point_index in range(road.point_count):
+			var pos: Vector3 = road.get_point_position(point_index)
+			var cx: int = int(floor(pos.x / cell))
+			var cz: int = int(floor(pos.z / cell))
+			var linked: bool = false
+			for ox in range(-1, 2):
+				for oz in range(-1, 2):
+					if linked:
+						continue
+					var cell_key: Vector2i = Vector2i(cx + ox, cz + oz)
+					if not grid.has(cell_key):
+						continue
+					for entry in grid[cell_key]:
+						if int(entry.get("road", -1)) == road_index:
+							continue
+						var other: Vector3 = entry.get("pos", Vector3.ZERO)
+						var dx: float = pos.x - other.x
+						var dz: float = pos.z - other.z
+						if dx * dx + dz * dz <= radius * radius:
+							linked = true
+							break
+			if not linked:
+				continue
+			var stamp: Vector2i = Vector2i(int(floor(pos.x / 0.5)), int(floor(pos.z / 0.5)))
+			if seen.has(stamp):
+				continue
+			seen[stamp] = true
+			_junction_cache.append(pos)
+	return _junction_cache
 
 
 func _ensure_control_distances() -> void:
@@ -1206,10 +1537,12 @@ func _ground_y(point: Vector3) -> float:
 
 # ------------------------------------------------------------------ правка кривой
 
-func _append_point(world_point: Vector3) -> int:
+func _append_point(world_point: Vector3, apply_grid_snap: bool = true) -> int:
 	if curve == null:
 		return -1
-	var point := _snapped_point(world_point)
+	var point: Vector3 = world_point
+	if apply_grid_snap:
+		point = _snapped_point(world_point)
 	curve.add_point(point, Vector3.ZERO, Vector3.ZERO)
 	var index: int = curve.point_count - 1
 	_refresh_handles([index - 1, index])
@@ -1246,55 +1579,60 @@ func _snapped_point(world_point: Vector3) -> Vector3:
 	return point
 
 
-func _neighbor(index: int, delta: int) -> int:
-	if curve == null or curve.point_count < 2:
+func _neighbor_on(target: Curve3D, index: int, delta: int) -> int:
+	if target == null or target.point_count < 2:
 		return -1
-	if curve.closed:
-		return posmod(index + delta, curve.point_count)
-	var result := index + delta
-	if result < 0 or result >= curve.point_count:
+	if target.closed:
+		return posmod(index + delta, target.point_count)
+	var result: int = index + delta
+	if result < 0 or result >= target.point_count:
 		return -1
 	return result
 
 
 func _refresh_handles(indices: Array) -> void:
-	if curve == null or curve.point_count < 2:
+	_refresh_handles_on(curve, indices)
+
+
+## Касательные точки любой кривой (сеть: пересчитываем и чужие дороги).
+func _refresh_handles_on(target: Curve3D, indices: Array) -> void:
+	if target == null or target.point_count < 2:
 		return
 	for raw_index in indices:
 		var index := int(raw_index)
-		if index < 0 or index >= curve.point_count:
+		if index < 0 or index >= target.point_count:
 			continue
-		var point := curve.get_point_position(index)
-		var prev_index := _neighbor(index, -1)
-		var next_index := _neighbor(index, 1)
+		var point := target.get_point_position(index)
+		var prev_index := _neighbor_on(target, index, -1)
+		var next_index := _neighbor_on(target, index, 1)
 		if prev_index < 0 and next_index < 0:
 			continue
 		if prev_index < 0:
-			var forward := curve.get_point_position(next_index) - point
+			var forward := target.get_point_position(next_index) - point
 			if forward.length() < 0.001:
 				continue
 			var out_len := forward.length() * settings.handle_length_ratio
-			curve.set_point_in(index, Vector3.ZERO)
-			curve.set_point_out(index, forward.normalized() * out_len)
+			target.set_point_in(index, Vector3.ZERO)
+			target.set_point_out(index, forward.normalized() * out_len)
 			continue
 		if next_index < 0:
-			var backward := curve.get_point_position(prev_index) - point
+			var backward := target.get_point_position(prev_index) - point
 			if backward.length() < 0.001:
 				continue
 			var in_len := backward.length() * settings.handle_length_ratio
-			curve.set_point_in(index, backward.normalized() * in_len)
-			curve.set_point_out(index, Vector3.ZERO)
+			target.set_point_in(index, backward.normalized() * in_len)
+			target.set_point_out(index, Vector3.ZERO)
 			continue
-		var prev_point := curve.get_point_position(prev_index)
-		var next_point := curve.get_point_position(next_index)
+		var prev_point := target.get_point_position(prev_index)
+		var next_point := target.get_point_position(next_index)
 		var tangent := next_point - prev_point
 		if tangent.length() < 0.001:
 			continue
 		tangent = tangent.normalized()
 		var incoming := point.distance_to(prev_point) * settings.handle_length_ratio
 		var outgoing := point.distance_to(next_point) * settings.handle_length_ratio
-		curve.set_point_in(index, -tangent * incoming)
-		curve.set_point_out(index, tangent * outgoing)
+		target.set_point_in(index, -tangent * incoming)
+		target.set_point_out(index, tangent * outgoing)
 
 
 func _smooth_route() -> void:
@@ -1383,34 +1721,49 @@ func _curve_changed(before: Dictionary, after: Dictionary) -> bool:
 	return float(before.get("width", 0.0)) != float(after.get("width", 0.0))
 
 
-func _commit_curve(label: String, before: Dictionary) -> void:
+func _commit_curve(label: String, before: Dictionary, extra_before: Array = []) -> void:
 	if curve == null or host == null:
 		return
 	var after := capture_curve(curve)
-	if not _curve_changed(before, after):
+	var main_changed: bool = _curve_changed(before, after)
+	# Связанные узлы чужих дорог: снимок до/после для одного UndoRedo.
+	var extras: Array = []
+	for entry in extra_before:
+		var target: Curve3D = entry.get("curve")
+		var state: Dictionary = entry.get("state", {})
+		if target == null or state.is_empty():
+			continue
+		var target_after: Dictionary = capture_curve(target)
+		if _curve_changed(state, target_after):
+			extras.append({"curve": target, "before": state, "after": target_after})
+	if not main_changed and extras.is_empty():
 		_dirty = true
 		_request_redraw()
 		return
 	var ur := host.get_undo_redo()
 	ur.create_action("Студия трассы: " + label)
-	ur.add_do_method(self, "apply_curve_state", curve, after)
-	ur.add_undo_method(self, "apply_curve_state", curve, before)
-	# Sections use cumulative network chainage. Editing one branch must not
-	# move the asphalt/gravel boundaries onto unrelated downstream roads.
-	if track != null and track.get_effective_curves().has(curve):
-		var old_length: float = float(before.get("length", length))
-		var new_length: float = curve.get_baked_length()
-		var start: float = road_distance_offset()
-		var delta: float = new_length - old_length
-		for section in track.route_sections:
-			if section == null or section.start_distance < start:
-				continue
-			var previous: float = section.start_distance
-			var updated: float = previous + delta
-			if previous < start + old_length and old_length > 0.01:
-				updated = start + (previous - start) * new_length / old_length
-			ur.add_do_property(section, "start_distance", updated)
-			ur.add_undo_property(section, "start_distance", previous)
+	if main_changed:
+		ur.add_do_method(self, "apply_curve_state", curve, after)
+		ur.add_undo_method(self, "apply_curve_state", curve, before)
+		# Sections use cumulative network chainage. Editing one branch must not
+		# move the asphalt/gravel boundaries onto unrelated downstream roads.
+		if track != null and track.get_effective_curves().has(curve):
+			var old_length: float = float(before.get("length", length))
+			var new_length: float = curve.get_baked_length()
+			var start: float = road_distance_offset()
+			var delta: float = new_length - old_length
+			for section in track.route_sections:
+				if section == null or section.start_distance < start:
+					continue
+				var previous: float = section.start_distance
+				var updated: float = previous + delta
+				if previous < start + old_length and old_length > 0.01:
+					updated = start + (previous - start) * new_length / old_length
+				ur.add_do_property(section, "start_distance", updated)
+				ur.add_undo_property(section, "start_distance", previous)
+	for item in extras:
+		ur.add_do_method(self, "apply_curve_state", item.get("curve"), item.get("after"))
+		ur.add_undo_method(self, "apply_curve_state", item.get("curve"), item.get("before"))
 	ur.add_do_method(self, "_after_edit")
 	ur.add_undo_method(self, "_after_edit")
 	ur.commit_action()
@@ -2157,7 +2510,10 @@ func _end_drag() -> void:
 		or drag_kind == "width" or drag_kind == "section_start"
 	match drag_kind:
 		"point", "point_height":
-			_commit_curve("сдвинуть точку", _curve_before)
+			if _members_before.is_empty():
+				_commit_curve("сдвинуть точку", _curve_before)
+			else:
+				_commit_curve("сдвинуть узел", _curve_before, _members_before)
 		"width", "section_start":
 			_commit_section("ширина участка")
 		"start", "finish", "checkpoint":
@@ -2172,6 +2528,8 @@ func _end_drag() -> void:
 	_drag_index = -1
 	_section = null
 	_sections_before = []
+	_drag_members = []
+	_members_before = []
 	_existing_props_grid.clear()
 	if not was_props_or_road:
 		_dirty = true
@@ -2187,6 +2545,11 @@ func _cancel_drag() -> void:
 	match drag_kind:
 		"point", "point_height":
 			apply_curve_state(curve, _curve_before)
+			for entry in _members_before:
+				var target: Curve3D = entry.get("curve")
+				var state: Dictionary = entry.get("state", {})
+				if target != null and not state.is_empty():
+					apply_curve_state(target, state)
 		"width", "section_start":
 			apply_sections(track, _sections_before)
 			apply_section_state(_section, _section_before)
@@ -2207,6 +2570,8 @@ func _cancel_drag() -> void:
 	drag_kind = ""
 	_drag_index = -1
 	_section = null
+	_drag_members = []
+	_members_before = []
 	_existing_props_grid.clear()
 	if not was_props_or_road:
 		_dirty = true
@@ -2222,7 +2587,9 @@ func _move_control(camera: Camera3D, screen_pos: Vector2) -> void:
 		target = curve.get_point_position(_drag_index)
 	else:
 		target = _snapped_point(ground["point"])
+	var previous: Vector3 = curve.get_point_position(_drag_index)
 	curve.set_point_position(_drag_index, target)
+	_apply_junction_delta(previous, target)
 	_refresh_handles([_drag_index - 1, _drag_index, _drag_index + 1])
 	selected_distance = _control_distance(_drag_index)
 	_dirty = true
@@ -2235,7 +2602,9 @@ func _move_control_height(delta: Vector2) -> void:
 	var current := curve.get_point_position(_drag_index)
 	var pixels := maxf(0.01, _pixels_per_meter(_camera, current))
 	var meters := -delta.y / pixels * settings.vertical_drag_scale
-	curve.set_point_position(_drag_index, current + Vector3(0.0, meters, 0.0))
+	var raised: Vector3 = current + Vector3(0.0, meters, 0.0)
+	curve.set_point_position(_drag_index, raised)
+	_apply_junction_delta(current, raised)
 	_refresh_handles([_drag_index - 1, _drag_index, _drag_index + 1])
 	selected_distance = _control_distance(_drag_index)
 	_dirty = true
@@ -2805,6 +3174,9 @@ func select_road(index: int) -> void:
 	if track == null:
 		return
 	_cancel_drag()
+	_drag_members = []
+	_members_before = []
+	_pending_stub = false
 	var last: int = track.get_effective_curves().size() - 1
 	if track.river != null and track.river.water_curve != null:
 		last += 1
@@ -2864,28 +3236,46 @@ func apply_terrain_patches(target: TrackType, patches: Array) -> void:
 
 
 func add_road_branch() -> void:
-	if track == null or curve == null:
+	if track == null or curve == null or host == null:
 		return
 	var start: Vector3 = curve.sample_baked(maxf(0.0, selected_distance))
+	# Общий узел: вставляем точку в родителя (или берём соседнюю), чтобы
+	# ветка делила его с ней, а не висела на отдельном «кастыле».
+	_curve_before = capture_curve(curve)
+	var node: int = -1
+	if _network_editing():
+		node = _nearest_control_on(curve, start)
+		if node < 0:
+			node = _insert_point(maxf(0.0, selected_distance))
+		if node >= 0:
+			start = curve.get_point_position(node)
+	var parent_after: Dictionary = capture_curve(curve)
 	var branch := Curve3D.new()
-	branch.resource_name = "Новая ветка"
+	branch.resource_name = "Новая дорога"
 	branch.add_point(start)
+	# Заглушка: первый клик по земле заменит её реальной точкой маршрута.
 	branch.add_point(start + Vector3(30.0, 0.0, 30.0))
 	var before: Array = track.extra_road_curves.duplicate()
 	var after: Array = before.duplicate()
 	after.append(branch)
 	var undo := host.get_undo_redo()
 	undo.create_action("Открытый мир: добавить дорогу")
+	if _curve_changed(_curve_before, parent_after):
+		undo.add_do_method(self, "apply_curve_state", curve, parent_after)
+		undo.add_undo_method(self, "apply_curve_state", curve, _curve_before)
 	undo.add_do_method(self, "apply_extra_roads", track, after)
 	undo.add_undo_method(self, "apply_extra_roads", track, before)
 	undo.commit_action()
 	select_road(track.get_effective_curves().size() - 1)
 	set_mode(Modes.Mode.ROUTE)
+	_pending_stub = true
+	toast("Новая дорога: первый клик по земле продолжит её от общего узла.")
 
 
 func apply_extra_roads(target: TrackType, roads: Array) -> void:
 	target.extra_road_curves.assign(roads)
 	selected_road_index = 0
+	_pending_stub = false
 	_bind_resources()
 	target.emit_changed()
 	_after_edit()
