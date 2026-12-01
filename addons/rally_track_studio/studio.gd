@@ -2510,6 +2510,23 @@ func _end_drag() -> void:
 		or drag_kind == "width" or drag_kind == "section_start"
 	match drag_kind:
 		"point", "point_height":
+			if drag_kind == "point" and _members_before.is_empty() and _network_editing() \
+					and _drag_index >= 0 and _drag_index < curve.point_count:
+				var pos: Vector3 = curve.get_point_position(_drag_index)
+				var shared: Dictionary = _snap_to_network(pos, curve)
+				if not shared.is_empty():
+					var host_curve: Curve3D = shared["curve"]
+					var node_offset: float = float(shared["offset"])
+					var node_point: Vector3 = shared["point"]
+					_members_before = [{"curve": host_curve, "state": capture_curve(host_curve)}]
+					var node: int = _nearest_control_on(host_curve, node_point)
+					if node < 0:
+						node = _insert_point_on(host_curve, node_offset, node_point)
+					else:
+						node_point = host_curve.get_point_position(node)
+					if node >= 0:
+						curve.set_point_position(_drag_index, node_point)
+						_refresh_handles([_drag_index - 1, _drag_index, _drag_index + 1])
 			if _members_before.is_empty():
 				_commit_curve("сдвинуть точку", _curve_before)
 			else:
@@ -2586,7 +2603,18 @@ func _move_control(camera: Camera3D, screen_pos: Vector2) -> void:
 	if not bool(ground.get("ok", false)):
 		target = curve.get_point_position(_drag_index)
 	else:
-		target = _snapped_point(ground["point"])
+		var raw_point: Vector3 = ground["point"]
+		var snapped_net: bool = false
+		if _network_editing() and _drag_members.is_empty():
+			var shared: Dictionary = _snap_to_network(raw_point, curve)
+			if not shared.is_empty():
+				var host_curve: Curve3D = shared["curve"]
+				var node_point: Vector3 = shared["point"]
+				var node: int = _nearest_control_on(host_curve, node_point)
+				target = host_curve.get_point_position(node) if node >= 0 else node_point
+				snapped_net = true
+		if not snapped_net:
+			target = _snapped_point(raw_point)
 	var previous: Vector3 = curve.get_point_position(_drag_index)
 	curve.set_point_position(_drag_index, target)
 	_apply_junction_delta(previous, target)
@@ -2771,6 +2799,7 @@ func snap_route_to_ground(only_selected: bool = false) -> void:
 		for i in range(curve.point_count):
 			indices.append(i)
 	var changed_count := 0
+	var all_members_before: Dictionary = {}
 	for raw_idx in indices:
 		var idx := int(raw_idx)
 		var p := curve.get_point_position(idx)
@@ -2792,8 +2821,18 @@ func snap_route_to_ground(only_selected: bool = false) -> void:
 		if found:
 			var target_y := ground_h + (settings.point_height_offset if settings != null else 0.0)
 			if absf(target_y - p.y) > 0.001:
-				curve.set_point_position(idx, Vector3(p.x, target_y, p.z))
+				var next_pos := Vector3(p.x, target_y, p.z)
+				if _network_editing():
+					_capture_junction(idx)
+					for entry in _members_before:
+						var target: Curve3D = entry.get("curve")
+						if target != null and not all_members_before.has(target.get_instance_id()):
+							all_members_before[target.get_instance_id()] = entry
+					_apply_junction_delta(p, next_pos)
+				curve.set_point_position(idx, next_pos)
 				changed_count += 1
+	_drag_members = []
+	_members_before = []
 	if changed_count == 0:
 		toast("Точки уже на уровне рельефа (или рельеф не собран)")
 		return
@@ -2802,7 +2841,10 @@ func snap_route_to_ground(only_selected: bool = false) -> void:
 		refresh_all.append(i)
 	_refresh_handles(refresh_all)
 	_after_curve_changed()
-	_commit_curve("посадить трассу на землю", before)
+	if all_members_before.is_empty():
+		_commit_curve("посадить трассу на землю", before)
+	else:
+		_commit_curve("посадить узел на землю", before, all_members_before.values())
 	toast("Посажено точек на землю: %d" % changed_count)
 
 

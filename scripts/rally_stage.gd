@@ -1204,6 +1204,7 @@ func _blend_height(road_y: float, base: float, distance: float, along: float) ->
 
 ## Радиус смешения высот дорог у перекрёстка (м).
 const JUNCTION_BLEND_RADIUS := 70.0
+const JUNCTION_ROAD_RADIUS := 18.0
 
 
 ## Бугры на соединениях дорог: у Т-перекрёстка земля строится по полю
@@ -1234,13 +1235,14 @@ func _apply_junction_blend(x: float, z: float, height: float, base: float,
 
 
 ## Средневзвешенная высота поверхности у всех дорог в радиусе перекрёстка.
+## Берём ближайший отрезок каждой отдельной кривой, чтобы дальние сегменты
+## и разная плотность точек не утягивали перекрёсток к сырому рельефу.
 ## Только чтение общих массивов сети: безопасно в рабочем потоке стримера.
 func _junction_surface_height(x: float, z: float, base: float) -> float:
 	var radius: float = JUNCTION_BLEND_RADIUS
 	var key := Vector2i(floori(x / network.SPARSE_CELL), floori(z / network.SPARSE_CELL))
-	var ring: int = ceili(radius / network.SPARSE_CELL) + 1
-	var acc: float = 0.0
-	var wsum: float = 0.0
+	var ring: int = ceili(radius / network.SPARSE_CELL)
+	var per_curve := {}
 	for dz in range(-ring, ring + 1):
 		for dx in range(-ring, ring + 1):
 			var bucket: Array = network._segments.get(key + Vector2i(dx, dz), [])
@@ -1261,12 +1263,23 @@ func _junction_surface_height(x: float, z: float, base: float) -> float:
 				var dist: float = sqrt(dxp * dxp + dzp * dzp)
 				if dist >= radius:
 					continue
-				var road_y: float = lerpf(a.y, b.y, t)
-				var chord_along: float = lerpf(network.sample_dists[i], network.sample_dists[int(network._sparse_ends[i])], t)
-				var h: float = _blend_height(road_y, base, dist, chord_along)
-				var w: float = 1.0 - smoothstep(0.0, radius, dist)
-				acc += h * w
-				wsum += w
+				var c_idx: int = int(network.curve_of_sample[i])
+				var prev = per_curve.get(c_idx)
+				if prev == null or dist < float(prev[0]):
+					var road_y: float = lerpf(a.y, b.y, t)
+					var chord_along: float = lerpf(network.sample_dists[i], network.sample_dists[int(network._sparse_ends[i])], t)
+					per_curve[c_idx] = [dist, road_y, chord_along]
+	var acc: float = 0.0
+	var wsum: float = 0.0
+	for c_idx in per_curve.keys():
+		var entry: Array = per_curve[c_idx]
+		var dist: float = float(entry[0])
+		var road_y: float = float(entry[1])
+		var chord_along: float = float(entry[2])
+		var h: float = _blend_height(road_y, base, dist, chord_along)
+		var w: float = 1.0 - smoothstep(0.0, radius, dist)
+		acc += h * w
+		wsum += w
 	if wsum <= 0.0001:
 		return NAN
 	return acc / wsum
@@ -1343,16 +1356,99 @@ func _blend_lane_junction(x: float, z: float, own_curve: int, height: float) -> 
 		return height
 	if not _near_other_road(x, z, own_curve):
 		return height
-	var base: float = _base_height(x, z, network.distance_to_road(x, z))
-	var blended: float = _junction_surface_height(x, z, base)
-	if is_nan(blended):
+	var radius: float = JUNCTION_ROAD_RADIUS
+	var key := Vector2i(floori(x / network.SPARSE_CELL), floori(z / network.SPARSE_CELL))
+	var ring: int = ceili(radius / network.SPARSE_CELL)
+	var per_curve := {}
+	var other_dist: float = INF
+	for dz in range(-ring, ring + 1):
+		for dx in range(-ring, ring + 1):
+			for index_value in network._segments.get(key + Vector2i(dx, dz), []):
+				var i: int = int(index_value)
+				var a: Vector3 = network.samples[i]
+				var b: Vector3 = network.samples[int(network._sparse_ends[i])]
+				var sx: float = b.x - a.x
+				var sz: float = b.z - a.z
+				var length_squared: float = sx * sx + sz * sz
+				var t: float = 0.0
+				if length_squared > 0.000001:
+					t = clampf(((x - a.x) * sx + (z - a.z) * sz) / length_squared, 0.0, 1.0)
+				var px: float = a.x + sx * t
+				var pz: float = a.z + sz * t
+				var dxp: float = x - px
+				var dzp: float = z - pz
+				var dist: float = sqrt(dxp * dxp + dzp * dzp)
+				if dist >= radius:
+					continue
+				var c_idx: int = int(network.curve_of_sample[i])
+				if c_idx != own_curve and dist < other_dist:
+					other_dist = dist
+				var prev = per_curve.get(c_idx)
+				if prev == null or dist < float(prev[0]):
+					per_curve[c_idx] = [dist, lerpf(a.y, b.y, t)]
+	if other_dist >= radius:
 		return height
-	var other_dist: float = _nearest_other_road_distance(x, z, own_curve)
 	var corridor: float = track.half_width_at(network.along_road(x, z)) + track.road_shoulder
-	var strength: float = 1.0 - smoothstep(0.0, corridor, other_dist)
+	var strength: float = 1.0 - smoothstep(0.0, corridor + 2.0, other_dist)
 	if strength <= 0.001:
 		return height
-	return lerpf(height, blended, strength)
+	var acc: float = 0.0
+	var wsum: float = 0.0
+	for c_idx in per_curve.keys():
+		var entry: Array = per_curve[c_idx]
+		var dist: float = float(entry[0])
+		var w: float = 1.0 - smoothstep(0.0, radius, dist)
+		acc += float(entry[1]) * w
+		wsum += w
+	if wsum <= 0.0001:
+		return height
+	return lerpf(height, acc / wsum, strength)
+
+
+## Опустить перекрывающиеся вершины второстепенной дороги/обочины на 2.5-3 см,
+## чтобы на перекрёстках полотна не Z-файтили и обочина не резала асфальт.
+func _junction_overlap_sink(x: float, z: float, own_curve: int, lat: float, own_half: float) -> float:
+	if network == null or not network.sparse or network.curve_count() < 2:
+		return 0.0
+	if not _near_other_road(x, z, own_curve):
+		return 0.0
+	var key := Vector2i(floori(x / network.SPARSE_CELL), floori(z / network.SPARSE_CELL))
+	var best_dist: float = INF
+	var best_curve: int = -1
+	var best_along: float = 0.0
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			for index_value in network._segments.get(key + Vector2i(dx, dz), []):
+				var i: int = int(index_value)
+				var c_idx: int = int(network.curve_of_sample[i])
+				if c_idx == own_curve:
+					continue
+				var a: Vector3 = network.samples[i]
+				var b: Vector3 = network.samples[int(network._sparse_ends[i])]
+				var sx: float = b.x - a.x
+				var sz: float = b.z - a.z
+				var length_squared: float = sx * sx + sz * sz
+				var t: float = 0.0
+				if length_squared > 0.000001:
+					t = clampf(((x - a.x) * sx + (z - a.z) * sz) / length_squared, 0.0, 1.0)
+				var dxp: float = x - (a.x + sx * t)
+				var dzp: float = z - (a.z + sz * t)
+				var dist: float = sqrt(dxp * dxp + dzp * dzp)
+				if dist < best_dist:
+					best_dist = dist
+					best_curve = c_idx
+					best_along = lerpf(network.sample_dists[i], network.sample_dists[int(network._sparse_ends[i])], t)
+	if best_curve < 0:
+		return 0.0
+	var other_half: float = track.half_width_at(best_along)
+	if absf(lat) > own_half:
+		if best_dist < other_half + 0.25:
+			return -0.03
+		return 0.0
+	if best_dist < other_half - 0.15:
+		if other_half > own_half + 0.05 or (absf(other_half - own_half) <= 0.05 and best_curve < own_curve):
+			return -0.025
+	return 0.0
 
 
 # ------------------------------------------------------------- река и мосты
@@ -2424,7 +2520,7 @@ func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, 
 			# смешивает сам (_apply_junction_blend), поэтому лепить его не нужно.
 			if absf(lat) <= corridor:
 				y = _blend_lane_junction(point.x, point.z, curve_index, y)
-			y += ROAD_MESH_LIFT
+			y += ROAD_MESH_LIFT + _junction_overlap_sink(point.x, point.z, curve_index, lat, half)
 			vertices[row * lanes + lane] = Vector3(point.x, y, point.z)
 			uvs[row * lanes + lane] = Vector2(lat, distance)
 

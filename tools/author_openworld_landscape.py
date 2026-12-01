@@ -168,7 +168,8 @@ bank_width = 28.0
         ', '.join('SubResource("Land_Lake_%d")' % i for i in range(len(LAKES))))
     track_text = track_text.replace('[resource]\n', '[resource]\n' + fields, 1)
     # A world must retain terrain beyond the narrow roadside strip.
-    for key, value in {'terrain_margin': '450.0', 'hills_height': '4.0',
+    for key, value in {'terrain_margin': '450.0', 'hills_height': '10.0',
+                       'ridge_height': '24.0', 'ridge_frequency': '0.0012',
                        'detail_height': '0.12', 'road_ditch_depth': '0.12',
                        'embankment_min_width': '18.0', 'scenery_density': '1.25',
                        'road_feature_height': '0.0', 'bumps_amplitude': '0.0',

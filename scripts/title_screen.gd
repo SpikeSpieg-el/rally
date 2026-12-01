@@ -35,9 +35,10 @@ var config: GameConfigType = null
 ## Машина, выбранная в гараже: индекс в списке сетапов текущей машины.
 var selected_setup: int = 0
 var _preview_clock := 0.0
-## Размеры шрифтов из .tscn: от них считаем крупность для телефона.
+## Размеры шрифтов и высоты кнопок из .tscn: от них считаем крупность для телефона.
 var _title_base_size: int = 104
 var _button_base_sizes: Dictionary = {}
+var _button_base_heights: Dictionary = {}
 var _ui_theme: UiThemeType = null
 
 
@@ -67,12 +68,25 @@ func _ready() -> void:
 	var game: Node = _game()
 	testpad_button.visible = game != null and bool(game.call("has_test_polygon"))
 	vr_button = Button.new()
+	vr_button.name = "VrButton"
 	vr_button.text = "РЕЖИМ: ПК (включить VR / OpenXR)"
+	vr_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	vr_button.custom_minimum_size = Vector2(0.0, 60.0)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		if settings_button.has_theme_stylebox_override(state):
+			vr_button.add_theme_stylebox_override(state, settings_button.get_theme_stylebox(state))
+	if settings_button.has_theme_color_override("font_color"):
+		vr_button.add_theme_color_override("font_color", settings_button.get_theme_color("font_color"))
+	vr_button.mouse_entered.connect(vr_button.grab_focus)
 	vr_button.pressed.connect(_toggle_vr)
-	start_button.get_parent().add_child(vr_button)
+	var actions := start_button.get_parent()
+	actions.add_child(vr_button)
+	actions.move_child(vr_button, quit_button.get_index())
 	# Кнопка VR создана кодом уже после расчёта крупности — даём ей тот же
 	# размер шрифта, что и остальным.
-	_button_base_sizes[vr_button] = 17
+	_button_base_sizes[vr_button] = 18
+	_button_base_heights[vr_button] = 60.0
+	_update_focus_neighbors()
 	_apply_ui_scale()
 	start_button.grab_focus()
 
@@ -108,6 +122,28 @@ func _cache_button_sizes() -> void:
 	for button in [start_button, testpad_button, settings_button, quit_button]:
 		if button != null:
 			_button_base_sizes[button] = button.get_theme_font_size("font_size")
+			_button_base_heights[button] = button.custom_minimum_size.y
+
+
+## Выстроить замкнутый цикл фокуса по видимым кнопкам меню.
+func _update_focus_neighbors() -> void:
+	var actions := start_button.get_parent()
+	if actions == null:
+		return
+	var visible_buttons: Array[Button] = []
+	for child in actions.get_children():
+		var btn := child as Button
+		if btn != null and btn.visible:
+			visible_buttons.append(btn)
+	var count := visible_buttons.size()
+	if count == 0:
+		return
+	for i in range(count):
+		var btn := visible_buttons[i]
+		var prev_btn := visible_buttons[(i - 1 + count) % count]
+		var next_btn := visible_buttons[(i + 1) % count]
+		btn.focus_neighbor_top = btn.get_path_to(prev_btn)
+		btn.focus_neighbor_bottom = btn.get_path_to(next_btn)
 
 
 ## Телефон/браузер: заголовок и кнопки крупнее, иначе на ладони они читаются
@@ -115,7 +151,18 @@ func _cache_button_sizes() -> void:
 func _apply_ui_scale() -> void:
 	if _ui_theme == null:
 		return
-	var scale_amount: float = LayoutType.ui_scale()
+	var viewport_size := get_viewport().get_visible_rect().size
+	var scale_amount: float = LayoutType.ui_scale(viewport_size)
+	var menu := get_node_or_null("Menu") as Control
+	if menu != null:
+		if LayoutType.is_portrait(viewport_size):
+			menu.anchor_right = 1.0
+			menu.offset_left = 44.0
+			menu.offset_right = -44.0
+		else:
+			menu.anchor_right = 0.38
+			menu.offset_left = 80.0
+			menu.offset_right = 0.0
 	var title := get_node_or_null("Menu/Column/Title") as Label
 	if title != null:
 		title.add_theme_font_size_override("font_size", roundi(float(_title_base_size) * scale_amount))
@@ -125,11 +172,10 @@ func _apply_ui_scale() -> void:
 		if ctrl == null:
 			continue
 		ctrl.add_theme_font_size_override("font_size", roundi(float(base_size) * scale_amount))
-		# На телефоне кнопки ещё и выше: палец не должен целиться в 60 px.
-		if scale_amount > 1.0:
-			var minimum: Vector2 = ctrl.custom_minimum_size
-			minimum.y = roundf(maxf(minimum.y, 60.0) * scale_amount)
-			ctrl.custom_minimum_size = minimum
+		var base_height: float = float(_button_base_heights.get(button, 60.0))
+		var minimum: Vector2 = ctrl.custom_minimum_size
+		minimum.y = roundf(base_height * scale_amount) if scale_amount > 1.0 else base_height
+		ctrl.custom_minimum_size = minimum
 
 
 func _on_viewport_resized() -> void:
