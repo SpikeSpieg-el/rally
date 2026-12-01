@@ -2092,7 +2092,6 @@ func _weather_snow_cover() -> float:
 func _build_road(light: bool = false, from_pct: float = 0.0, to_pct: float = 0.0, distance_start: float = 0.0, distance_end: float = -1.0, chunk_parent: Node3D = null) -> void:
 	var length: float = network.total_length
 	var end: float = length if distance_end < 0.0 else minf(length, distance_end)
-	var global_span: float = maxf(end - distance_start, 0.0001)
 	var destination: Node3D = generated if chunk_parent == null else chunk_parent
 	var streamed: bool = light and chunk_parent != null
 	var stream_clock = chunk_parent.get_parent()._clock if streamed else null
@@ -2103,14 +2102,14 @@ func _build_road(light: bool = false, from_pct: float = 0.0, to_pct: float = 0.0
 		var local_end: float = minf(end, curve_end) - curve_start
 		if local_end - local_start < 0.5:
 			continue
-		await _build_road_ribbon(curve_index, local_start, local_end, distance_start, global_span, light, from_pct, to_pct, destination, streamed, stream_clock)
+		await _build_road_ribbon(curve_index, local_start, local_end, light, from_pct, to_pct, destination, streamed, stream_clock)
 		if destination != null and not is_instance_valid(destination):
 			return
 
 
 ## Одна лента одной дороги: меш + коллизия. Высота краёв совпадает с землёй
 ## (та же функция height_at), поэтому стык не просвечивает.
-func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, global_start: float, global_span: float, light: bool, from_pct: float, to_pct: float, destination: Node3D, streamed: bool, stream_clock: Node) -> void:
+func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, light: bool, from_pct: float, to_pct: float, destination: Node3D, streamed: bool, stream_clock: Node) -> void:
 	var step: float = maxf(0.5, track.road_step)
 	if track.bumps_amplitude > 0.0 or track.bumps_roughness > 0.0:
 		# Самое короткое локальное пятно — 18 м; больше нет синусоиды,
@@ -2203,7 +2202,7 @@ func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, 
 			await get_tree().process_frame
 
 	for row in range(rows):
-		var d: float = distance_start + span * float(row) / float(rows - 1)
+		var d: float = curve_start + local_start + span * float(row) / float(rows - 1)
 		# Identical normals at shared chunk boundaries (sample outside the chunk).
 		var along: Vector3 = network.direction_at(d) * 2.0
 		along.y = network.height_at_along(d + 1.0) + _surface_bumps_along(d + 1.0) - network.height_at_along(d - 1.0) - _surface_bumps_along(d - 1.0)
