@@ -222,7 +222,7 @@ def ru_house():
     scene.box("nalic_s", (0.05, 1.18, 1.02), "trim", origin=(3.02, 1.6, 0.3))
     # Дверь, крыльцо и труба.
     scene.box("door", (0.9, 1.8, 0.08), "door", origin=(-1.5, 0.9, 2.14))
-    scene.box("porch", (1.5, 0.18, 1.0), "plank", origin=(-1.5, 0.09, 2.6))
+    scene.box("porch", (1.5, 0.18, 1.0), "wall", origin=(-1.5, 0.09, 2.6))
     scene.box("canopy", (1.7, 0.08, 1.2), "roof", origin=(-1.5, 2.25, 2.7))
     scene.box("brick", (0.5, 1.5, 0.5), "brick", origin=(1.9, 3.6, 0.7))
     scene.body("Body", [
@@ -236,7 +236,6 @@ def ru_barn():
     """Дощатый сарай с широкими воротами и пологой крышей."""
     scene = Scene("RUBarn")
     scene.material("wall", (0.5, 0.42, 0.3), "plank")
-    scene.material("roof", (0.56, 0.5, 0.4), "plank")
     scene.material("gate", (0.34, 0.28, 0.2), "plank")
     scene.material("straw_m", (0.72, 0.6, 0.38), "straw")
     scene.box("body", (4.6, 2.4, 3.4), "wall", origin=(0.0, 1.2, 0.0))
