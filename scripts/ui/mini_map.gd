@@ -1,9 +1,34 @@
 ## Мини-карта спецучастка. Рисует осевую линию, старт/финиш, контрольные
 ## точки, машину и «пройденный» отрезок. Поддерживает единый пиксельный стиль
 ## HUD через RallyHudStyle / pixel_mode.
+##
+## Режимы карты (map_mode):
+##   MINI — малая мини-карта HUD: весь маршрут вписывается в панель (север вверх).
+##   FULL — полноэкранная карта: по умолчанию весь маршрут; зум 50/100/150 м
+##           центрируется на машине (север вверх).
+##   GTA  — динамическая мини-карта в стиле GTA: центр на машине, карта поворачивается
+##           по направлению движения, зум 50/100/150 м.
+## Приближение (zoom_level): FIT — весь маршрут; M150/M100/M50 — по короткой
+## стороне панели видно 150/100/50 метров вокруг машины.
 @tool
 class_name MiniMap
 extends Control
+
+enum MapMode {
+	MINI,
+	FULL,
+	GTA,
+}
+
+enum ZoomLevel {
+	FIT,
+	M150,
+	M100,
+	M50,
+}
+
+signal mode_changed(mode: MapMode)
+signal zoom_changed(level: ZoomLevel)
 
 @export var hud_style: RallyHudStyle:
 	set(v):
@@ -54,6 +79,31 @@ extends Control
 		ghost_marker_size = v
 		queue_redraw()
 @export_range(0.5, 5.0, 0.1) var ghost_outline_width: float = 1.6
+@export_group("Режимы карты")
+## MINI — малая мини-карта HUD (весь маршрут). FULL — полноэкранная карта.
+## GTA — динамическая мини-карта: центр на машине, поворот по направлению,
+## зум 50/100/150 м.
+@export var map_mode: MapMode = MapMode.MINI:
+	set(v):
+		if map_mode == v:
+			return
+		map_mode = v
+		if v == MapMode.GTA and zoom_level == ZoomLevel.FIT:
+			zoom_level = ZoomLevel.M150
+		_compute_transform()
+		queue_redraw()
+		mode_changed.emit(v)
+## Приближение: FIT — весь маршрут; M150/M100/M50 — видимый отрезок
+## 150/100/50 м по короткой стороне панели вокруг машины.
+@export var zoom_level: ZoomLevel = ZoomLevel.FIT:
+	set(v):
+		if zoom_level == v:
+			return
+		zoom_level = v
+		_compute_transform()
+		queue_redraw()
+		zoom_changed.emit(v)
+
 @export_group("Геометрия и тени")
 ## Скругление карточки, px.
 @export_range(0, 40, 1) var corner_radius: int = 10
@@ -89,6 +139,9 @@ var _screen: PackedVector2Array = PackedVector2Array()
 var _screens: Array = []
 var _scale: float = 1.0
 var _offset: Vector2 = Vector2.ZERO
+## Поворот карты в радианах: 0 — север вверх; в GTA-режиме — поворот
+## по направлению движения, чтобы мышь/машина всегда смотрели «вверх».
+var _rotation: float = 0.0
 ## Кэш «пройденного» отрезка: `slice()` в каждом кадре создавал новый массив
 ## на 1400 точек, а в браузере это заметная работа сборщика мусора. Пересчёт
 ## — только когда машина реально перешла на следующую точку маршрута.
@@ -179,6 +232,10 @@ func set_car(car_pos: Vector2, heading: float) -> void:
 	car_position = car_pos
 	car_heading = heading
 	has_car = true
+	# В GTA и зумированных режимах карта следит за машиной: экранные ломаные
+	# пересчитываются раз в кадр (маршрут прорежен до ≤1400 точек, это дешёво).
+	if map_mode == MapMode.GTA or zoom_meters() > 0.0:
+		_compute_transform()
 	queue_redraw()
 
 
@@ -205,19 +262,68 @@ func set_progress(val: float) -> void:
 	queue_redraw()
 
 
-func _compute_transform() -> void:
-	_screen.clear()
-	_screens.clear()
-	_scale = 1.0
-	_offset = Vector2.ZERO
-	var w := self.size.x
-	var h := self.size.y
-	if route.is_empty() or w <= 1.0 or h <= 1.0:
-		return
+func get_map_mode() -> MapMode:
+	return map_mode
+
+
+func get_zoom_level() -> ZoomLevel:
+	return zoom_level
+
+
+func set_map_mode(mode: MapMode) -> void:
+	map_mode = mode
+
+
+func set_zoom_level(level: ZoomLevel) -> void:
+	zoom_level = level
+
+
+## Приближение/отдаление: direction > 0 — впритык (меньше метров), < 0 — подальше.
+func cycle_zoom(direction: int) -> void:
+	var order: Array = [ZoomLevel.FIT, ZoomLevel.M150, ZoomLevel.M100, ZoomLevel.M50]
+	if map_mode == MapMode.GTA:
+		# У GTA-мини-карты нет режима «весь маршрут»: от 150 м к 50 м.
+		order = [ZoomLevel.M150, ZoomLevel.M100, ZoomLevel.M50]
+	var index: int = order.find(zoom_level)
+	if index < 0:
+		index = 0
+	var next: int = clampi(index + direction, 0, order.size() - 1)
+	set_zoom_level(order[next] as ZoomLevel)
+
+
+## Длина видимого отрезка в метрах по короткой стороне панели; 0 — весь маршрут.
+func zoom_meters() -> float:
+	match zoom_level:
+		ZoomLevel.M150:
+			return 150.0
+		ZoomLevel.M100:
+			return 100.0
+		ZoomLevel.M50:
+			return 50.0
+	return 0.0
+
+
+## Подпись текущего зума для индикатора в оверлее.
+func zoom_label() -> String:
+	match zoom_level:
+		ZoomLevel.FIT:
+			return "ВЕСЬ МАРШРУТ"
+		ZoomLevel.M150:
+			return "150 м"
+		ZoomLevel.M100:
+			return "100 м"
+		ZoomLevel.M50:
+			return "50 м"
+	return ""
+
+
+## Границы всего маршрута по всем дорогам сети (мин. окружность по XZ).
+func _route_bounds() -> Rect2:
 	var min_x: float = INF
 	var min_z: float = INF
 	var max_x: float = -INF
 	var max_z: float = -INF
+	var found: bool = false
 	for route_value in routes:
 		var points := route_value as PackedVector2Array
 		if points == null:
@@ -227,13 +333,64 @@ func _compute_transform() -> void:
 			max_x = maxf(max_x, p.x)
 			min_z = minf(min_z, p.y)
 			max_z = maxf(max_z, p.y)
+		found = true
+	if not found:
+		return Rect2()
+	return Rect2(min_x, min_z, max_x - min_x, max_z - min_z)
+
+
+## Зумированный вид: центр на машине (или на центре маршрута, если машины
+## ещё нет), масштаб — видимый отрезок метров по короткой стороне панели.
+## GTA — карта поворачивается по направлению движения.
+func _compute_zoomed_transform(w: float, h: float) -> void:
+	var meters: float = zoom_meters()
+	if meters <= 0.0:
+		meters = 150.0
+	var focus: Vector2 = car_position
+	if not has_car:
+		var bounds := _route_bounds()
+		if bounds.size.x > 0.0 and bounds.size.y > 0.0:
+			focus = bounds.position + bounds.size * 0.5
+	_scale = minf(w, h) / meters
+	_rotation = car_heading if map_mode == MapMode.GTA else 0.0
+	_offset = Vector2(w, h) * 0.5 - (focus * _scale).rotated(_rotation)
+	for route_value in routes:
+		var points := route_value as PackedVector2Array
+		var screen := PackedVector2Array()
+		if points != null:
+			for p in points:
+				var pt := (p * _scale).rotated(_rotation) + _offset
+				screen.append(pt.round() if pixel_mode else pt)
+		_screens.append(screen)
+	_screen = _screens[0] as PackedVector2Array if not _screens.is_empty() else PackedVector2Array()
+
+
+func _compute_transform() -> void:
+	_screen.clear()
+	_screens.clear()
+	_scale = 1.0
+	_offset = Vector2.ZERO
+	_rotation = 0.0
+	var w := self.size.x
+	var h := self.size.y
+	if w <= 1.0 or h <= 1.0:
+		return
+	if map_mode == MapMode.GTA or zoom_meters() > 0.0:
+		_compute_zoomed_transform(w, h)
+		# В GTA экранные точки пересчитываются каждый кадр (поворот + следующая
+		# за машиной): кэш «пройденного» отрезка по индексу стал бы陈旧.
+		if _rotation != 0.0:
+			_passed_index = -1
+		return
+	# MINI / FULL-FIT: весь маршрут вписывается в панель, север вверх.
+	var bounds := _route_bounds()
+	if bounds.size.x <= 0.0 or bounds.size.y <= 0.0:
+		return
 	var margin: float = 18.0
 	var usable_w: float = maxf(8.0, w - margin * 2.0)
 	var usable_h: float = maxf(8.0, h - margin * 2.0)
-	var span_x: float = maxf(1.0, max_x - min_x)
-	var span_z: float = maxf(1.0, max_z - min_z)
-	_scale = minf(usable_w / span_x, usable_h / span_z)
-	var center_world := Vector2((min_x + max_x) * 0.5, (min_z + max_z) * 0.5)
+	_scale = minf(usable_w / bounds.size.x, usable_h / bounds.size.y)
+	var center_world := bounds.position + bounds.size * 0.5
 	_offset = Vector2(w, h) * 0.5 - center_world * _scale
 	for route_value in routes:
 		var points := route_value as PackedVector2Array
@@ -247,7 +404,10 @@ func _compute_transform() -> void:
 
 
 func _to_screen(p: Vector2) -> Vector2:
-	var pt := p * _scale + _offset
+	var v := p * _scale
+	if _rotation != 0.0:
+		v = v.rotated(_rotation)
+	var pt := v + _offset
 	return pt.round() if pixel_mode else pt
 
 
@@ -319,7 +479,7 @@ func _draw() -> void:
 		])
 		var g_rot := PackedVector2Array()
 		for p in g_pts:
-			g_rot.append(ghost_screen + p.rotated(-ghost_heading))
+			g_rot.append(ghost_screen + p.rotated(-ghost_heading + _rotation))
 		draw_circle(ghost_screen, gs * 0.85, ghost_outline_color)
 		draw_colored_polygon(g_rot, ghost_color)
 
@@ -334,7 +494,7 @@ func _draw() -> void:
 		])
 		var rotated := PackedVector2Array()
 		for p in pts:
-			rotated.append(car_screen + p.rotated(-car_heading))
+			rotated.append(car_screen + p.rotated(-car_heading + _rotation))
 		draw_circle(car_screen, s * 0.85, marker_outline_color)
 		draw_colored_polygon(rotated, car_color)
 
@@ -371,6 +531,10 @@ func _nearest_route_index(p: Vector2) -> int:
 
 
 func _draw_grid(rect: Rect2) -> void:
+	if _rotation != 0.0:
+		# GTA: сетка вращается вместе с картой, как на мини-карте GTA.
+		_draw_grid_rotated(rect)
+		return
 	if pixel_mode:
 		var step := 24.0
 		var x := step
@@ -386,3 +550,31 @@ func _draw_grid(rect: Rect2) -> void:
 	var cy: float = rect.size.y * 0.5
 	draw_line(Vector2(cx, 10.0), Vector2(cx, rect.size.y - 10.0), grid_color, 1.0)
 	draw_line(Vector2(10.0, cy), Vector2(rect.size.x - 10.0, cy), grid_color, 1.0)
+
+
+## GTA: сетка вращается вместе с картой вокруг центра панели.
+func _draw_grid_rotated(rect: Rect2) -> void:
+	var cx: float = rect.size.x * 0.5
+	var cy: float = rect.size.y * 0.5
+	var step: float = 24.0
+	if not pixel_mode:
+		step = 48.0
+	var endpoints := PackedVector2Array()
+	var x: float = step
+	while x < rect.size.x - 4.0:
+		endpoints.append(Vector2(x, 8.0))
+		endpoints.append(Vector2(x, rect.size.y - 8.0))
+		x += step
+	var y: float = step
+	while y < rect.size.y - 4.0:
+		endpoints.append(Vector2(8.0, y))
+		endpoints.append(Vector2(rect.size.x - 8.0, y))
+		y += step
+	for i in range(0, endpoints.size(), 2):
+		var a := _rotate_around(endpoints[i], cx, cy)
+		var b := _rotate_around(endpoints[i + 1], cx, cy)
+		draw_line(a, b, grid_color, 1.0)
+
+
+func _rotate_around(p: Vector2, cx: float, cy: float) -> Vector2:
+	return Vector2(cx, cy) + (p - Vector2(cx, cy)).rotated(_rotation)

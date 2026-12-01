@@ -38,6 +38,7 @@ var editor_suspend_auto_rebuild: bool = false
 
 const CarType = preload("res://scripts/rally_car.gd")
 const InputSettings = preload("res://scripts/ui/input_settings.gd")
+const MapOverlay = preload("res://scripts/ui/map_overlay.gd")
 const GameSettings = preload("res://scripts/ui/game_settings.gd")
 const TrackConfigType = preload("res://scripts/data/rally_track_config.gd")
 const CarSetupType = preload("res://scripts/data/rally_car_setup.gd")
@@ -300,6 +301,8 @@ var slip_bar: GaugeBar = null
 var suspension_bar: GaugeBar = null
 var gforce_bar: GaugeBar = null
 var mini_map: MiniMap = null
+var map_overlay: MapOverlay = null
+var map_view: MiniMap = null
 var pause_panel: Control = null
 var results_panel: Control = null
 var results_label: Label = null
@@ -5280,6 +5283,16 @@ func _setup_hud() -> void:
 
 	# Мини-карта — узел из сцены, экспорты (цвета) editable прямо в инспекторе.
 	mini_map = _hud_node("RallyHUD/MiniMap") as MiniMap
+	# Полноэкранная карта (оверлей): свои режимы FULL и зум 50/100/150 м.
+	map_overlay = _hud_node("RallyHUD/MapOverlay") as MapOverlay
+	if map_overlay != null:
+		map_view = map_overlay.get_map_view()
+	if hud_controller != null:
+		if map_overlay != null:
+			map_overlay.set_hud_style(hud_controller.get_effective_style())
+		if hud_controller.has_signal("hud_style_applied"):
+			if not hud_controller.is_connected("hud_style_applied", Callable(self, "_on_hud_style_applied")):
+				hud_controller.connect("hud_style_applied", Callable(self, "_on_hud_style_applied"))
 	_populate_mini_map()
 
 	# Спидометр.
@@ -5384,6 +5397,10 @@ func _update_input_hint() -> void:
 	if device == "keyboard":
 		hint_label.text += "  •  [%s] ТРЕК  •  [%s] RADIO" % [
 			label.call("radio_next"), label.call("radio_toggle")
+		]
+		hint_label.text += "  •  [%s] КАРТА  •  [%s] GTA-КАРТА  •  [%s/%s] ЗУМ" % [
+			label.call("map_toggle"), label.call("map_gta_mode"),
+			label.call("map_zoom_out"), label.call("map_zoom_in")
 		]
 
 
@@ -5519,24 +5536,34 @@ func _update_hud() -> void:
 	if delta_widget != null and not _last_ghost_state.is_empty():
 		if delta_widget.has_method("update_live_delta"):
 			delta_widget.call("update_live_delta", _last_ghost_state)
-	# Мини-карта.
+	# Мини-карта (HUD) и карта в оверлее получают одинаковые данные.
+	var maps: Array[MiniMap] = []
 	if mini_map != null:
+		maps.append(mini_map)
+	if map_view != null and map_overlay != null and map_overlay.visible:
+		maps.append(map_view)
+	if not maps.is_empty():
 		var forward: Vector3 = car.global_transform.basis.z
 		var heading: float = atan2(-forward.x, -forward.z)
-		mini_map.set_car(Vector2(car.global_position.x, car.global_position.z), heading)
+		var car_pos := Vector2(car.global_position.x, car.global_position.z)
+		for m in maps:
+			m.set_car(car_pos, heading)
 		if bool(_last_ghost_state.get("ghost_map_active", false)):
 			var g_pos := Vector2(_last_ghost_state.get("ghost_pos_xz", Vector2.ZERO))
 			var g_head: float = float(_last_ghost_state.get("ghost_heading", 0.0))
-			mini_map.set_ghost(g_pos, g_head, true)
+			for m in maps:
+				m.set_ghost(g_pos, g_head, true)
 		else:
-			mini_map.clear_ghost()
+			for m in maps:
+				m.clear_ghost()
 		var progress: float = 0.0
 		if network != null and network.total_length > 0.0:
 			progress = clampf(
 				network.along_road(car.global_position.x, car.global_position.z) / network.total_length,
 				0.0, 1.0
 			)
-		mini_map.set_progress(progress)
+		for m in maps:
+			m.set_progress(progress)
 
 
 func _populate_mini_map() -> void:
@@ -5567,6 +5594,44 @@ func _populate_mini_map() -> void:
 		Vector2(start_pos.x, start_pos.z),
 		Vector2(finish_pos.x, finish_pos.z)
 	)
+	if map_view != null:
+		map_view.set_routes(
+			routes,
+			cps,
+			Vector2(start_pos.x, start_pos.z),
+			Vector2(finish_pos.x, finish_pos.z)
+		)
+
+
+## Переключение полной карты (оверлей): Tab открывает/закрывает.
+func _toggle_map() -> void:
+	if map_overlay != null:
+		map_overlay.toggle()
+
+
+## Приближение/отдаление карты: в оверлее — его зум, иначе зум GTA-мини-карты.
+func _map_zoom(direction: int) -> void:
+	if map_overlay != null and map_overlay.visible:
+		map_overlay.cycle_zoom(direction)
+	elif mini_map != null and mini_map.get_map_mode() == MiniMap.MapMode.GTA:
+		mini_map.cycle_zoom(direction)
+
+
+## Переключение динамической мини-карты в стиле GTA на HUD (поворот по ходу,
+## зум 50/100/150 м). Полная карта оверлея от этого не трогается.
+func _toggle_gta_minimap() -> void:
+	if mini_map == null:
+		return
+	if mini_map.get_map_mode() == MiniMap.MapMode.GTA:
+		mini_map.set_map_mode(MiniMap.MapMode.MINI)
+	else:
+		mini_map.set_map_mode(MiniMap.MapMode.GTA)
+
+
+## Стиль HUD поменялся (например, из меню паузы): переносим его в оверлей карты.
+func _on_hud_style_applied(_pixel_active: bool) -> void:
+	if map_overlay != null and hud_controller != null:
+		map_overlay.set_hud_style(hud_controller.get_effective_style())
 
 
 ## Рекорд с учётом условий заезда. Погода и профиль полотна меняют сцепление,
@@ -5670,6 +5735,22 @@ func _process(delta: float) -> void:
 	# закрывать саму паузу или запускать повторно назначенное действие.
 	if input_settings != null and input_settings.blocks_actions():
 		return
+	# Режимы карты: открытие полной карты, зум 50/100/150 м, GTA-мини-карта.
+	# Обрабатываем в _process (как паузу), чтобы клавиши работали независимо
+	# от того, хватил ли оверлей карты событие focus-навигации.
+	if Input.is_action_just_pressed("map_toggle"):
+		_toggle_map()
+	if Input.is_action_just_pressed("map_zoom_in"):
+		_map_zoom(1)
+	if Input.is_action_just_pressed("map_zoom_out"):
+		_map_zoom(-1)
+	if Input.is_action_just_pressed("map_gta_mode"):
+		_toggle_gta_minimap()
+	if Input.is_action_just_pressed("ui_cancel"):
+		# По плате GTA: Esc сначала закрывает карту, паузу не трогает.
+		if map_overlay != null and map_overlay.visible:
+			map_overlay.close()
+			return
 	if Input.is_action_just_pressed("pause"):
 		_set_paused(not is_paused)
 		return

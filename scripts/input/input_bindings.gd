@@ -27,6 +27,10 @@ const ACTIONS := [
 	{"id":"radio_next", "label":"Следующий трек"},
 	{"id":"radio_toggle", "label":"Радио вкл/выкл"},
 	{"id":"pause", "label":"Пауза"},
+	{"id":"map_toggle", "label":"Карта"},
+	{"id":"map_zoom_in", "label":"Зум карты: приближение"},
+	{"id":"map_zoom_out", "label":"Зум карты: отдаление"},
+	{"id":"map_gta_mode", "label":"GTA мини-карта"},
 ]
 
 var path: String = DEFAULT_PATH
