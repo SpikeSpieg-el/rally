@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="RallyTrackConfig" format=3] uid="uid://bnccrrbrg2brx"
+[gd_resource type="Resource" script_class="RallyTrackConfig" format=3 uid="uid://bnccrrbrg2brx"]
 
 [ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_high_street.tres" id="1_high_street"]
 [ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_town_square.tres" id="2_town_square"]

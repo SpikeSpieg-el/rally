@@ -726,10 +726,13 @@ def emit_track_config(order, lengths, roads):
     curves = ", ".join('ExtResource("%d_%s")' % (idx + 2, name)
                        for idx, name in enumerate(order[1:]))
     # Сцена ссылается на ресурс по uid: пересборка не должна его терять.
-    header = '[gd_resource type="Resource" script_class="RallyTrackConfig" format=3]'
+    # uid ставится ВНУТРИ скобок тега — как пишет сам Godot; атрибут после
+    # `]` ломает парсер и весь ресурс не грузится.
+    header = '[gd_resource type="Resource" script_class="RallyTrackConfig" format=3'
     existing_uid = read_uid(TRACK_PATH)
     if existing_uid:
         header += ' uid="%s"' % existing_uid
+    header += ']'
     text = (
         header + '\n\n'
         + "\n".join(ext)
@@ -831,10 +834,11 @@ def emit_scenery_config():
         "%.1f, %.1f, %.1f" % (x, z, r) for x, z, r, _ in BIOME_SPOTS)
     zones = "PackedInt32Array(%s)" % ", ".join(str(z) for _, _, _, z in BIOME_SPOTS)
     biome_arr = ", ".join('ExtResource("%s")' % b for b in biomes)
-    header = '[gd_resource type="Resource" script_class="RallySceneryConfig" format=3]'
+    header = '[gd_resource type="Resource" script_class="RallySceneryConfig" format=3'
     existing_uid = read_uid(SCENERY_PATH)
     if existing_uid:
         header += ' uid="%s"' % existing_uid
+    header += ']'
     text = (
         header + '\n\n'
         + "\n".join(ext)
