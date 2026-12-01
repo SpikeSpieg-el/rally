@@ -129,7 +129,7 @@ func _build_toolbar() -> void:
 
 	_rebuild_button = Button.new()
 	_rebuild_button.text = "Собрать"
-	_rebuild_button.tooltip_text = "Пересобрать мир по текущей осевой (Ctrl+R)"
+	_rebuild_button.tooltip_text = "Ctrl+R: собрать участок у выбранной точки (для большой карты — локальный предпросмотр)"
 	_rebuild_button.focus_mode = Control.FOCUS_NONE
 	_rebuild_button.pressed.connect(_on_rebuild)
 	_bar.add_child(_rebuild_button)
@@ -137,7 +137,7 @@ func _build_toolbar() -> void:
 	_fast_button = Button.new()
 	_fast_button.text = "Быстро"
 	_fast_button.toggle_mode = true
-	_fast_button.tooltip_text = "Черновая пересборка мира (крупнее шаг сетки, без леса/реки/отбойников — в разы быстрее)"
+	_fast_button.tooltip_text = "Черновой локальный рельеф и дороги, без леса, воды и игровых коллизий"
 	_fast_button.focus_mode = Control.FOCUS_NONE
 	_fast_button.toggled.connect(_on_fast_toggled)
 	_bar.add_child(_fast_button)
@@ -168,7 +168,7 @@ func _build_toolbar() -> void:
 
 	_save_button = Button.new()
 	_save_button.text = "Сохранить"
-	_save_button.tooltip_text = "Записать все открытые сцены и ресурсы на диск"
+	_save_button.tooltip_text = "Сохранить сцены и ресурсы; явно обновить PNG-план (автосохранение план не рисует)"
 	_save_button.focus_mode = Control.FOCUS_NONE
 	_save_button.pressed.connect(_on_save)
 	_bar.add_child(_save_button)
@@ -198,12 +198,13 @@ func _sync_toolbar() -> void:
 	if studio == null or _toggle == null or _settings == null:
 		return
 	var state_hash := hash([
-		studio.active, studio.stage != null, int(studio.mode),
+		studio.active, studio.stage != null, int(studio.mode), studio.building,
 		_settings.auto_rebuild, _settings.show_hud, _settings.eco_mode, _settings.fast_rebuild
 	])
 	if state_hash == _last_toolbar_state:
 		return
 	_last_toolbar_state = state_hash
+	_rebuild_button.disabled = studio.building
 	_toggle.set_pressed_no_signal(studio.active)
 	for i in range(_mode_buttons.size()):
 		var button: Button = _mode_buttons[i]

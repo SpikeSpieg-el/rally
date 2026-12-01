@@ -213,7 +213,8 @@ func carve(x: float, z: float, natural: float, cfg: RallyRiverConfig) -> float:
 func build_water_mesh(
 	cfg: RallyRiverConfig,
 	blocked: Callable = Callable(),
-	ground: Callable = Callable()
+	ground: Callable = Callable(),
+	clip: Rect2 = Rect2()
 ) -> ArrayMesh:
 	if cfg == null or samples.size() < 2:
 		return null
@@ -245,7 +246,8 @@ func build_water_mesh(
 		var right_z: float = point.z + side.z * width
 		var left_y: float = center_y + wave * 0.35
 		var right_y: float = center_y + wave * 0.55
-		if ground.is_valid():
+		var in_clip: bool = not clip.has_area() or clip.grow(reach).has_point(Vector2(point.x, point.z))
+		if in_clip and ground.is_valid():
 			# Кромка садится на береговую линию из carve(): вода не висит над
 			# землёй и не перерезает берег. Опускаем не больше чем на полметра:
 			# иначе на грубой сетке рельефа кромка «съезжает» по склону и
@@ -269,8 +271,8 @@ func build_water_mesh(
 		colors.append(Color(1.0, grain, 0.0, 1.0))
 		if i > 0:
 			var base: int = (i - 1) * 3
-			var skip: bool = false
-			if blocked.is_valid():
+			var skip: bool = not in_clip
+			if in_clip and blocked.is_valid():
 				skip = blocked.call(point.x, point.z)
 			if not skip:
 				for column in range(2):
@@ -284,6 +286,8 @@ func build_water_mesh(
 					indices.append(a)
 					indices.append(c)
 					indices.append(d)
+	if indices.is_empty():
+		return null
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

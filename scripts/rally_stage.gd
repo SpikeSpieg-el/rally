@@ -172,12 +172,17 @@ var _bridge_radii := PackedFloat32Array()
 var _bridge_scales := PackedFloat32Array()
 var _bridge_widen_radii := PackedFloat32Array()
 var _river_material: ShaderMaterial = null
+const EditorPreview = preload("res://scripts/editor/stage_edit_preview.gd")
 const WorldStreamer = preload("res://scripts/world_streamer.gd")
 const RoadDecalsType = preload("res://scripts/road_decals.gd")
 const STREAM_SLICE_USEC := 1800
 ## Выше этой скорости эффект обязан быть виден: иначе один раз предупреждаем.
 const SPEED_FX_REPORT_KMH := 110.0
 var world_streamer: WorldStreamer = null
+var editor_preview_building: bool = false
+var _editor_preview_focus := Vector3.ZERO
+var _editor_preview_has_focus: bool = false
+var _editor_local_preview: bool = false
 ## Пятна и лужи на полотне (лужи, грязь, снежный накат, лёд) — см. road_decals.gd.
 var road_decals: RoadDecalsType = null
 var terrain_rect: Rect2 = Rect2()
@@ -521,7 +526,7 @@ func _ready() -> void:
 		set_process(true)
 		if s_settings().preview_in_editor:
 			_opening_editor_preview = true
-			rebuild_preview()
+			await rebuild_preview()
 			_opening_editor_preview = false
 		_watch_sources()
 		return
@@ -569,11 +574,16 @@ func _exit_tree() -> void:
 ## Кнопка «Пересобрать трассу» в инспекторе (и предпросмотр в редакторе).
 ## Тот же пересчёт запускается автоматически, когда правка кривой затихла.
 func rebuild_preview(fast_mode: bool = false) -> void:
-	if not is_inside_tree():
+	if editor_preview_building or not is_inside_tree():
 		return
 	var started: int = Time.get_ticks_msec()
+	editor_preview_building = true
 	_resolve_track()
-	_build_world(fast_mode)
+	await _build_world_async(fast_mode)
+	if not is_inside_tree():
+		editor_preview_building = false
+		return
+	editor_preview_building = false
 	_built_curve_signature = _curves_signature(_effective_curves())
 	_watch_sources()
 	if Engine.is_editor_hint() and network != null:
@@ -589,7 +599,7 @@ func rebuild_preview(fast_mode: bool = false) -> void:
 				% track.resource_path + "будет рисовать старую. Назначьте эту же кривую "
 				+ "в road_curve трассы (или наоборот)."
 			)
-	if Engine.is_editor_hint():
+	if Engine.is_editor_hint() and not fast_mode and not _editor_local_preview:
 		_maybe_export_plan_preview()
 
 
@@ -897,13 +907,11 @@ func _curve_terrain_rect(curves: Array[Curve3D]) -> Rect2:
 
 
 func _build_world(fast_mode: bool = false) -> void:
-	# Обёртка для редактора (кнопка и предпросмотр): редакторский путь внутри
-	# _build_world_async() синхронный — ожиданий там не выполняется.
-	_build_world_async(fast_mode)
+	await _build_world_async(fast_mode)
 
 
 ## Генерация мира в порциях по кадрам: в игре прогресс и статус «живой»
-## полосой на экране загрузки (autoload RallyGame), в редакторе — синхронно.
+## полосой на экране загрузки (autoload RallyGame); в редакторе — локальный предпросмотр.
 func _build_world_async(fast_mode: bool = false) -> void:
 	surface_state.clear()
 	_sync_visual_settings()
@@ -922,6 +930,19 @@ func _build_world_async(fast_mode: bool = false) -> void:
 		curves = _effective_curves()
 	if track == null or curves.is_empty():
 		push_warning("RallyStage: нет осевой линии (road_curve в трассе или узел Route/Path3D).")
+		return
+	# Large maps must not await the gameplay frame clock in the editor.
+	# Build only a bounded working area; gameplay still builds the real world.
+	var editor_length := 0.0
+	if Engine.is_editor_hint():
+		for curve in curves:
+			editor_length += curve.get_baked_length()
+	_editor_local_preview = Engine.is_editor_hint() and (track.stream_world or editor_length >= 5000.0)
+	if _editor_local_preview:
+		var focus: Vector3 = _editor_preview_focus if _editor_preview_has_focus else curves[0].sample_baked(0.0)
+		_apply_baked_props_visibility()
+		var editor_builder := EditorPreview.new()
+		await editor_builder.build(self, curves, focus, fast_mode)
 		return
 	_clear_generated()
 	_apply_baked_props_visibility()
@@ -1303,14 +1324,14 @@ func _water_blocked_at(x: float, z: float) -> bool:
 
 ## Зеркало воды и берега. Строится после рельефа: камни на берегу садятся по
 ## уже готовой сетке высот.
-func _build_river() -> void:
+func _build_river(clip: Rect2 = Rect2()) -> void:
 	if river_network == null or track.river == null or generated == null:
 		return
 	# В потоковом мире сетки высот целиком нет: воду строим без посадки на
 	# грунт (иначе кромка «прилипала» бы к первому же загруженному чанку).
 	var ground := Callable() if world_streamer != null else Callable(self, "ground_height")
 	var mesh: ArrayMesh = river_network.build_water_mesh(
-		track.river, Callable(self, "_water_blocked_at"), ground
+		track.river, Callable(self, "_water_blocked_at"), ground, clip
 	)
 	if mesh == null:
 		return
@@ -1322,7 +1343,8 @@ func _build_river() -> void:
 	# Вода в темноте не должна светиться от лунного света сильнее берегов.
 	water.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	generated.add_child(water)
-	_spawn_river_banks()
+	if not Engine.is_editor_hint():
+		_spawn_river_banks()
 
 
 func _make_river_material() -> ShaderMaterial:
@@ -1353,7 +1375,7 @@ func _make_river_material() -> ShaderMaterial:
 ## Мосты: модульные сцены из библиотеки на своих метрах трассы. Настил
 ## ставится чуть ниже гравия, поэтому полотно остаётся проезжей поверхностью,
 ## а сцена моста даёт парапеты, опоры и арочные пролёты.
-func _spawn_bridges() -> void:
+func _spawn_bridges(clip: Rect2 = Rect2()) -> void:
 	if generated == null or network == null or track == null:
 		return
 	for placement in track.bridges:
@@ -1361,10 +1383,12 @@ func _spawn_bridges() -> void:
 			continue
 		var distance: float = _bridge_distance(placement)
 		var center: Vector3 = network.point_at(distance)
+		if clip.has_area() and not clip.grow(30.0).has_point(Vector2(center.x, center.z)):
+			continue
 		var direction: Vector3 = network.direction_at(distance)
 		var yaw: float = atan2(-direction.z, direction.x) + deg_to_rad(placement.yaw_offset_deg)
 		var spot := Vector3(center.x, center.y + placement.deck_offset, center.z)
-		var node: Node3D = _place_prop(generated, placement.prop_id, spot, yaw)
+		var node: Node3D = _place_prop(generated, placement.prop_id, spot, yaw, clip.has_area())
 		if node == null:
 			continue
 		if not placement.display_name.is_empty():
@@ -2165,7 +2189,7 @@ func _build_road(light: bool = false, from_pct: float = 0.0, to_pct: float = 0.0
 
 ## Одна лента одной дороги: меш + коллизия. Высота краёв совпадает с землёй
 ## (та же функция height_at), поэтому стык не просвечивает.
-func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, light: bool, from_pct: float, to_pct: float, destination: Node3D, streamed: bool, stream_clock: Node) -> void:
+func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, light: bool, from_pct: float, to_pct: float, destination: Node3D, streamed: bool, stream_clock: Node, visual_only: bool = false) -> void:
 	var step: float = maxf(0.5, track.road_step)
 	if track.bumps_amplitude > 0.0 or track.bumps_roughness > 0.0:
 		# Самое короткое локальное пятно — 18 м; больше нет синусоиды,
@@ -2253,6 +2277,11 @@ func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, 
 			if not is_instance_valid(destination) or not destination.is_inside_tree():
 				return
 			slice_deadline = Time.get_ticks_usec() + slice_usec
+		elif visual_only and Time.get_ticks_usec() >= slice_deadline:
+			await get_tree().process_frame
+			if not is_instance_valid(destination) or not destination.is_inside_tree():
+				return
+			slice_deadline = Time.get_ticks_usec() + slice_usec
 		elif light and not streamed and row % 200 == 199:
 			_report_progress(lerpf(from_pct, to_pct, float(row + 1) / float(rows)), "Полотно дороги…")
 			await get_tree().process_frame
@@ -2271,6 +2300,11 @@ func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, 
 			normals[here] = normal.normalized() if normal.length() > 0.0001 else Vector3.UP
 		if streamed and Time.get_ticks_usec() >= slice_deadline:
 			await stream_clock.tick
+			if not is_instance_valid(destination) or not destination.is_inside_tree():
+				return
+			slice_deadline = Time.get_ticks_usec() + slice_usec
+		elif visual_only and Time.get_ticks_usec() >= slice_deadline:
+			await get_tree().process_frame
 			if not is_instance_valid(destination) or not destination.is_inside_tree():
 				return
 			slice_deadline = Time.get_ticks_usec() + slice_usec
@@ -2293,6 +2327,11 @@ func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, 
 			if not is_instance_valid(destination) or not destination.is_inside_tree():
 				return
 			slice_deadline = Time.get_ticks_usec() + slice_usec
+		elif visual_only and Time.get_ticks_usec() >= slice_deadline:
+			await get_tree().process_frame
+			if not is_instance_valid(destination) or not destination.is_inside_tree():
+				return
+			slice_deadline = Time.get_ticks_usec() + slice_usec
 
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -2311,11 +2350,11 @@ func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, 
 	# Configure the shared material only once per streamed world. Rewriting all
 	# shader uniforms for every chunk causes unnecessary renderer work.
 	var road_material: ShaderMaterial
-	if streamed and _stream_road_material_ready:
+	if (streamed or visual_only) and _stream_road_material_ready:
 		road_material = _road_material
 	else:
 		road_material = _make_road_material()
-		if streamed:
+		if streamed or visual_only:
 			_stream_road_material_ready = true
 
 	var road_visual := MeshInstance3D.new()
@@ -2330,6 +2369,8 @@ func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, 
 		await stream_clock.tick
 		if not is_instance_valid(destination) or not destination.is_inside_tree():
 			return
+	if visual_only:
+		return
 	# Коллизия — по всей видимой ленте, включая внешнюю «юбку» (outer):
 	# она ложится на землю и плавно уводит край полотна в кювет. Если
 	# обрывать коллизию на обочине, под видимым краем остаётся невидимая
@@ -3489,7 +3530,7 @@ func _dressing_material(color: Color, emission: float = 0.0, unshaded: bool = fa
 ## Поставить РЕДАКТИРУЕМУЮ сцену пропса из библиотеки (scenes/props/*.tscn)
 ## по её id. Оформление спецучастка собирается только из таких сцен: код
 ## отвечает за место и поворот, а внешний вид правится в редакторе сцен.
-func _place_prop(container: Node3D, prop_id: String, pos: Vector3, yaw: float) -> Node3D:
+func _place_prop(container: Node3D, prop_id: String, pos: Vector3, yaw: float, visual_only: bool = false) -> Node3D:
 	var prop: RallyProp = s_props().by_id(prop_id)
 	if prop == null or prop.scene == null:
 		push_warning("RallyStage: нет сцены пропса '%s' в библиотеке" % prop_id)
@@ -3499,6 +3540,10 @@ func _place_prop(container: Node3D, prop_id: String, pos: Vector3, yaw: float) -
 		return null
 	node.position = pos
 	node.rotation.y = yaw
+	if visual_only:
+		_strip_static_bodies(node)
+		container.add_child(node)
+		return node
 	container.add_child(node)
 	if prop.breakable and s_breakables().enabled:
 		# Конус, табличка, щит: неподвижное тело из сцены убираем — пропс
@@ -5809,11 +5854,13 @@ func _lake_blocks(x: float, z: float) -> bool:
 	return false
 
 
-func _build_lakes() -> void:
+func _build_lakes(clip: Rect2 = Rect2()) -> void:
 	if generated == null:
 		return
 	for patch in track.terrain_patches:
 		if patch == null or not patch.water:
+			continue
+		if clip.has_area() and not clip.intersects(Rect2(Vector2(patch.center.x, patch.center.z) - patch.radius, patch.radius * 2.0)):
 			continue
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -5908,3 +5955,8 @@ func _bridge_distance(placement: RallyBridgePlacement) -> float:
 	if placement.use_world_anchor:
 		return network.along_road(placement.world_anchor.x, placement.world_anchor.z)
 	return clampf(placement.distance, 0.0, network.total_length)
+
+
+func set_editor_preview_focus(point: Vector3) -> void:
+	_editor_preview_focus = point
+	_editor_preview_has_focus = true

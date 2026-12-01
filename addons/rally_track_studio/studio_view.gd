@@ -402,7 +402,7 @@ func _draw_sections(studio, points: PackedVector3Array, visible: PackedByteArray
 		var section: Resource = sections[i]
 		if section == null:
 			continue
-		var distance := float(section.get("start_distance")) - studio.road_distance_offset()
+		var distance: float = float(section.get("start_distance")) - float(studio.road_distance_offset())
 		if distance < 0.0 or distance > studio.length:
 			continue
 		var index := _index_for_distance(studio, distance)
@@ -615,13 +615,13 @@ func _draw_cursor(studio) -> void:
 	var radius := _local_radius(studio.hover_distance)
 	if radius > 0.0:
 		lines.append("радиус ≈ %.0f м" % radius)
-	var width_line := "ширина %.1f м" % (studio.half_width_at(studio.hover_distance) * 2.0)
+	var width_line: String = "ширина %.1f м" % (studio.half_width_at(studio.hover_distance) * 2.0)
 	lines.append(width_line)
 	var pad: float = 7.0
 	var width: float = 0.0
 	for line in lines:
 		width = maxf(width, _text_width(String(line), _small_size()))
-	var box := Rect2(studio.mouse_pos + Vector2(18.0, 14.0),
+	var box: Rect2 = Rect2(studio.mouse_pos + Vector2(18.0, 14.0),
 		Vector2(width + pad * 2.0, pad * 2.0 + float(lines.size()) * (_small_size() + 4.0)))
 	if box.position.x + box.size.x > _overlay.size.x - 6.0:
 		box.position.x = studio.mouse_pos.x - box.size.x - 12.0
