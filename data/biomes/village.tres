@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RallySceneryBiome" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/rally_scenery_biome.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "village"
+display_name = "Русская деревня"
+zone = 5
+cover_density = 0.9
+cover_size = Vector2(0.8, 1.1)
+patch_size = 26.0
+patch_floor = 0.5
+ground_tint = Color(0.9, 0.88, 0.78, 1)
+ground_tint_strength = 0.45

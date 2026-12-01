@@ -50,6 +50,9 @@ enum Category { FOREST, VEGETATION, ROCKS, FIELD, FENCE, RALLY }
 @export_range(0.2, 6.0, 0.1) var placement_radius: float = 1.8
 ## Локальная ось X ассета направлена вдоль дороги (забор, щит, барьер).
 @export var align_to_road: bool = false
+## Фасад (+Z ассета) смотрит на дорогу: дома поворачиваются к улице
+## в зависимости от того, на какой стороне они стоят.
+@export var face_road: bool = false
 ## Предельный отступ от кромки дорожного коридора, м. 0 — как у остальных (cfg.max_offset).
 ## Маленькое значение сажает «реквизит» (мешки, покрышки, щиты) ближе к дороге.
 @export_range(0.0, 400.0, 1.0) var max_offset: float = 0.0

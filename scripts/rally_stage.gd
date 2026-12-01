@@ -207,6 +207,8 @@ var _baked_offroad: float = 1.0
 ## Материал земли живёт столько же, сколько сцена: инспекторские правки
 ## не теряются при пересборке трассы.
 var _ground_material: ShaderMaterial = null
+## Карта пространственных биомов для шейдера земли (см. biome_map).
+var _biome_map: ImageTexture = null
 ## Материал полотна тоже переиспользуется между пересборками.
 var _road_material: ShaderMaterial = null
 var _stream_road_material_ready: bool = false
@@ -1059,6 +1061,7 @@ func _clear_generated() -> void:
 	_stream_road_material_ready = false
 	_edge_post_mesh = null
 	_edge_cap_mesh = null
+	_biome_map = null
 	if generated == null:
 		return
 	for child in generated.get_children():
@@ -2067,8 +2070,51 @@ func _make_ground_material() -> ShaderMaterial:
 	material.set_shader_parameter("resolution_y", float(s_settings().retro_resolution_height))
 	material.set_shader_parameter("wetness", _weather_wetness())
 	material.set_shader_parameter("snow_cover", _weather_snow_cover())
+	material.set_shader_parameter("biome_map", _biome_map_texture())
+	material.set_shader_parameter("biome_map_extent", BIOME_MAP_EXTENT)
 	s_settings().apply_shader_overrides(material, s_settings().ground_shader_overrides)
 	return material
+
+
+## Сторона карты биомов в пикселях и мировой охват (метров по оси).
+## Пиксель ≈ 50 м: пятна поселений (120–500 м) рисуются плавными пятнами,
+## а пиксельная «клетка» не видна за счёт линейной фильтрации.
+const BIOME_MAP_EXTENT: float = 6400.0
+const BIOME_MAP_SIZE: int = 128
+
+
+## Текстура пространственных биомов: RGB — подкраска земли, A — сила.
+## Собирается из пятен RallySceneryConfig один раз на сборку; шейдер
+## сэмплирует её мировыми координатами, и запечённая земля, и стриминговые
+## плитки красятся одинаково — без новых вершинных каналов.
+func _biome_map_texture() -> Texture2D:
+	if _biome_map != null:
+		return _biome_map
+	var cfg := s_scenery()
+	var image := Image.create_empty(BIOME_MAP_SIZE, BIOME_MAP_SIZE, false, Image.FORMAT_RGBA8)
+	image.fill(Color(1, 1, 1, 0))
+	var count: int = mini(cfg.biome_spots.size(), cfg.biome_spot_zones.size())
+	if count > 0:
+		var half: float = BIOME_MAP_EXTENT * 0.5
+		var step: float = BIOME_MAP_EXTENT / float(BIOME_MAP_SIZE - 1)
+		for py in range(BIOME_MAP_SIZE):
+			var z: float = -half + float(py) * step
+			for px in range(BIOME_MAP_SIZE):
+				var x: float = -half + float(px) * step
+				var zone: int = cfg.biome_zone_at(x, z, -1)
+				if zone < 0:
+					continue
+				var biome: RallySceneryBiome = cfg.biome_for_zone(zone)
+				if biome == null or biome.ground_tint_strength <= 0.0:
+					continue
+				var tint: Color = biome.ground_tint
+				var strength: float = biome.ground_tint_strength
+				var prev := image.get_pixel(px, py)
+				# Пятна могут перекрываться: сильный биом пишет поверх.
+				if strength >= prev.a:
+					image.set_pixel(px, py, Color(tint.r, tint.g, tint.b, strength))
+	_biome_map = ImageTexture.create_from_image(image)
+	return _biome_map
 
 
 func _weather_visibility_scale() -> float:
@@ -2700,7 +2746,16 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 	var cover_pools: Array = []
 	var grass_pools: Array = []
 	var zone_pools: Array = []
-	for zone in range(4):
+	# Зоны: базовые четыре + все зоны биомов и пространственных пятен
+	# (пашня, деревня, городок — у конфига открытого мира их семь).
+	var zone_count: int = 4
+	for zone_biome in cfg.biomes:
+		if zone_biome != null:
+			zone_count = maxi(zone_count, zone_biome.zone + 1)
+	if cfg.spatial_biomes:
+		for spot_zone in cfg.biome_spot_zones:
+			zone_count = maxi(zone_count, spot_zone + 1)
+	for zone in range(zone_count):
 		var pool: Array[RallyProp] = []
 		var biome: RallySceneryBiome = cfg.biome_for_zone(zone)
 		for candidate in pickable:
@@ -2754,8 +2809,7 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 			if full:
 				break
 			var zone: int = SceneryPlacement.zone_at(distance, side_sign, track.terrain_seed, cfg.biome_length)
-			var pool: Array[RallyProp] = zone_pools[zone]
-			for _attempt in range(attempt_count if attempt_chance > 0.0 and not pool.is_empty() else 0):
+			for _attempt in range(attempt_count if attempt_chance > 0.0 else 0):
 				if streamed and Time.get_ticks_usec() >= slice_deadline:
 					await stream_clock.tick
 					if not is_instance_valid(container) or not container.is_inside_tree():
@@ -2764,6 +2818,19 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 				if full:
 					break
 				if rng.randf() > attempt_chance * cluster:
+					continue
+				# Пространственный биом: зона берётся из мирового пятна
+				# (поселения, поля, пустошь), а не из полосы вдоль дороги.
+				# Проба ставится до выбора вида: вид зависит от биома, а
+				# точка посадки — от вида (его отступы).
+				var pool: Array[RallyProp] = zone_pools[zone]
+				if cfg.spatial_biomes:
+					var probe: Vector3 = center + side * ((corridor + rng.randf_range(minimum_offset, cfg.max_offset)) * side_sign) \
+						+ dir * rng.randf_range(-jitter, jitter)
+					var probe_zone: int = cfg.biome_zone_at(probe.x, probe.z, zone)
+					if probe_zone != zone:
+						pool = zone_pools[probe_zone]
+				if pool.is_empty():
 					continue
 				var prop: RallyProp = library.pick(pool, rng.randf())
 				if prop == null:
@@ -2813,6 +2880,8 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 				var yaw: float = rng.randf_range(0.0, TAU) if prop.random_yaw else 0.0
 				if prop.align_to_road:
 					yaw = atan2(-dir.z, dir.x)
+					if prop.face_road and side_sign < 0.0:
+						yaw += PI  # фасад (+Z) — на дорогу с левой стороны
 				if prop.breakable and breakables_on:
 					# Забор/щит, который можно снести: свой MultiMesh и датчик.
 					var reach: float = prop.collider_max_offset if prop.collider_max_offset > 0.0 else 12.0
@@ -2869,13 +2938,19 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 					)
 			# Второй независимый проход добавляет только траву, не меняя урну
 			# крупных пропсов, цветов и грибов.
-			var biome: RallySceneryBiome = cfg.biome_for_zone(zone)
+			var cover_zone: int = zone
+			if cfg.spatial_biomes:
+				# Трава следует биому точки у кромки коридора; пятна широкие,
+				# поэтому зоной стороны можно аппроксимировать всю полосу.
+				var cover_probe: Vector3 = center + side * ((corridor + minimum_offset * 2.0) * side_sign)
+				cover_zone = cfg.biome_zone_at(cover_probe.x, cover_probe.z, zone)
+			var biome: RallySceneryBiome = cfg.biome_for_zone(cover_zone)
 			var biome_density: float = biome.cover_density if biome != null else 1.0
 			for cover_pass in range(2):
 				var cover_rng := RandomNumberGenerator.new()
 				var seed_salt: int = 91753 if cover_pass == 0 else 489127
 				cover_rng.seed = hash(Vector3i(roundi(distance * 100.0), int(side_sign), track.terrain_seed ^ seed_salt))
-				var cover_pool: Array[RallyProp] = cover_pools[zone] if cover_pass == 0 else grass_pools[zone]
+				var cover_pool: Array[RallyProp] = cover_pools[cover_zone] if cover_pass == 0 else grass_pools[cover_zone]
 				var cover_density: float = cfg.ground_cover_density if cover_pass == 0 else (cfg.extra_grass_density if cfg.ground_cover_density > 0.0 else 0.0)
 				if cover_pass == 0 and GameSettings.is_low_power_runtime():
 					cover_density *= WEB_COVER_DENSITY_SCALE

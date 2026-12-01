@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RallySceneryBiome" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/rally_scenery_biome.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "heath"
+display_name = "Верещатник и пустошь"
+zone = 1
+cover_density = 0.3
+cover_size = Vector2(0.55, 0.85)
+patch_size = 24.0
+patch_floor = 0.15
+ground_tint = Color(0.95, 0.8, 0.58, 1)
+ground_tint_strength = 0.5

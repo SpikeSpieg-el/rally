@@ -148,7 +148,7 @@ class StagePlanPlotToolTest(unittest.TestCase):
             "tools/author_england_stage.py",
             "tools/author_route.py",
             "tools/author_mountain_100.py",
-            "tools/author_openworld_village.py",
+            "tools/author_openworld_countryside.py",
             "tools/author_testpad.py",
             "tools/make_routes.py",
         ):

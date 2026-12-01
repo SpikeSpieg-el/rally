@@ -13,13 +13,16 @@ static func zone_at(distance: float, side_sign: float, seed_value: int, block_le
 static func allows(prop: RallyProp, zone: int) -> bool:
 	match prop.category:
 		RallyProp.Category.FOREST:
-			return zone == 0
+			# Лес и отдельно — деревья в русских деревнях (улицы в зелени).
+			return zone == 0 or zone == 5
 		RallyProp.Category.VEGETATION:
 			return true
 		RallyProp.Category.ROCKS:
 			return zone == 1
+		# Полевое и ограды: луга, пашни, деревни и городки; в скалах и
+		# на раллийных участках стогов и заборов не бывает.
 		RallyProp.Category.FIELD, RallyProp.Category.FENCE:
-			return zone == 2
+			return zone == 2 or zone == 4 or zone == 5 or zone == 6
 		RallyProp.Category.RALLY:
 			return zone == 3
 	return false

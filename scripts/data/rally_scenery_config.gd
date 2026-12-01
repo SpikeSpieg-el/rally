@@ -59,6 +59,42 @@ extends Resource
 ## Первый профиль с нужной зоной; пустой список сохраняет старую равномерную раскладку.
 @export var biomes: Array[RallySceneryBiome] = []
 
+@export_group("Пространственные биомы")
+## Биом по точке МИРА (пятна), а не по полосе вдоль дороги: открытый мир —
+## поля, леса и посёлки лежат в конкретных местах карты.
+@export var spatial_biomes: bool = false
+## Пятна (x, z, радиус) в мировых координатах. Внутри пятна работает
+## биом с зоной biome_spot_zones[i], между пятнами — полосный zone_at.
+@export var biome_spots: PackedVector3Array = []
+## Зона каждого пятна (id зоны из профилей biomes).
+@export var biome_spot_zones: PackedInt32Array = []
+
+
+## Зона биома в мировой точке: ближайшее пятно, накрывающее точку,
+## побеждает полосный фон. Вне пятен возвращается fallback.
+func biome_zone_at(x: float, z: float, fallback: int) -> int:
+	var count: int = mini(biome_spots.size(), biome_spot_zones.size())
+	var best_zone: int = fallback
+	var best_weight: float = 0.0
+	for i in range(count):
+		var spot: Vector3 = biome_spots[i]
+		var d: float = Vector2(x - spot.x, z - spot.y).length()
+		if d >= spot.z:
+			continue
+		var weight: float = 1.0 - d / maxf(1.0, spot.z)
+		if weight > best_weight:
+			best_weight = weight
+			best_zone = biome_spot_zones[i]
+	return best_zone
+
+
+## Есть ли у конфига подкраска земли биомами (для шейдера земли).
+func has_ground_tints() -> bool:
+	for biome in biomes:
+		if biome != null and biome.ground_tint_strength > 0.0:
+			return true
+	return false
+
 @export_group("Подлесок-спутник")
 ## Id вида, который сажается рядом с «хозяином» (травяной пучок).
 ## Пусто — спутник не сажается. Сам вид при этом должен лежать в библиотеке.

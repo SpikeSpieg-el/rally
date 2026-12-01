@@ -1,0 +1,86 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://textures/environment/mossy_masonry.png" id="stone"]
+
+[ext_resource type="Texture2D" path="res://textures/environment/galvanized_steel.png" id="steel"]
+
+[ext_resource type="Texture2D" path="res://textures/environment/wood_cut.png" id="wood"]
+
+[sub_resource type="StandardMaterial3D" id="wall"]
+albedo_color = Color(0.6, 0.55, 0.45, 1)
+albedo_texture = ExtResource("stone")
+roughness = 0.92
+metallic = 0
+metallic_specular = 0.3
+
+[sub_resource type="StandardMaterial3D" id="roof"]
+albedo_color = Color(0.66, 0.68, 0.7, 1)
+albedo_texture = ExtResource("steel")
+roughness = 0.92
+metallic = 0
+metallic_specular = 0.3
+
+[sub_resource type="StandardMaterial3D" id="gate"]
+albedo_color = Color(0.35, 0.3, 0.24, 1)
+albedo_texture = ExtResource("wood")
+roughness = 0.92
+metallic = 0
+metallic_specular = 0.3
+
+[sub_resource type="StandardMaterial3D" id="trim"]
+albedo_color = Color(0.44, 0.38, 0.3, 1)
+albedo_texture = ExtResource("wood")
+roughness = 0.92
+metallic = 0
+metallic_specular = 0.3
+
+[sub_resource type="BoxMesh" id="body"]
+material = SubResource("wall")
+size = Vector3(7, 3, 5)
+
+[sub_resource type="BoxMesh" id="roof_0"]
+material = SubResource("roof")
+size = Vector3(7.6, 0.14, 3.282491)
+
+[sub_resource type="BoxMesh" id="roof_1"]
+material = SubResource("roof")
+size = Vector3(7.6, 0.14, 3.282491)
+
+[sub_resource type="BoxMesh" id="gate"]
+material = SubResource("gate")
+size = Vector3(2.6, 2.3, 0.1)
+
+[sub_resource type="BoxMesh" id="gate_trim"]
+material = SubResource("trim")
+size = Vector3(2.8, 2.5, 0.06)
+
+[sub_resource type="BoxShape3D" id="Body_walls"]
+size = Vector3(7, 3.2, 5)
+
+[node name="UKBarn" type="Node3D"]
+[node name="M_body" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+mesh = SubResource("body")
+
+[node name="M_roof_0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.8778956, 0.4788521, 0, -0.4788521, 0.8778956, 0, 3.75, -1.375)
+mesh = SubResource("roof_0")
+
+[node name="M_roof_1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.8778956, -0.4788521, 0, 0.4788521, 0.8778956, 0, 3.75, 1.375)
+mesh = SubResource("roof_1")
+
+[node name="M_gate" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 2.53)
+mesh = SubResource("gate")
+
+[node name="M_gate_trim" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 2.5)
+mesh = SubResource("gate_trim")
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 2
+
+[node name="walls" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+shape = SubResource("Body_walls")
