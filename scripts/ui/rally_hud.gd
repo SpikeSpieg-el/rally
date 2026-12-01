@@ -553,6 +553,12 @@ func set_hud_style(style_res: RallyHudStyle) -> void:
 	hud_style = style_res
 
 
+## Текущий эффективный стиль (с дубликатом для пиксельного режима), чтобы
+## оверлей карты получил ту же палитру и рамки, что и остальной HUD.
+func get_effective_style() -> RallyHudStyle:
+	return _effective_style_copy(is_pixel_mode())
+
+
 func set_pixel_mode(enabled: bool) -> void:
 	theme_mode = ThemeMode.SPEEDOMETER_PIXEL if enabled else ThemeMode.KEEP_CLASSIC_PANELS
 
