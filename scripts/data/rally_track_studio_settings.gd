@@ -226,7 +226,7 @@ extends Resource
 @export var title_text: String = "РЕДАКТОР ТРАССЫ"
 ## Названия режимов в порядке кнопок панели инструментов.
 @export var mode_names: PackedStringArray = PackedStringArray([
-	"ТРАССА", "ПОЛОТНО", "ЛЕС", "ЗОНЫ",
+	"ТРАССА", "ПОЛОТНО", "ЛЕС", "ЗОНЫ", "ЗЕМЛЯ",
 ])
 ## Подсказки режима «Трасса».
 @export var hints_route: PackedStringArray = PackedStringArray([
@@ -272,3 +272,14 @@ extends Resource
 @export var plan_preview_dir: String = "res://docs/previews"
 ## Базовая ширина выходного PNG-плана, px.
 @export_range(480, 2400, 20, "suffix:px") var plan_preview_width: int = 1100
+
+
+@export_group("Локальная правка земли")
+@export_range(4.0, 300.0, 1.0) var terrain_brush_radius: float = 40.0
+@export_range(0.1, 20.0, 0.1) var terrain_brush_strength: float = 2.0
+@export var hints_terrain: PackedStringArray = PackedStringArray([
+	"ЛКМ — поднять, Shift+ЛКМ — опустить",
+	"Ctrl+ЛКМ — выровнять, Alt+ЛКМ — озеро",
+	"Ctrl+колесо — радиус кисти; Ctrl+Z — отмена",
+	"Собрать / Ctrl+R — обновить землю и коллизию",
+])

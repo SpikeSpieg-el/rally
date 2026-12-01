@@ -43,6 +43,61 @@
 [ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_farm_track_n.tres" id="39_farm_track_n"]
 [ext_resource type="Script" uid="uid://b2d0dbu27a666" path="res://scripts/data/rally_route_section.gd" id="sec_script"]
 
+[ext_resource type="Resource" path="res://data/stage/openworld_river.tres" id="land_river"]
+[ext_resource type="Script" path="res://scripts/data/rally_bridge_placement.gd" id="land_bridge"]
+[ext_resource type="Script" path="res://scripts/data/rally_terrain_patch.gd" id="land_patch"]
+
+[sub_resource type="Resource" id="Land_Bridge_0"]
+script = ExtResource("land_bridge")
+display_name = "Мост · bourton_road"
+distance = 12910.915
+use_world_anchor = true
+world_anchor = Vector3(-460.816, 2.455, 348.319)
+open_radius = 22.0
+water_clearance = 2.5
+
+[sub_resource type="Resource" id="Land_Bridge_1"]
+script = ExtResource("land_bridge")
+display_name = "Мост · swell_lane"
+distance = 18179.479
+use_world_anchor = true
+world_anchor = Vector3(-830.664, -4.303, -643.428)
+open_radius = 22.0
+water_clearance = 2.5
+
+[sub_resource type="Resource" id="Land_Bridge_2"]
+script = ExtResource("land_bridge")
+display_name = "Мост · berezovka_fosse"
+distance = 24121.039
+use_world_anchor = true
+world_anchor = Vector3(-594.450, 2.982, 1502.933)
+open_radius = 22.0
+water_clearance = 2.5
+
+[sub_resource type="Resource" id="Land_Lake_0"]
+script = ExtResource("land_patch")
+center = Vector3(-1210.000, -6.427, -520.000)
+radius = Vector2(115.0, 165.0)
+height_offset = -3.0
+water = true
+bank_width = 28.0
+
+[sub_resource type="Resource" id="Land_Lake_1"]
+script = ExtResource("land_patch")
+center = Vector3(700.000, 2.451, 1030.000)
+radius = Vector2(140.0, 95.0)
+height_offset = -3.0
+water = true
+bank_width = 28.0
+
+[sub_resource type="Resource" id="Land_Lake_2"]
+script = ExtResource("land_patch")
+center = Vector3(1380.000, -3.988, -850.000)
+radius = Vector2(95.0, 130.0)
+height_offset = -3.0
+water = true
+bank_width = 28.0
+
 [sub_resource type="Resource" id="RallyRouteSection_high_street"]
 script = ExtResource("sec_script")
 title = "high_street"
@@ -433,6 +488,10 @@ rolling = 1.2
 transition_length = 60.0
 
 [resource]
+countryside_terrain = true
+river = ExtResource("land_river")
+bridges = Array[ExtResource("land_bridge")]([SubResource("Land_Bridge_0"), SubResource("Land_Bridge_1"), SubResource("Land_Bridge_2")])
+terrain_patches = Array[ExtResource("land_patch")]([SubResource("Land_Lake_0"), SubResource("Land_Lake_1"), SubResource("Land_Lake_2")])
 script = ExtResource("1_script")
 id = "openworld"
 display_name = "ПРОСЁЛОЧНАЯ"
@@ -450,28 +509,28 @@ offroad_grip = 0.8
 route_sections = Array[ExtResource("sec_script")]([SubResource("RallyRouteSection_high_street"), SubResource("RallyRouteSection_town_square"), SubResource("RallyRouteSection_sheep_street"), SubResource("RallyRouteSection_digbeth_street"), SubResource("RallyRouteSection_church_street"), SubResource("RallyRouteSection_park_street"), SubResource("RallyRouteSection_well_lane"), SubResource("RallyRouteSection_union_street"), SubResource("RallyRouteSection_oxford_street"), SubResource("RallyRouteSection_quarry_lane"), SubResource("RallyRouteSection_mill_lane"), SubResource("RallyRouteSection_nurse_lane"), SubResource("RallyRouteSection_park_close"), SubResource("RallyRouteSection_fosse_way"), SubResource("RallyRouteSection_north_road"), SubResource("RallyRouteSection_chipping_road"), SubResource("RallyRouteSection_bourton_road"), SubResource("RallyRouteSection_london_road"), SubResource("RallyRouteSection_maugersbury_lane"), SubResource("RallyRouteSection_maugersbury_loop"), SubResource("RallyRouteSection_swell_lane"), SubResource("RallyRouteSection_swell_loop"), SubResource("RallyRouteSection_nikolskoe_street"), SubResource("RallyRouteSection_nikolskoe_east"), SubResource("RallyRouteSection_berezovka_street"), SubResource("RallyRouteSection_berezovka_lane_1"), SubResource("RallyRouteSection_berezovka_conn"), SubResource("RallyRouteSection_berezovka_lane_2"), SubResource("RallyRouteSection_berezovka_link"), SubResource("RallyRouteSection_berezovka_fosse"), SubResource("RallyRouteSection_zarechie_street"), SubResource("RallyRouteSection_zarechie_lane_n"), SubResource("RallyRouteSection_zarechie_lane_s"), SubResource("RallyRouteSection_zarechie_south"), SubResource("RallyRouteSection_galkino_road"), SubResource("RallyRouteSection_galkino_street"), SubResource("RallyRouteSection_farm_track_w"), SubResource("RallyRouteSection_farm_track_e"), SubResource("RallyRouteSection_farm_track_n")])
 stream_world = true
 free_roam = true
-terrain_margin = 170.0
+terrain_margin = 450.0
 terrain_cell = 3.5
 terrain_seed = 31415
-hills_height = 8.0
+hills_height = 4.0
 hills_frequency = 0.0021
 ridge_height = 0.0
 ridge_frequency = 0.0012
 hills_fade_length = 110.0
 max_terrain_slope_deg = 32.0
-road_ditch_depth = 0.35
+road_ditch_depth = 0.12
 embankment_slope_deg = 18.0
-embankment_min_width = 5.0
+embankment_min_width = 18.0
 embankment_max_width = 42.0
-road_feature_height = 0.5
+road_feature_height = 0.0
 road_feature_spacing = 520.0
 bumps_wavelength = 13.0
-bumps_roughness = 0.012
+bumps_roughness = 0.0
 bumps_cross = 0.0
 stage_scene = "res://scenes/rally_stage_openworld.tscn"
 use_baked_props = false
 procedural_scenery = true
-scenery_density = 0.75
+scenery_density = 1.25
 spawn_route_markers = false
 spawn_edge_posts = false
 checkpoint_interval = 0.0
@@ -493,3 +552,5 @@ ambient_energy = 0.55
 fog_density = 0.0006
 sun_energy = 1.3
 sun_pitch = -42.0
+detail_height = 0.12
+bumps_amplitude = 0.0

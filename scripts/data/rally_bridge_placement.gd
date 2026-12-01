@@ -14,9 +14,13 @@ extends Resource
 ## Понятное имя для инспектора и проверок (например «малый мост у мельницы»).
 @export var display_name: String = ""
 ## Метры от старта трассы до центра моста.
-@export_range(0.0, 20000.0, 0.5) var distance: float = 0.0
+@export_range(0.0, 200000.0, 0.5) var distance: float = 0.0
 ## Id моста в RallyPropLibrary (например bridge_small / bridge_large).
 @export var prop_id: String = "bridge_large"
+## Для сети дорог — привязка в мире: изменение длины другой ветки не
+## переносит мост на чужую дорогу. distance остаётся резервным метражом.
+@export var use_world_anchor: bool = false
+@export var world_anchor: Vector3 = Vector3.ZERO
 
 @export_group("Пролёт и настил")
 ## Половина открытого пролёта вдоль дороги, м: внутри этого радиуса рельеф

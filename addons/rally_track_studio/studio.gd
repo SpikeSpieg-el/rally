@@ -41,6 +41,7 @@ var mode: int = Modes.Mode.ROUTE
 var stage: Node = null
 var scene_root: Node = null
 var curve: Curve3D = null
+var selected_road_index: int = 0
 var track: TrackType = null
 var spawn: SpawnType = null
 var prop_library: PropLibraryType = null
@@ -147,6 +148,7 @@ func shutdown() -> void:
 	scene_root = null
 	curve = null
 	track = null
+	selected_road_index = 0
 	spawn = null
 	active = false
 
@@ -177,7 +179,7 @@ func set_active(value: bool) -> void:
 
 
 func set_mode(value: int) -> void:
-	mode = clampi(value, 0, int(Modes.Mode.ZONES))
+	mode = clampi(value, 0, int(Modes.Mode.TERRAIN))
 	_cancel_drag()
 	_dirty = true
 	_update_hover(_camera, mouse_pos)
@@ -214,6 +216,7 @@ func _reset_scene() -> void:
 	stage = null
 	curve = null
 	track = null
+	selected_road_index = 0
 	spawn = null
 	prop_library = null
 	_hover_ground_ok = false
@@ -263,7 +266,12 @@ func _bind_resources() -> void:
 		prop_library = load(DEFAULT_PROP_LIBRARY) as PropLibraryType
 	var next_curve: Curve3D = null
 	if track != null and track.road_curve != null:
-		next_curve = track.road_curve
+		var roads: Array = track.get_effective_curves()
+		if selected_road_index == roads.size() and track.river != null:
+			next_curve = track.river.water_curve
+		else:
+			selected_road_index = clampi(selected_road_index, 0, maxi(0, roads.size() - 1))
+			next_curve = roads[selected_road_index] if not roads.is_empty() else track.road_curve
 	else:
 		var route_node := stage.get_node_or_null("Route") as Path3D
 		if route_node != null:
@@ -524,6 +532,11 @@ func _on_mouse_button(camera: Camera3D, event: InputEventMouseButton) -> int:
 			return INPUT_STOP
 		return INPUT_PASS
 	if event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		if mode == Modes.Mode.TERRAIN and event.ctrl_pressed:
+			var terrain_step := 4.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -4.0
+			settings.terrain_brush_radius = clampf(settings.terrain_brush_radius + terrain_step, 4.0, 300.0)
+			_request_redraw()
+			return INPUT_STOP
 		if mode == Modes.Mode.PROPS and event.ctrl_pressed:
 			var wheel_step := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
 			settings.brush_radius = clampf(settings.brush_radius + wheel_step, 1.0, 40.0)
@@ -567,6 +580,8 @@ func _on_mouse_button(camera: Camera3D, event: InputEventMouseButton) -> int:
 
 
 func _press_left(camera: Camera3D, event: InputEventMouseButton) -> int:
+	if mode == Modes.Mode.TERRAIN:
+		return _press_terrain(camera, event)
 	if mode == Modes.Mode.ROUTE:
 		return _press_route(camera, event)
 	if mode == Modes.Mode.ROAD:
@@ -775,6 +790,9 @@ func _on_key(camera: Camera3D, event: InputEventKey) -> int:
 		KEY_3:
 			set_mode(Modes.Mode.PROPS)
 			return INPUT_STOP
+		KEY_5:
+			set_mode(Modes.Mode.TERRAIN)
+			return INPUT_STOP
 		KEY_4:
 			set_mode(Modes.Mode.ZONES)
 			return INPUT_STOP
@@ -886,7 +904,7 @@ func _update_hover(camera: Camera3D, screen_pos: Vector2) -> bool:
 	if profile_rect.has_point(screen_pos) or hud_rect.has_point(screen_pos) or warnings_rect.has_point(screen_pos):
 		return had_any
 	var sample_index := -1
-	if mode != Modes.Mode.PROPS:
+	if mode != Modes.Mode.PROPS and mode != Modes.Mode.TERRAIN:
 		sample_index = _nearest_sample_screen(camera, screen_pos, settings.insert_radius_px)
 	if sample_index >= 0:
 		hover_distance = _sample_distance(sample_index)
@@ -906,7 +924,7 @@ func _update_hover(camera: Camera3D, screen_pos: Vector2) -> bool:
 			hover_valid = true
 			hover_distance = float(zone.get("distance", 0.0))
 			hover_point = Analysis.point_at_distance(samples, hover_distance)
-	if mode == Modes.Mode.PROPS:
+	if mode == Modes.Mode.PROPS or mode == Modes.Mode.TERRAIN:
 		var ground := _ray_ground(camera, screen_pos)
 		if bool(ground.get("ok", false)):
 			hover_brush = ground["point"]
@@ -1042,13 +1060,13 @@ func _control_distance(index: int) -> float:
 
 func half_width_at(distance: float) -> float:
 	if track != null:
-		return track.half_width_at(distance)
+		return track.half_width_at(distance + road_distance_offset())
 	return settings.fallback_half_width
 
 
 func surface_color(distance: float) -> Color:
 	if track != null:
-		var section := track.section_at(distance)
+		var section := track.section_at(distance + road_distance_offset())
 		if section != null:
 			var index := Analysis.surface_index(section.surface_name, settings.surface_names)
 			if index >= 0 and index < settings.surface_colors.size():
@@ -1304,6 +1322,7 @@ func capture_curve(source: Curve3D) -> Dictionary:
 	state["outs"] = outs
 	state["closed"] = source.closed
 	state["bake_interval"] = source.bake_interval
+	state["length"] = source.get_baked_length()
 	return state
 
 
@@ -1367,6 +1386,22 @@ func _commit_curve(label: String, before: Dictionary) -> void:
 	ur.create_action("Студия трассы: " + label)
 	ur.add_do_method(self, "apply_curve_state", curve, after)
 	ur.add_undo_method(self, "apply_curve_state", curve, before)
+	# Sections use cumulative network chainage. Editing one branch must not
+	# move the asphalt/gravel boundaries onto unrelated downstream roads.
+	if track != null and track.get_effective_curves().has(curve):
+		var old_length: float = float(before.get("length", length))
+		var new_length: float = curve.get_baked_length()
+		var start: float = road_distance_offset()
+		var delta: float = new_length - old_length
+		for section in track.route_sections:
+			if section == null or section.start_distance < start:
+				continue
+			var previous: float = section.start_distance
+			var updated: float = previous + delta
+			if previous < start + old_length and old_length > 0.01:
+				updated = start + (previous - start) * new_length / old_length
+			ur.add_do_property(section, "start_distance", updated)
+			ur.add_undo_property(section, "start_distance", previous)
 	ur.add_do_method(self, "_after_edit")
 	ur.add_undo_method(self, "_after_edit")
 	ur.commit_action()
@@ -1375,6 +1410,7 @@ func _commit_curve(label: String, before: Dictionary) -> void:
 # ------------------------------------------------------------------ участки полотна
 
 func _section_index_at(distance: float) -> int:
+	distance += road_distance_offset()
 	if track == null:
 		return -1
 	var best := -1
@@ -1386,6 +1422,7 @@ func _section_index_at(distance: float) -> int:
 
 
 func _section_for_edit(distance: float) -> Resource:
+	distance += road_distance_offset()
 	if track == null:
 		return null
 	var nearest := -1
@@ -1420,6 +1457,7 @@ func _section_for_edit(distance: float) -> Resource:
 # Ручка задаёт ширину именно в своём километраже, а не в ближайшем
 # начале чужого участка. Переход заканчивается под выбранной ручкой.
 func _width_section_for_edit(distance: float) -> Resource:
+	distance += road_distance_offset()
 	for section in track.route_sections:
 		if section != null and absf(section.start_distance - distance) < 0.1:
 			return section
@@ -1430,7 +1468,7 @@ func _width_section_for_edit(distance: float) -> Resource:
 	for section in track.route_sections:
 		if section != null and section.start_distance < distance:
 			previous_start = maxf(previous_start, section.start_distance)
-	var start := minf(distance, maxf(maxf(0.0, distance - settings.section_transition), previous_start + 0.01))
+	var start := minf(distance, maxf(maxf(road_distance_offset(), distance - settings.section_transition), previous_start + 0.01))
 	var created := SectionType.new()
 	created.start_distance = start
 	created.transition_length = maxf(0.0, distance - start)
@@ -1534,7 +1572,7 @@ func _nearest_section_boundary(camera: Camera3D, screen_pos: Vector2) -> int:
 		var section: Resource = track.route_sections[i]
 		if section == null:
 			continue
-		var distance := float(section.get("start_distance"))
+		var distance := float(section.get("start_distance")) - road_distance_offset()
 		if distance < 0.0 or distance > length:
 			continue
 		var world := Analysis.point_at_distance(samples, distance)
@@ -1679,7 +1717,7 @@ func _checkpoint_distances() -> PackedFloat32Array:
 ## Маркеры старта, финиша и КПП — общий список для рисования и для мыши.
 func zone_markers() -> Array:
 	var markers: Array = []
-	if spawn == null or not route_ready:
+	if spawn == null or not route_ready or (track != null and track.free_roam):
 		return markers
 	markers.append({
 		"distance": clampf(spawn.start_distance, 0.0, length),
@@ -2224,7 +2262,7 @@ func _drag_width(camera: Camera3D, screen_pos: Vector2) -> void:
 	if t <= 0.0:
 		return
 	var width := clampf((origin + ray * t - center).dot(side), settings.min_half_width, settings.max_half_width)
-	if absf(float(_section.get("start_distance")) - _width_distance) < 0.1:
+	if absf(float(_section.get("start_distance")) - (_width_distance + road_distance_offset())) < 0.1:
 		_section.set("transition_length", 0.0)
 	_section.set("half_width", width)
 	_road_changed()
@@ -2249,12 +2287,13 @@ func _drag_section_start(camera: Camera3D, screen_pos: Vector2) -> void:
 	var distance := _distance_at_screen(camera, screen_pos)
 	if distance < 0.0:
 		distance = hover_distance
-	var lower := 0.0
-	var upper := length
+	distance += road_distance_offset()
+	var lower: float = road_distance_offset()
+	var upper: float = road_distance_offset() + length
 	if _drag_index > 0 and track.route_sections[_drag_index - 1] != null:
-		lower = track.route_sections[_drag_index - 1].start_distance + 0.01
+		lower = maxf(lower, track.route_sections[_drag_index - 1].start_distance + 0.01)
 	if _drag_index + 1 < track.route_sections.size() and track.route_sections[_drag_index + 1] != null:
-		upper = track.route_sections[_drag_index + 1].start_distance - 0.01
+		upper = minf(upper, track.route_sections[_drag_index + 1].start_distance - 0.01)
 	var step: float = maxf(1.0, settings.width_handle_step * 0.1)
 	distance = clampf(round(distance / step) * step, lower, maxf(lower, upper))
 	_section.set("start_distance", distance)
@@ -2683,6 +2722,12 @@ func _schedule_rebuild() -> void:
 ## Записать правленые ресурсы на диск (кнопка «Сохранить» или таймер).
 func save_now() -> void:
 	_save_timer = 0.0
+	if track != null:
+		for road in track.get_effective_curves():
+			_save_resource(road)
+		if track.river != null:
+			_save_resource(track.river.water_curve)
+			_save_resource(track.river)
 	_save_resource(curve)
 	_save_resource(track)
 	_save_resource(spawn)
@@ -2729,3 +2774,102 @@ func toast(message: String) -> void:
 			toaster.push_toast(message)
 			return
 	print("Студия трассы: " + message)
+
+
+## Выбор любой ветки сети без замены главной дороги в ресурсе.
+func select_road(index: int) -> void:
+	if track == null:
+		return
+	_cancel_drag()
+	var last: int = track.get_effective_curves().size() - 1
+	if track.river != null and track.river.water_curve != null:
+		last += 1
+	selected_road_index = clampi(index, 0, maxi(0, last))
+	selected_control = -1
+	selected_distance = -1.0
+	_bind_resources()
+	_refresh_analysis()
+	_request_redraw()
+
+
+func road_distance_offset() -> float:
+	var offset := 0.0
+	if track != null:
+		var roads: Array = track.get_effective_curves()
+		for i in range(mini(selected_road_index, roads.size())):
+			offset += (roads[i] as Curve3D).get_baked_length()
+	return offset
+
+
+func _press_terrain(camera: Camera3D, event: InputEventMouseButton) -> int:
+	if track == null:
+		return INPUT_PASS
+	var ground := _ray_ground(camera, event.position)
+	if not bool(ground.get("ok", false)):
+		return INPUT_PASS
+	var patch := RallyTerrainPatch.new()
+	patch.center = ground["point"]
+	patch.radius = Vector2.ONE * settings.terrain_brush_radius
+	patch.height_offset = settings.terrain_brush_strength * (-1.0 if event.shift_pressed else 1.0)
+	patch.flatten = event.ctrl_pressed
+	patch.water = event.alt_pressed
+	if patch.water:
+		patch.center.y -= 1.0
+		patch.height_offset = -maxf(2.0, settings.terrain_brush_strength)
+	var before: Array = track.terrain_patches.duplicate()
+	var after: Array = before.duplicate()
+	after.append(patch)
+	var undo := host.get_undo_redo()
+	undo.create_action("Земля: локальная правка")
+	undo.add_do_method(self, "apply_terrain_patches", track, after)
+	undo.add_undo_method(self, "apply_terrain_patches", track, before)
+	undo.commit_action()
+	toast("Правка земли добавлена. Ctrl+R — обновить мир; Ctrl+Z — отменить.")
+	return INPUT_STOP
+
+
+func apply_terrain_patches(target: TrackType, patches: Array) -> void:
+	target.terrain_patches.assign(patches)
+	target.emit_changed()
+	_hover_ground_ok = false
+	_after_edit()
+
+
+func add_road_branch() -> void:
+	if track == null or curve == null:
+		return
+	var start: Vector3 = curve.sample_baked(maxf(0.0, selected_distance))
+	var branch := Curve3D.new()
+	branch.resource_name = "Новая ветка"
+	branch.add_point(start)
+	branch.add_point(start + Vector3(30.0, 0.0, 30.0))
+	var before: Array = track.extra_road_curves.duplicate()
+	var after: Array = before.duplicate()
+	after.append(branch)
+	var undo := host.get_undo_redo()
+	undo.create_action("Открытый мир: добавить дорогу")
+	undo.add_do_method(self, "apply_extra_roads", track, after)
+	undo.add_undo_method(self, "apply_extra_roads", track, before)
+	undo.commit_action()
+	select_road(track.get_effective_curves().size() - 1)
+	set_mode(Modes.Mode.ROUTE)
+
+
+func apply_extra_roads(target: TrackType, roads: Array) -> void:
+	target.extra_road_curves.assign(roads)
+	selected_road_index = 0
+	_bind_resources()
+	target.emit_changed()
+	_after_edit()
+
+
+func set_free_roam(value: bool) -> void:
+	if track == null or track.free_roam == value:
+		return
+	var undo := host.get_undo_redo()
+	undo.create_action("Мир: свободная езда без финиша")
+	undo.add_do_property(track, "free_roam", value)
+	undo.add_undo_property(track, "free_roam", track.free_roam)
+	undo.add_do_method(self, "_after_edit")
+	undo.add_undo_method(self, "_after_edit")
+	undo.commit_action()

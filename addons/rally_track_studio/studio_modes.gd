@@ -4,4 +4,4 @@
 ## именем, а не литералами 0..3. Порядок совпадает с кнопками на панели.
 extends RefCounted
 
-enum Mode { ROUTE, ROAD, PROPS, ZONES }
+enum Mode { ROUTE, ROAD, PROPS, ZONES, TERRAIN }
