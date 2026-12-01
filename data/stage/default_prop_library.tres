@@ -44,6 +44,8 @@
 [ext_resource type="PackedScene" uid="uid://b00j8q7d263fc" path="res://scenes/props/power_pole.tscn" id="scene_power_pole"]
 [ext_resource type="PackedScene" path="res://scenes/props/river_bank_rock.tscn" id="scene_river_bank_rock"]
 [ext_resource type="PackedScene" path="res://scenes/props/rock_cluster.tscn" id="scene_rock_cluster"]
+[ext_resource type="PackedScene" path="res://scenes/props/ru_barn.tscn" id="scene_ru_barn"]
+[ext_resource type="PackedScene" path="res://scenes/props/ru_house.tscn" id="scene_ru_house"]
 [ext_resource type="PackedScene" uid="uid://cenkc2o3q2s65" path="res://scenes/props/safety_net.tscn" id="scene_safety_net"]
 [ext_resource type="PackedScene" path="res://scenes/props/sandbag_barrier.tscn" id="scene_sandbag_barrier"]
 [ext_resource type="PackedScene" uid="uid://busnj4av2gjeq" path="res://scenes/props/service_car.tscn" id="scene_service_car"]
@@ -54,13 +56,11 @@
 [ext_resource type="PackedScene" uid="uid://cg6kx3ewyqkfk" path="res://scenes/props/stump.tscn" id="scene_stump"]
 [ext_resource type="PackedScene" uid="uid://cybn2n7acr7er" path="res://scenes/props/tire_stack.tscn" id="scene_tire_stack"]
 [ext_resource type="PackedScene" uid="uid://c1mq52mk4elhl" path="res://scenes/props/traffic_cone.tscn" id="scene_traffic_cone"]
+[ext_resource type="PackedScene" path="res://scenes/props/uk_barn.tscn" id="scene_uk_barn"]
+[ext_resource type="PackedScene" path="res://scenes/props/uk_cottage.tscn" id="scene_uk_cottage"]
 [ext_resource type="PackedScene" uid="uid://cj0r7fk2qpmff" path="res://scenes/props/warning_triangle.tscn" id="scene_warning_triangle"]
 [ext_resource type="PackedScene" path="res://scenes/props/wildflowers.tscn" id="scene_wildflowers"]
 [ext_resource type="PackedScene" uid="uid://x352v4piuwv6" path="res://scenes/props/wooden_fence.tscn" id="scene_wooden_fence"]
-[ext_resource type="PackedScene" path="res://scenes/props/uk_cottage.tscn" id="scene_uk_cottage"]
-[ext_resource type="PackedScene" path="res://scenes/props/uk_barn.tscn" id="scene_uk_barn"]
-[ext_resource type="PackedScene" path="res://scenes/props/ru_house.tscn" id="scene_ru_house"]
-[ext_resource type="PackedScene" path="res://scenes/props/ru_barn.tscn" id="scene_ru_barn"]
 
 [sub_resource type="Resource" id="RallyProp_fir_tree"]
 script = ExtResource("2_prop")
@@ -261,7 +261,6 @@ id = "hay_bale"
 display_name = "Рулон сена"
 scene = ExtResource("scene_hay_bale")
 weight = 0.025
-biome_ids = Array[String](["meadow", "arable", "village"])
 size = Vector2(0.8, 1.2)
 random_yaw = false
 category = 3
@@ -269,6 +268,7 @@ min_offset = 15.0
 placement_radius = 2.0
 max_offset = 42.0
 undergrowth_chance = 0.3
+biome_ids = Array[String](["meadow", "arable", "village"])
 collider_max_offset = 10.0
 collider_shape = 3
 collider_radius = 0.9
@@ -762,10 +762,10 @@ size = Vector2(0.92, 1.08)
 width_jitter = Vector2(0.97, 1.03)
 height_jitter = Vector2(0.97, 1.03)
 random_yaw = false
-face_road = true
 category = 3
 min_offset = 9.0
 placement_radius = 4.5
+face_road = true
 max_offset = 46.0
 biome_ids = Array[String](["town"])
 collider_max_offset = 60.0
@@ -781,10 +781,10 @@ size = Vector2(0.9, 1.06)
 width_jitter = Vector2(0.97, 1.03)
 height_jitter = Vector2(0.97, 1.03)
 random_yaw = false
-face_road = true
 category = 3
 min_offset = 12.0
 placement_radius = 5.5
+face_road = true
 max_offset = 48.0
 biome_ids = Array[String](["town"])
 collider_max_offset = 60.0
@@ -800,10 +800,10 @@ size = Vector2(0.92, 1.08)
 width_jitter = Vector2(0.97, 1.03)
 height_jitter = Vector2(0.97, 1.03)
 random_yaw = false
-face_road = true
 category = 3
 min_offset = 9.0
 placement_radius = 4.5
+face_road = true
 max_offset = 46.0
 biome_ids = Array[String](["village"])
 collider_max_offset = 60.0
@@ -819,10 +819,10 @@ size = Vector2(0.9, 1.06)
 width_jitter = Vector2(0.97, 1.03)
 height_jitter = Vector2(0.97, 1.03)
 random_yaw = false
-face_road = true
 category = 3
 min_offset = 11.0
 placement_radius = 4.5
+face_road = true
 max_offset = 46.0
 biome_ids = Array[String](["village"])
 collider_max_offset = 60.0

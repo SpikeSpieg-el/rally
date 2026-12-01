@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="RallyTrackConfig" format=3]
+[gd_resource type="Resource" script_class="RallyTrackConfig" format=3 uid="uid://bnccrrbrg2brx"]
 
-[ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_high_street.tres" id="1_high_street"]
+[ext_resource type="Script" uid="uid://dhqqnoi54ek8o" path="res://scripts/data/rally_bridge_placement.gd" id="1_fjaxk"]
+[ext_resource type="Curve3D" uid="uid://wbf3vebge6u" path="res://data/tracks/stage_openworld_high_street.tres" id="1_high_street"]
+[ext_resource type="Script" uid="uid://bhw2sm8dhilqi" path="res://scripts/data/rally_track_config.gd" id="1_script"]
 [ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_town_square.tres" id="2_town_square"]
 [ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_sheep_street.tres" id="3_sheep_street"]
 [ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_digbeth_street.tres" id="4_digbeth_street"]
@@ -39,17 +41,14 @@
 [ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_farm_track_w.tres" id="37_farm_track_w"]
 [ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_farm_track_e.tres" id="38_farm_track_e"]
 [ext_resource type="Curve3D" path="res://data/tracks/stage_openworld_farm_track_n.tres" id="39_farm_track_n"]
-[ext_resource type="Script" path="res://scripts/data/rally_track_config.gd" id="1_script"]
-[ext_resource type="Script" path="res://scripts/data/rally_route_section.gd" id="sec_script"]
+[ext_resource type="Script" uid="uid://b2d0dbu27a666" path="res://scripts/data/rally_route_section.gd" id="sec_script"]
 
 [sub_resource type="Resource" id="RallyRouteSection_high_street"]
 script = ExtResource("sec_script")
-start_distance = 0.0
 title = "high_street"
 surface_name = "Асфальт"
 half_width = 4.6
-road_color = Color(0.335, 0.335, 0.350, 1)
-grip = 1.00
+road_color = Color(0.335, 0.335, 0.35, 1)
 rolling = 0.85
 transition_length = 0.0
 
@@ -59,8 +58,7 @@ start_distance = 531.4
 title = "town_square"
 surface_name = "Асфальт"
 half_width = 6.5
-road_color = Color(0.335, 0.335, 0.350, 1)
-grip = 1.00
+road_color = Color(0.335, 0.335, 0.35, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -70,8 +68,7 @@ start_distance = 940.3
 title = "sheep_street"
 surface_name = "Асфальт"
 half_width = 4.6
-road_color = Color(0.335, 0.335, 0.350, 1)
-grip = 1.00
+road_color = Color(0.335, 0.335, 0.35, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -81,8 +78,7 @@ start_distance = 1699.9
 title = "digbeth_street"
 surface_name = "Асфальт"
 half_width = 4.6
-road_color = Color(0.335, 0.335, 0.350, 1)
-grip = 1.00
+road_color = Color(0.335, 0.335, 0.35, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -92,8 +88,7 @@ start_distance = 2151.3
 title = "church_street"
 surface_name = "Асфальт"
 half_width = 3.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -103,8 +98,7 @@ start_distance = 2299.6
 title = "park_street"
 surface_name = "Асфальт"
 half_width = 4.6
-road_color = Color(0.335, 0.335, 0.350, 1)
-grip = 1.00
+road_color = Color(0.335, 0.335, 0.35, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -114,8 +108,7 @@ start_distance = 2589.9
 title = "well_lane"
 surface_name = "Асфальт"
 half_width = 3.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -125,8 +118,7 @@ start_distance = 2903.7
 title = "union_street"
 surface_name = "Асфальт"
 half_width = 4.6
-road_color = Color(0.335, 0.335, 0.350, 1)
-grip = 1.00
+road_color = Color(0.335, 0.335, 0.35, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -136,8 +128,7 @@ start_distance = 3076.2
 title = "oxford_street"
 surface_name = "Асфальт"
 half_width = 4.6
-road_color = Color(0.335, 0.335, 0.350, 1)
-grip = 1.00
+road_color = Color(0.335, 0.335, 0.35, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -147,8 +138,7 @@ start_distance = 3490.5
 title = "quarry_lane"
 surface_name = "Асфальт"
 half_width = 3.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -158,8 +148,7 @@ start_distance = 3817.6
 title = "mill_lane"
 surface_name = "Асфальт"
 half_width = 3.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -169,8 +158,7 @@ start_distance = 4295.0
 title = "nurse_lane"
 surface_name = "Асфальт"
 half_width = 3.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -180,8 +168,7 @@ start_distance = 4434.1
 title = "park_close"
 surface_name = "Асфальт"
 half_width = 3.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -191,8 +178,7 @@ start_distance = 5112.6
 title = "fosse_way"
 surface_name = "Асфальт"
 half_width = 5.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -200,11 +186,10 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 9812.9
 title = "north_road"
-surface_name = "Гравий"
 half_width = 3.5
-road_color = Color(0.430, 0.365, 0.260, 1)
+road_color = Color(0.43, 0.365, 0.26, 1)
 grip = 0.92
-rolling = 1.10
+rolling = 1.1
 transition_length = 60.0
 
 [sub_resource type="Resource" id="RallyRouteSection_chipping_road"]
@@ -213,8 +198,7 @@ start_distance = 11091.7
 title = "chipping_road"
 surface_name = "Асфальт"
 half_width = 5.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -224,8 +208,7 @@ start_distance = 12865.2
 title = "bourton_road"
 surface_name = "Асфальт"
 half_width = 5.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -235,8 +218,7 @@ start_distance = 15222.2
 title = "london_road"
 surface_name = "Асфальт"
 half_width = 5.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -244,11 +226,10 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 16391.0
 title = "maugersbury_lane"
-surface_name = "Гравий"
 half_width = 3.5
-road_color = Color(0.430, 0.365, 0.260, 1)
+road_color = Color(0.43, 0.365, 0.26, 1)
 grip = 0.92
-rolling = 1.10
+rolling = 1.1
 transition_length = 60.0
 
 [sub_resource type="Resource" id="RallyRouteSection_maugersbury_loop"]
@@ -257,8 +238,7 @@ start_distance = 16869.4
 title = "maugersbury_loop"
 surface_name = "Асфальт"
 half_width = 3.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -266,11 +246,10 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 17560.5
 title = "swell_lane"
-surface_name = "Гравий"
 half_width = 3.5
-road_color = Color(0.430, 0.365, 0.260, 1)
+road_color = Color(0.43, 0.365, 0.26, 1)
 grip = 0.92
-rolling = 1.10
+rolling = 1.1
 transition_length = 60.0
 
 [sub_resource type="Resource" id="RallyRouteSection_swell_loop"]
@@ -279,8 +258,7 @@ start_distance = 18335.0
 title = "swell_loop"
 surface_name = "Асфальт"
 half_width = 3.2
-road_color = Color(0.360, 0.355, 0.360, 1)
-grip = 1.00
+road_color = Color(0.36, 0.355, 0.36, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -290,8 +268,7 @@ start_distance = 19015.5
 title = "nikolskoe_street"
 surface_name = "Асфальт"
 half_width = 4.0
-road_color = Color(0.350, 0.345, 0.355, 1)
-grip = 1.00
+road_color = Color(0.35, 0.345, 0.355, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -299,11 +276,10 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 20345.2
 title = "nikolskoe_east"
-surface_name = "Гравий"
 half_width = 2.6
-road_color = Color(0.460, 0.400, 0.300, 1)
-grip = 0.90
-rolling = 1.20
+road_color = Color(0.46, 0.4, 0.3, 1)
+grip = 0.9
+rolling = 1.2
 transition_length = 60.0
 
 [sub_resource type="Resource" id="RallyRouteSection_berezovka_street"]
@@ -312,8 +288,7 @@ start_distance = 20635.7
 title = "berezovka_street"
 surface_name = "Асфальт"
 half_width = 4.0
-road_color = Color(0.350, 0.345, 0.355, 1)
-grip = 1.00
+road_color = Color(0.35, 0.345, 0.355, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -321,9 +296,8 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 21462.3
 title = "berezovka_lane_1"
-surface_name = "Гравий"
 half_width = 3.0
-road_color = Color(0.440, 0.380, 0.280, 1)
+road_color = Color(0.44, 0.38, 0.28, 1)
 grip = 0.92
 rolling = 1.15
 transition_length = 60.0
@@ -332,9 +306,8 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 22108.7
 title = "berezovka_conn"
-surface_name = "Гравий"
 half_width = 3.0
-road_color = Color(0.440, 0.380, 0.280, 1)
+road_color = Color(0.44, 0.38, 0.28, 1)
 grip = 0.92
 rolling = 1.15
 transition_length = 60.0
@@ -343,9 +316,8 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 22333.0
 title = "berezovka_lane_2"
-surface_name = "Гравий"
 half_width = 3.0
-road_color = Color(0.440, 0.380, 0.280, 1)
+road_color = Color(0.44, 0.38, 0.28, 1)
 grip = 0.92
 rolling = 1.15
 transition_length = 60.0
@@ -354,22 +326,20 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 22624.8
 title = "berezovka_link"
-surface_name = "Гравий"
 half_width = 3.5
-road_color = Color(0.430, 0.365, 0.260, 1)
+road_color = Color(0.43, 0.365, 0.26, 1)
 grip = 0.92
-rolling = 1.10
+rolling = 1.1
 transition_length = 60.0
 
 [sub_resource type="Resource" id="RallyRouteSection_berezovka_fosse"]
 script = ExtResource("sec_script")
 start_distance = 23156.8
 title = "berezovka_fosse"
-surface_name = "Гравий"
 half_width = 3.5
-road_color = Color(0.430, 0.365, 0.260, 1)
+road_color = Color(0.43, 0.365, 0.26, 1)
 grip = 0.92
-rolling = 1.10
+rolling = 1.1
 transition_length = 60.0
 
 [sub_resource type="Resource" id="RallyRouteSection_zarechie_street"]
@@ -378,8 +348,7 @@ start_distance = 24465.6
 title = "zarechie_street"
 surface_name = "Асфальт"
 half_width = 4.0
-road_color = Color(0.350, 0.345, 0.355, 1)
-grip = 1.00
+road_color = Color(0.35, 0.345, 0.355, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -387,9 +356,8 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 25123.6
 title = "zarechie_lane_n"
-surface_name = "Гравий"
 half_width = 3.0
-road_color = Color(0.440, 0.380, 0.280, 1)
+road_color = Color(0.44, 0.38, 0.28, 1)
 grip = 0.92
 rolling = 1.15
 transition_length = 60.0
@@ -398,9 +366,8 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 25821.1
 title = "zarechie_lane_s"
-surface_name = "Гравий"
 half_width = 3.0
-road_color = Color(0.440, 0.380, 0.280, 1)
+road_color = Color(0.44, 0.38, 0.28, 1)
 grip = 0.92
 rolling = 1.15
 transition_length = 60.0
@@ -409,22 +376,20 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 26140.1
 title = "zarechie_south"
-surface_name = "Гравий"
 half_width = 3.5
-road_color = Color(0.430, 0.365, 0.260, 1)
+road_color = Color(0.43, 0.365, 0.26, 1)
 grip = 0.92
-rolling = 1.10
+rolling = 1.1
 transition_length = 60.0
 
 [sub_resource type="Resource" id="RallyRouteSection_galkino_road"]
 script = ExtResource("sec_script")
 start_distance = 26719.6
 title = "galkino_road"
-surface_name = "Гравий"
 half_width = 3.5
-road_color = Color(0.430, 0.365, 0.260, 1)
+road_color = Color(0.43, 0.365, 0.26, 1)
 grip = 0.92
-rolling = 1.10
+rolling = 1.1
 transition_length = 60.0
 
 [sub_resource type="Resource" id="RallyRouteSection_galkino_street"]
@@ -433,8 +398,7 @@ start_distance = 27767.9
 title = "galkino_street"
 surface_name = "Асфальт"
 half_width = 4.0
-road_color = Color(0.350, 0.345, 0.355, 1)
-grip = 1.00
+road_color = Color(0.35, 0.345, 0.355, 1)
 rolling = 0.85
 transition_length = 60.0
 
@@ -442,35 +406,31 @@ transition_length = 60.0
 script = ExtResource("sec_script")
 start_distance = 28638.2
 title = "farm_track_w"
-surface_name = "Гравий"
 half_width = 2.6
-road_color = Color(0.460, 0.400, 0.300, 1)
-grip = 0.90
-rolling = 1.20
+road_color = Color(0.46, 0.4, 0.3, 1)
+grip = 0.9
+rolling = 1.2
 transition_length = 60.0
 
 [sub_resource type="Resource" id="RallyRouteSection_farm_track_e"]
 script = ExtResource("sec_script")
 start_distance = 29390.5
 title = "farm_track_e"
-surface_name = "Гравий"
 half_width = 2.6
-road_color = Color(0.460, 0.400, 0.300, 1)
-grip = 0.90
-rolling = 1.20
+road_color = Color(0.46, 0.4, 0.3, 1)
+grip = 0.9
+rolling = 1.2
 transition_length = 60.0
 
 [sub_resource type="Resource" id="RallyRouteSection_farm_track_n"]
 script = ExtResource("sec_script")
 start_distance = 29755.5
 title = "farm_track_n"
-surface_name = "Гравий"
 half_width = 2.6
-road_color = Color(0.460, 0.400, 0.300, 1)
-grip = 0.90
-rolling = 1.20
+road_color = Color(0.46, 0.4, 0.3, 1)
+grip = 0.9
+rolling = 1.2
 transition_length = 60.0
-
 
 [resource]
 script = ExtResource("1_script")
@@ -482,12 +442,12 @@ difficulty = 2
 target_time = 600.0
 road_curve = ExtResource("1_high_street")
 extra_road_curves = Array[Curve3D]([ExtResource("2_town_square"), ExtResource("3_sheep_street"), ExtResource("4_digbeth_street"), ExtResource("5_church_street"), ExtResource("6_park_street"), ExtResource("7_well_lane"), ExtResource("8_union_street"), ExtResource("9_oxford_street"), ExtResource("10_quarry_lane"), ExtResource("11_mill_lane"), ExtResource("12_nurse_lane"), ExtResource("13_park_close"), ExtResource("14_fosse_way"), ExtResource("15_north_road"), ExtResource("16_chipping_road"), ExtResource("17_bourton_road"), ExtResource("18_london_road"), ExtResource("19_maugersbury_lane"), ExtResource("20_maugersbury_loop"), ExtResource("21_swell_lane"), ExtResource("22_swell_loop"), ExtResource("23_nikolskoe_street"), ExtResource("24_nikolskoe_east"), ExtResource("25_berezovka_street"), ExtResource("26_berezovka_lane_1"), ExtResource("27_berezovka_conn"), ExtResource("28_berezovka_lane_2"), ExtResource("29_berezovka_link"), ExtResource("30_berezovka_fosse"), ExtResource("31_zarechie_street"), ExtResource("32_zarechie_lane_n"), ExtResource("33_zarechie_lane_s"), ExtResource("34_zarechie_south"), ExtResource("35_galkino_road"), ExtResource("36_galkino_street"), ExtResource("37_farm_track_w"), ExtResource("38_farm_track_e"), ExtResource("39_farm_track_n")])
-route_sections = Array[ExtResource("sec_script")]([SubResource("RallyRouteSection_high_street"), SubResource("RallyRouteSection_town_square"), SubResource("RallyRouteSection_sheep_street"), SubResource("RallyRouteSection_digbeth_street"), SubResource("RallyRouteSection_church_street"), SubResource("RallyRouteSection_park_street"), SubResource("RallyRouteSection_well_lane"), SubResource("RallyRouteSection_union_street"), SubResource("RallyRouteSection_oxford_street"), SubResource("RallyRouteSection_quarry_lane"), SubResource("RallyRouteSection_mill_lane"), SubResource("RallyRouteSection_nurse_lane"), SubResource("RallyRouteSection_park_close"), SubResource("RallyRouteSection_fosse_way"), SubResource("RallyRouteSection_north_road"), SubResource("RallyRouteSection_chipping_road"), SubResource("RallyRouteSection_bourton_road"), SubResource("RallyRouteSection_london_road"), SubResource("RallyRouteSection_maugersbury_lane"), SubResource("RallyRouteSection_maugersbury_loop"), SubResource("RallyRouteSection_swell_lane"), SubResource("RallyRouteSection_swell_loop"), SubResource("RallyRouteSection_nikolskoe_street"), SubResource("RallyRouteSection_nikolskoe_east"), SubResource("RallyRouteSection_berezovka_street"), SubResource("RallyRouteSection_berezovka_lane_1"), SubResource("RallyRouteSection_berezovka_conn"), SubResource("RallyRouteSection_berezovka_lane_2"), SubResource("RallyRouteSection_berezovka_link"), SubResource("RallyRouteSection_berezovka_fosse"), SubResource("RallyRouteSection_zarechie_street"), SubResource("RallyRouteSection_zarechie_lane_n"), SubResource("RallyRouteSection_zarechie_lane_s"), SubResource("RallyRouteSection_zarechie_south"), SubResource("RallyRouteSection_galkino_road"), SubResource("RallyRouteSection_galkino_street"), SubResource("RallyRouteSection_farm_track_w"), SubResource("RallyRouteSection_farm_track_e"), SubResource("RallyRouteSection_farm_track_n")])
 road_half_width = 4.6
 road_shoulder = 1.6
 road_step = 2.0
 road_camber = 0.04
 offroad_grip = 0.8
+route_sections = Array[ExtResource("sec_script")]([SubResource("RallyRouteSection_high_street"), SubResource("RallyRouteSection_town_square"), SubResource("RallyRouteSection_sheep_street"), SubResource("RallyRouteSection_digbeth_street"), SubResource("RallyRouteSection_church_street"), SubResource("RallyRouteSection_park_street"), SubResource("RallyRouteSection_well_lane"), SubResource("RallyRouteSection_union_street"), SubResource("RallyRouteSection_oxford_street"), SubResource("RallyRouteSection_quarry_lane"), SubResource("RallyRouteSection_mill_lane"), SubResource("RallyRouteSection_nurse_lane"), SubResource("RallyRouteSection_park_close"), SubResource("RallyRouteSection_fosse_way"), SubResource("RallyRouteSection_north_road"), SubResource("RallyRouteSection_chipping_road"), SubResource("RallyRouteSection_bourton_road"), SubResource("RallyRouteSection_london_road"), SubResource("RallyRouteSection_maugersbury_lane"), SubResource("RallyRouteSection_maugersbury_loop"), SubResource("RallyRouteSection_swell_lane"), SubResource("RallyRouteSection_swell_loop"), SubResource("RallyRouteSection_nikolskoe_street"), SubResource("RallyRouteSection_nikolskoe_east"), SubResource("RallyRouteSection_berezovka_street"), SubResource("RallyRouteSection_berezovka_lane_1"), SubResource("RallyRouteSection_berezovka_conn"), SubResource("RallyRouteSection_berezovka_lane_2"), SubResource("RallyRouteSection_berezovka_link"), SubResource("RallyRouteSection_berezovka_fosse"), SubResource("RallyRouteSection_zarechie_street"), SubResource("RallyRouteSection_zarechie_lane_n"), SubResource("RallyRouteSection_zarechie_lane_s"), SubResource("RallyRouteSection_zarechie_south"), SubResource("RallyRouteSection_galkino_road"), SubResource("RallyRouteSection_galkino_street"), SubResource("RallyRouteSection_farm_track_w"), SubResource("RallyRouteSection_farm_track_e"), SubResource("RallyRouteSection_farm_track_n")])
 stream_world = true
 free_roam = true
 terrain_margin = 170.0
@@ -497,17 +457,14 @@ hills_height = 8.0
 hills_frequency = 0.0021
 ridge_height = 0.0
 ridge_frequency = 0.0012
-hills_fade_start = 14.0
 hills_fade_length = 110.0
 max_terrain_slope_deg = 32.0
 road_ditch_depth = 0.35
-detail_height = 0.35
 embankment_slope_deg = 18.0
 embankment_min_width = 5.0
 embankment_max_width = 42.0
 road_feature_height = 0.5
 road_feature_spacing = 520.0
-bumps_amplitude = 0.05
 bumps_wavelength = 13.0
 bumps_roughness = 0.012
 bumps_cross = 0.0
@@ -530,14 +487,9 @@ sky_horizon_color = Color(0.78, 0.85, 0.9, 1)
 fog_color = Color(0.78, 0.85, 0.9, 1)
 fog_near = 150.0
 fog_far = 950.0
-night_mode = false
 sun_color = Color(1, 0.97, 0.9, 1)
 ambient_color = Color(0.6, 0.66, 0.75, 1)
 ambient_energy = 0.55
-exposure = 1.05
 fog_density = 0.0006
-volumetric_fog = false
 sun_energy = 1.3
 sun_pitch = -42.0
-sun_yaw = 35.0
-grip_scale = 1.0

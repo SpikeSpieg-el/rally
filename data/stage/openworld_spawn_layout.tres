@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="RallySpawnLayout" format=3]
+[gd_resource type="Resource" script_class="RallySpawnLayout" format=3 uid="uid://cuet22nf3wsxt"]
 
-[ext_resource type="Script" path="res://scripts/data/rally_spawn_layout.gd" id="1_layout"]
+[ext_resource type="Script" uid="uid://bbant0tjijg72" path="res://scripts/data/rally_spawn_layout.gd" id="1_layout"]
 
 [resource]
 script = ExtResource("1_layout")
