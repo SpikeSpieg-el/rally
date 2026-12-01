@@ -33,7 +33,26 @@ class OpenWorldLandscapeTest(unittest.TestCase):
 
     def test_track_resource_keeps_its_uid(self):
         header = self.track.splitlines()[0]
-        self.assertIn('uid="uid://', header, 'сцена ссылается на ресурс по uid')
+        self.assertRegex(
+            header,
+            r'^\[gd_resource [^\]]*uid="uid://[^"]+"[^\]]*\]$',
+            'сцена ссылается на ресурс по uid, а uid обязан быть ВНУТРИ '
+            'скобок тега — атрибут после `]` Godot не парсит')
+
+    def test_all_resource_headers_are_valid_godot_tags(self):
+        """Ни один атрибут не висит после закрывающей скобки тега
+        [gd_resource ...]: сломанный заголовок валит весь ресурс
+        («Parse Error: Unexpected end of file») и все сцены, что на него
+        ссылаются. Ошибка однажды проскочила мимо uid-теста."""
+        paths = sorted(ROOT.glob('data/**/*.tres')) + sorted(ROOT.glob('scenes/**/*.tscn'))
+        self.assertGreater(len(paths), 10)
+        for path in paths:
+            head = path.read_text(encoding='utf-8').splitlines()[0]
+            if not head.startswith('[gd_resource') and not head.startswith('[gd_scene'):
+                continue
+            self.assertTrue(head.rstrip().endswith(']'),
+                            '%s: атрибуты после закрывающей скобки тега: %r'
+                            % (path, head[-60:]))
 
     def test_road_curves_keep_their_uids(self):
         import subprocess
