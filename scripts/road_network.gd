@@ -37,6 +37,9 @@ var curve_ranges: Array[Vector2i] = []
 ## отрезок samples[i] -> samples[i+1]). Их нет в геометрии: поле и индексы
 ## обязаны их пропускать, иначе в полях между дорогами появится «фантом».
 var boundary_segments: Dictionary = {}
+## Номер кривой для каждого сэмпла (кривые нумеруются по порядку добавления).
+## Нужно, чтобы смешение у перекрёстка исключало из «других дорог» СВОЮ кривую — иначе стык лент полотнасчитал бы себя соседним сам себе.
+var curve_of_sample := PackedInt32Array()
 
 # Поле расстояний (прямоугольник покрывает весь рельеф).
 var cell: float = 2.0
@@ -128,6 +131,7 @@ func sparse_reader() -> RoadNetwork:
 	reader.bounds = bounds
 	reader.curve_ranges = curve_ranges
 	reader.boundary_segments = boundary_segments
+	reader.curve_of_sample = curve_of_sample
 	reader._segments = _segments
 	reader._sparse_ends = _sparse_ends
 	reader._far_segments = _far_segments
@@ -299,11 +303,13 @@ func _sample_curves(curves: Array) -> void:
 	sample_dirs.clear()
 	curve_ranges.clear()
 	boundary_segments.clear()
+	curve_of_sample.clear()
 	total_length = 0.0
 	var min_x: float = INF
 	var min_z: float = INF
 	var max_x: float = -INF
 	var max_z: float = -INF
+	var curve_index: int = 0
 	for curve_value in curves:
 		var curve := curve_value as Curve3D
 		if curve == null:
@@ -317,6 +323,7 @@ func _sample_curves(curves: Array) -> void:
 			var d: float = minf(length, float(i) * length / float(count - 1))
 			samples.append(curve.sample_baked(d))
 			sample_dists.append(total_length + d)
+			curve_of_sample.append(curve_index)
 		var end_index: int = samples.size() - 1
 		curve_ranges.append(Vector2i(start_index, end_index))
 		if start_index > 0:
@@ -335,9 +342,11 @@ func _sample_curves(curves: Array) -> void:
 				dir = Vector3.FORWARD
 			sample_dirs.append(dir.normalized())
 		total_length += length
+		curve_index += 1
 	if samples.is_empty():
 		samples.append(Vector3.ZERO)
 		sample_dists.append(0.0)
+		curve_of_sample.append(0)
 		sample_dirs.append(Vector3.FORWARD)
 		curve_ranges.append(Vector2i(0, 0))
 		total_length = 0.01

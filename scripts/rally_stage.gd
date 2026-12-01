@@ -1272,6 +1272,89 @@ func _junction_surface_height(x: float, z: float, base: float) -> float:
 	return acc / wsum
 
 
+## Есть ли рядом с точкой ИНОЯ дорога (не своя) в пределах одного шага
+## диагональной сетки. Дешевая предпроверка: чтобы не проводить полный
+## обход кольца радиуса JUNCTION_BLEND_RADIUS для каждого вершины полотна
+## (полотно лежит на своей дороге, поэтому у него distance_to_road ~ 0 и
+## внешняя ворота _apply_junction_blend его не пропускают).
+func _near_other_road(x: float, z: float, own_curve: int) -> bool:
+	if network == null or not network.sparse:
+		return false
+	var key := Vector2i(floori(x / network.SPARSE_CELL), floori(z / network.SPARSE_CELL))
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			for index_value in network._segments.get(key + Vector2i(dx, dz), []):
+				var i: int = int(index_value)
+				if int(network.curve_of_sample[i]) != own_curve:
+					return true
+	return false
+
+
+## Расстояние от точки до ближайшего отрезка ИНОЙ дороги в радиусе.
+## Возвращает INF, если других дорог в радиусе нет.
+func _nearest_other_road_distance(x: float, z: float, own_curve: int) -> float:
+	if network == null or not network.sparse:
+		return INF
+	var radius: float = JUNCTION_BLEND_RADIUS
+	var key := Vector2i(floori(x / network.SPARSE_CELL), floori(z / network.SPARSE_CELL))
+	var ring: int = ceili(radius / network.SPARSE_CELL) + 1
+	var best: float = INF
+	for dz in range(-ring, ring + 1):
+		for dx in range(-ring, ring + 1):
+			for index_value in network._segments.get(key + Vector2i(dx, dz), []):
+				var i: int = int(index_value)
+				if int(network.curve_of_sample[i]) == own_curve:
+					continue
+				var a: Vector3 = network.samples[i]
+				var b: Vector3 = network.samples[int(network._sparse_ends[i])]
+				var sx: float = b.x - a.x
+				var sz: float = b.z - a.z
+				var length_squared: float = sx * sx + sz * sz
+				var t: float = 0.0
+				if length_squared > 0.000001:
+					t = clampf(((x - a.x) * sx + (z - a.z) * sz) / length_squared, 0.0, 1.0)
+				var px: float = a.x + sx * t
+				var pz: float = a.z + sz * t
+				var dxp: float = x - px
+				var dzp: float = z - pz
+				var dist: float = sqrt(dxp * dxp + dzp * dzp)
+				if dist < best:
+					best = dist
+	return best
+
+
+## Смешение высоты ленты полотна у стыка дорог.
+##
+## Земля у перекрёстка уже смешивается к средней высоте всех дорог
+## (_apply_junction_blend) — но только ВНУTRI кармана, за обухом коридора:
+## на самом полотне земля держится за высоту СВОИ дороги. Пересекающиеся
+## ленты поэтому накладывались друг на друга ступенчато, а под щелью
+## просвечивала смешанная земля — получались стык, каша и бугры.
+##
+## Лечение: каждая вершина ленты в окрестности ИНОЙ дороги сходится к
+## общей высоте перекрёстка (_junction_surface_height). Сила смешения
+## убывает от 1 на оси перекрёстка до 0 на кромке коридора — туда, где
+## начинается земляная часть _apply_junction_blend. Так полотно, обочина
+## и край лежат в одном седле, а в стороне от перекрёстка высота не
+## трогается.
+## Базу рельефа считает только после дешевой предпроверки _near_other_road.
+func _blend_lane_junction(x: float, z: float, own_curve: int, height: float) -> float:
+	if network == null or not network.sparse or network.curve_count() < 2:
+		return height
+	if not _near_other_road(x, z, own_curve):
+		return height
+	var base: float = _base_height(x, z, network.distance_to_road(x, z))
+	var blended: float = _junction_surface_height(x, z, base)
+	if is_nan(blended):
+		return height
+	var other_dist: float = _nearest_other_road_distance(x, z, own_curve)
+	var corridor: float = track.half_width_at(network.along_road(x, z)) + track.road_shoulder
+	var strength: float = 1.0 - smoothstep(0.0, corridor, other_dist)
+	if strength <= 0.001:
+		return height
+	return lerpf(height, blended, strength)
+
+
 # ------------------------------------------------------------- река и мосты
 
 
@@ -2334,6 +2417,13 @@ func _build_road_ribbon(curve_index: int, local_start: float, local_end: float, 
 				# Внешняя кромка ложится на нарисованный меш земли (кювет),
 				# поэтому между дорогой и рельефом нет ни щели, ни стыка.
 				y = ground_height(point.x, point.z)
+			# Стык дорог: каждая вершина в окрестности иной дороги сходится
+			# к общей высоте перекрёстка, иначе пересекающиеся ленты
+			# ступенчато накладываются друг на друга (каша и бугры).
+			# За кромкой коридора сила смешения и так ~0: там рельеф уже
+			# смешивает сам (_apply_junction_blend), поэтому лепить его не нужно.
+			if absf(lat) <= corridor:
+				y = _blend_lane_junction(point.x, point.z, curve_index, y)
 			y += ROAD_MESH_LIFT
 			vertices[row * lanes + lane] = Vector3(point.x, y, point.z)
 			uvs[row * lanes + lane] = Vector2(lat, distance)
