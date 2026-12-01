@@ -1,6 +1,7 @@
 ## CPU-only terrain preparation. Never touches the scene tree, RenderingServer,
 ## or PhysicsServer. A job owns its arrays and, on desktop, a private sampler;
 ## the immutable road index may be shared with the game thread.
+@tool
 extends RefCounted
 
 var source

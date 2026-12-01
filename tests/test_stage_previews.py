@@ -201,7 +201,7 @@ class GodotPlanAutomationWiringTest(unittest.TestCase):
             self.assertIn("plan_preview_width: int = 1100", text, rel)
 
         studio = (ROOT / "addons/rally_track_studio/studio.gd").read_text(encoding="utf-8")
-        save_block = studio.split("func save_now()", 1)[1].split("\nfunc ", 1)[0]
+        save_block = studio.split("func save_now(", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("export_plan_preview()", save_block)
         self.assertIn("settings.auto_export_plan_png", save_block)
 

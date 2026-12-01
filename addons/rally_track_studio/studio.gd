@@ -42,6 +42,7 @@ var stage: Node = null
 var scene_root: Node = null
 var curve: Curve3D = null
 var selected_road_index: int = 0
+var _road_offset: float = 0.0
 var track: TrackType = null
 var spawn: SpawnType = null
 var prop_library: PropLibraryType = null
@@ -140,7 +141,7 @@ func setup(host_plugin: EditorPlugin, settings_resource: SettingsType) -> void:
 
 func shutdown() -> void:
 	if _save_timer > 0.0:
-		save_now()
+		save_now(false)
 		_save_timer = 0.0
 	_set_stage_suspend(false)
 	_disconnect_curve()
@@ -171,7 +172,7 @@ func set_active(value: bool) -> void:
 		_focus_stage_root()
 	else:
 		if _save_timer > 0.0:
-			save_now()
+			save_now(false)
 			_save_timer = 0.0
 	_set_stage_suspend(active)
 	_dirty = true
@@ -212,6 +213,8 @@ func sync_scene() -> bool:
 
 
 func _reset_scene() -> void:
+	building = false
+	_road_offset = 0.0
 	_disconnect_curve()
 	stage = null
 	curve = null
@@ -276,6 +279,7 @@ func _bind_resources() -> void:
 		var route_node := stage.get_node_or_null("Route") as Path3D
 		if route_node != null:
 			next_curve = route_node.curve
+	_update_road_offset()
 	if next_curve != curve:
 		_disconnect_curve()
 		curve = next_curve
@@ -326,7 +330,7 @@ func tick(delta: float) -> void:
 	if _save_timer > 0.0 and not dragging:
 		_save_timer -= delta
 		if _save_timer <= 0.0:
-			save_now()
+			save_now(false)
 	if not dragging:
 		_signature_timer -= delta
 		if _signature_timer <= 0.0:
@@ -349,7 +353,7 @@ func tick(delta: float) -> void:
 		_refresh_analysis(dragging)
 		_dirty = false
 		_request_redraw()
-	if _rebuild_timer > 0.0 and not dragging:
+	if _rebuild_timer > 0.0 and not dragging and not building:
 		_rebuild_timer -= delta
 		if _rebuild_timer <= 0.0:
 			rebuild_stage()
@@ -371,12 +375,15 @@ func _curve_hash() -> int:
 
 
 func _refresh_analysis(light_only: bool = false) -> void:
+	_update_road_offset()
 	if curve == null or settings == null:
 		route_ready = false
 		length = 0.0
 		return
 	var step_used: float = settings.sample_step * (1.8 if (settings.eco_mode or light_only) else 1.0)
-	var max_used: int = mini(settings.max_samples, 1800) if (settings.eco_mode or light_only) else settings.max_samples
+	var max_used: int = mini(settings.max_samples, 1200) if settings.eco_mode else settings.max_samples
+	if light_only:
+		max_used = mini(max_used, 384)
 	samples = Analysis.sample_curve(curve, step_used, max_used)
 	_control_distances_dirty = true
 	if not light_only:
@@ -396,7 +403,9 @@ func _refresh_analysis(light_only: bool = false) -> void:
 		warnings = []
 		stats = {}
 		return
-	if light_only:
+	if light_only or settings.eco_mode:
+		corners = []
+		warnings = []
 		stats["length"] = length
 		var speed: float = maxf(5.0, settings.estimate_speed_kmh) / 3.6
 		stats["seconds"] = length / speed if length > 0.0 else 0.0
@@ -2634,26 +2643,37 @@ func clear_custom_checkpoints() -> void:
 # ------------------------------------------------------------------ сборка и сохранение
 
 func rebuild_stage(force_full: bool = false) -> void:
-	if stage == null or not is_instance_valid(stage) or not stage.has_method("rebuild_preview"):
+	if is_instance_valid(stage) and bool(stage.get("editor_preview_building")):
+		return
+	if building or stage == null or not is_instance_valid(stage) or not stage.has_method("rebuild_preview"):
 		return
 	# В редакторе сборка может быть синхронной и тяжёлой; вызываем её
 	# только по явному запросу или при включённой автосборке.
 	building = true
-	_building_timer = maxf(0.5, settings.build_feedback_seconds)
+	needs_rebuild = false
+	_building_timer = 0.0
 	var fast: bool = (settings != null and settings.fast_rebuild) and not force_full
 	var started := Time.get_ticks_msec()
-	stage.call("rebuild_preview", fast)
+	var target_stage: Node = stage
+	if stage.has_method("set_editor_preview_focus") and curve != null:
+		var distance: float = maxf(0.0, selected_distance if selected_distance >= 0.0 else hover_distance)
+		stage.call("set_editor_preview_focus", curve.sample_baked(distance))
+	await stage.call("rebuild_preview", fast)
+	if not is_instance_valid(target_stage) or stage != target_stage:
+		building = false
+		return
+	building = false
+	_building_timer = 0.0
 	_hover_ground_ok = false
 	last_build_seconds = float(Time.get_ticks_msec() - started) / 1000.0
-	needs_rebuild = false
 	_dirty = true
 	_mark_scene_dirty()
 	_refresh_analysis()
 	_request_redraw()
 	if fast:
-		toast("Быстрая черновая сборка: %.2f с" % last_build_seconds)
+		toast("Локальный черновик: %.2f с" % last_build_seconds)
 	else:
-		toast("Мир собран за %.2f с" % last_build_seconds)
+		toast("Предпросмотр собран за %.2f с" % last_build_seconds)
 
 
 ## Вызывается UndoRedo (и кодом) после любой правки.
@@ -2720,7 +2740,7 @@ func _schedule_rebuild() -> void:
 
 
 ## Записать правленые ресурсы на диск (кнопка «Сохранить» или таймер).
-func save_now() -> void:
+func save_now(export_preview: bool = true) -> void:
 	_save_timer = 0.0
 	if track != null:
 		for road in track.get_effective_curves():
@@ -2731,7 +2751,7 @@ func save_now() -> void:
 	_save_resource(curve)
 	_save_resource(track)
 	_save_resource(spawn)
-	if settings == null or settings.auto_export_plan_png:
+	if export_preview and (settings == null or settings.auto_export_plan_png):
 		export_plan_preview()
 
 
@@ -2793,12 +2813,16 @@ func select_road(index: int) -> void:
 
 
 func road_distance_offset() -> float:
+	return _road_offset
+
+
+func _update_road_offset() -> void:
 	var offset := 0.0
 	if track != null:
 		var roads: Array = track.get_effective_curves()
 		for i in range(mini(selected_road_index, roads.size())):
 			offset += (roads[i] as Curve3D).get_baked_length()
-	return offset
+	_road_offset = offset
 
 
 func _press_terrain(camera: Camera3D, event: InputEventMouseButton) -> int:

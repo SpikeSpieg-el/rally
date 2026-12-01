@@ -79,15 +79,15 @@ func _build() -> void:
 	add_child(_apply_box)
 
 	_apply_button = Button.new()
-	_apply_button.text = "Собрать мир"
+	_apply_button.text = "Собрать участок"
 	_apply_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_apply_button.tooltip_text = "Пересобрать мир (Ctrl+R во вьюпорте; учитывает режим «Быстро»)"
+	_apply_button.tooltip_text = "Ctrl+R: для большой карты — локальный участок вокруг выбранной точки, без игрового стриминга"
 	_apply_button.pressed.connect(_on_apply_pressed)
 	_apply_box.add_child(_apply_button)
 
 	_apply_full_button = Button.new()
-	_apply_full_button.text = "Финально"
-	_apply_full_button.tooltip_text = "Полная чистовая сборка со всеми деревьями, рекой и отбойниками"
+	_apply_full_button.text = "Детально"
+	_apply_full_button.tooltip_text = "Детальный локальный рельеф, дорога, вода и мосты большой карты. Весь мир с лесом — запуск сцены F6."
 	_apply_full_button.pressed.connect(_on_apply_full_pressed)
 	_apply_box.add_child(_apply_full_button)
 
@@ -218,10 +218,16 @@ func refresh() -> void:
 	var ready_now: bool = target != null
 	var has_stage: bool = ready_now and _studio.stage != null
 	_refresh_world_controls(target)
+	if _apply_button != null:
+		var busy: bool = bool(_studio.building)
+		if _studio.stage != null:
+			busy = busy or bool(_studio.stage.get("editor_preview_building"))
+		_apply_button.disabled = busy
+		_apply_full_button.disabled = busy
 	if _hint != null:
 		var wanted := "Откройте сцену этапа RallyStage — правки пишутся в её ресурс трассы."
 		if ready_now:
-			wanted = "Ползунки пишут в %s. Сборка — по кнопке или Ctrl+R." % target.resource_path
+			wanted = "Правки: %s. Ctrl+R — участок у выбранной точки; F6 — весь мир в игре." % target.resource_path
 		if wanted != _hint_text:
 			_hint_text = wanted
 			_hint.text = wanted

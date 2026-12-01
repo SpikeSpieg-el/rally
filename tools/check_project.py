@@ -715,6 +715,7 @@ def check_gdscript_strict():
             errors.extend(_static_calls_nonstatic(rel, lines))
             errors.extend(_infer_from_variant(rel, lines))
             errors.extend(_infer_from_untyped(rel, lines))
+            errors.extend(_infer_dynamic_arithmetic(rel, lines))
             errors.extend(_wrong_base_globals(rel, lines))
             errors.extend(_duplicate_locals(rel, lines))
     return errors
@@ -839,6 +840,55 @@ def _infer_from_untyped(rel, lines):
                 "%s:%d: := из %s — он объявлен без типа (Variant), укажите тип явно"
                 % (rel, lineno, start.group(1))
             )
+    return errors
+
+
+def _infer_dynamic_arithmetic(rel, lines):
+    """Mixed arithmetic still becomes Variant when ONE operand is dynamic.
+
+    A typed left operand does not rescue `float(section.get(...)) - studio.foo()`
+    when `studio` is an untyped function parameter. gdparse cannot catch this.
+    Explicit variable annotations and explicit casts around dynamic accesses
+    are safe. Limit this check to untyped parameters to avoid guessing classes.
+    """
+    errors = []
+    params = set()
+    header = ""
+    for lineno, line in enumerate(lines, 1):
+        code = line.split("#", 1)[0]
+        if re.match(r"^(?:static )?func ", code):
+            header = code
+            params = set()
+        elif header and ")" not in header:
+            header += code
+        if header and ")" in header:
+            args = header.split("(", 1)[1].split(")", 1)[0]
+            for arg in args.split(","):
+                name = re.match(r"^\s*(\w+)\s*(?:=|$)", arg)
+                if name:
+                    params.add(name.group(1))
+            header = ""
+        hit = re.match(r"\s*var \w+ := (.+)$", code)
+        if not hit or not params:
+            continue
+        rhs = hit.group(1)
+        if rhs.startswith(('"', "'")):
+            continue  # String formatting has a known String result.
+        # Mask complete cast calls, including nested .get()/method arguments.
+        for cast in reversed(list(re.finditer(r"\b(?:float|int|bool|String|Vector2|Vector3|Color|Rect2|AABB|Basis|Transform3D|Quaternion)\(", rhs))):
+            depth = 1
+            end = cast.end()
+            while end < len(rhs) and depth:
+                depth += (rhs[end] == "(") - (rhs[end] == ")")
+                end += 1
+            if depth == 0:
+                rhs = rhs[:cast.start()] + "0" + rhs[end:]
+        if not re.search(r"[+*/%]|\s-\s", rhs):
+            continue
+        for param in sorted(params):
+            if re.search(r"\b" + re.escape(param) + r"\s*\.", rhs):
+                errors.append("%s:%d: := arithmetic with untyped parameter %s; annotate the result or cast the operand" % (rel, lineno, param))
+                break
     return errors
 
 
