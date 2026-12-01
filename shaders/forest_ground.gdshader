@@ -43,6 +43,11 @@ uniform float snow_roughness : hint_range(0.0, 1.0) = 0.62;
 uniform float snow_specular : hint_range(0.0, 1.0) = 0.10;
 uniform float wet_specular : hint_range(0.0, 1.0) = 0.42;
 uniform float dry_specular : hint_range(0.0, 1.0) = 0.16;
+// Карта пространственных биомов: RGB — цвет-множитель альбедо,
+// A — сила окраски. Пишется сценой из пятен RallySceneryConfig;
+// default_white — безопасный нейтральный вариант (albedo * white = albedo).
+uniform sampler2D biome_map : filter_linear_mipmap_anisotropic, source_color, hint_default_white;
+uniform float biome_map_extent : hint_range(64.0, 32768.0) = 6400.0;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -105,6 +110,11 @@ void fragment() {
 	vec2 rock_uv = world_pos.xz * rock_uv_scale;
 	vec3 rock_detail = ps1_textures ? texture(rock_texture, rock_uv).rgb : texture(rock_texture_smooth, rock_uv).rgb;
 	albedo = mix(albedo, rock_color * (rock_detail_base + rock_detail * rock_detail_gain) * mix(shade_min, shade_max, vertex_info.b), rock_amt);
+
+	// Пространственные биомы: пашня золотится, верещатник буреет,
+	// дворы посёлков вытоптаны. Сила окраски — в альфе карты.
+	vec4 biome_tint = texture(biome_map, world_pos.xz / biome_map_extent + vec2(0.5));
+	albedo = mix(albedo, albedo * biome_tint.rgb, biome_tint.a);
 
 	albedo *= mix(1.0, wet_darken, wetness);
 	float snow_amount = snow_cover * (1.0 - smoothstep(snow_slope_inner, max(snow_slope_inner + 0.001, snow_slope_outer), slope));

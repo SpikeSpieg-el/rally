@@ -1,0 +1,196 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://textures/environment/plank.png" id="plank"]
+
+[ext_resource type="Texture2D" path="res://textures/environment/wood_cut.png" id="wood"]
+
+[sub_resource type="StandardMaterial3D" id="wall"]
+albedo_color = Color(0.58, 0.47, 0.34, 1)
+albedo_texture = ExtResource("plank")
+roughness = 0.92
+metallic = 0
+metallic_specular = 0.3
+
+[sub_resource type="StandardMaterial3D" id="roof"]
+albedo_color = Color(0.5, 0.44, 0.36, 1)
+albedo_texture = ExtResource("plank")
+roughness = 0.92
+metallic = 0
+metallic_specular = 0.3
+
+[sub_resource type="StandardMaterial3D" id="trim"]
+albedo_color = Color(0.28, 0.4, 0.62, 1)
+albedo_texture = ExtResource("plank")
+roughness = 0.92
+metallic = 0
+metallic_specular = 0.3
+
+[sub_resource type="StandardMaterial3D" id="window"]
+albedo_color = Color(0.85, 0.75, 0.55, 1)
+albedo_texture = ExtResource("plank")
+roughness = 0.92
+metallic = 0
+metallic_specular = 0.3
+emission_enabled = true
+emission = Color(1, 0.7, 0.32, 1)
+emission_energy_multiplier = 1.25
+
+[sub_resource type="StandardMaterial3D" id="door"]
+albedo_color = Color(0.3, 0.24, 0.18, 1)
+albedo_texture = ExtResource("plank")
+roughness = 0.92
+metallic = 0
+metallic_specular = 0.3
+
+[sub_resource type="StandardMaterial3D" id="brick"]
+albedo_color = Color(0.62, 0.42, 0.36, 1)
+albedo_texture = ExtResource("wood")
+roughness = 0.92
+metallic = 0
+metallic_specular = 0.3
+
+[sub_resource type="BoxMesh" id="body"]
+material = SubResource("wall")
+size = Vector3(6, 2.7, 4.2)
+
+[sub_resource type="BoxMesh" id="roof_0"]
+material = SubResource("roof")
+size = Vector3(6.8, 0.14, 2.860166)
+
+[sub_resource type="BoxMesh" id="roof_1"]
+material = SubResource("roof")
+size = Vector3(6.8, 0.14, 2.860166)
+
+[sub_resource type="BoxMesh" id="ridge"]
+material = SubResource("trim")
+size = Vector3(6.85, 0.16, 0.3)
+
+[sub_resource type="BoxMesh" id="corner_00"]
+material = SubResource("trim")
+size = Vector3(0.22, 2.7, 0.22)
+
+[sub_resource type="BoxMesh" id="corner_01"]
+material = SubResource("trim")
+size = Vector3(0.22, 2.7, 0.22)
+
+[sub_resource type="BoxMesh" id="corner_10"]
+material = SubResource("trim")
+size = Vector3(0.22, 2.7, 0.22)
+
+[sub_resource type="BoxMesh" id="corner_11"]
+material = SubResource("trim")
+size = Vector3(0.22, 2.7, 0.22)
+
+[sub_resource type="BoxMesh" id="window_f"]
+material = SubResource("window")
+size = Vector3(0.8, 0.95, 0.07)
+
+[sub_resource type="BoxMesh" id="nalic_f"]
+material = SubResource("trim")
+size = Vector3(1.02, 1.18, 0.05)
+
+[sub_resource type="BoxMesh" id="window_s"]
+material = SubResource("window")
+size = Vector3(0.07, 0.95, 0.8)
+
+[sub_resource type="BoxMesh" id="nalic_s"]
+material = SubResource("trim")
+size = Vector3(0.05, 1.18, 1.02)
+
+[sub_resource type="BoxMesh" id="door"]
+material = SubResource("door")
+size = Vector3(0.9, 1.8, 0.08)
+
+[sub_resource type="BoxMesh" id="porch"]
+material = SubResource("plank")
+size = Vector3(1.5, 0.18, 1)
+
+[sub_resource type="BoxMesh" id="canopy"]
+material = SubResource("roof")
+size = Vector3(1.7, 0.08, 1.2)
+
+[sub_resource type="BoxMesh" id="brick"]
+material = SubResource("brick")
+size = Vector3(0.5, 1.5, 0.5)
+
+[sub_resource type="BoxShape3D" id="Body_walls"]
+size = Vector3(6, 2.9, 4.2)
+
+[sub_resource type="BoxShape3D" id="Body_porch"]
+size = Vector3(1.5, 0.4, 1.1)
+
+[node name="RUHouse" type="Node3D"]
+[node name="M_body" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+mesh = SubResource("body")
+
+[node name="M_roof_0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.8671055, 0.4981245, 0, -0.4981245, 0.8671055, 0, 3.375, -1.175)
+mesh = SubResource("roof_0")
+
+[node name="M_roof_1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.8671055, -0.4981245, 0, 0.4981245, 0.8671055, 0, 3.375, 1.175)
+mesh = SubResource("roof_1")
+
+[node name="M_ridge" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.05, 0)
+mesh = SubResource("ridge")
+
+[node name="M_corner_00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.95, 1.35, -2.15)
+mesh = SubResource("corner_00")
+
+[node name="M_corner_01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.95, 1.35, 2.15)
+mesh = SubResource("corner_01")
+
+[node name="M_corner_10" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.95, 1.35, -2.15)
+mesh = SubResource("corner_10")
+
+[node name="M_corner_11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.95, 1.35, 2.15)
+mesh = SubResource("corner_11")
+
+[node name="M_window_f" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 1.6, 2.14)
+mesh = SubResource("window_f")
+
+[node name="M_nalic_f" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 1.6, 2.12)
+mesh = SubResource("nalic_f")
+
+[node name="M_window_s" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.04, 1.6, 0.3)
+mesh = SubResource("window_s")
+
+[node name="M_nalic_s" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.02, 1.6, 0.3)
+mesh = SubResource("nalic_s")
+
+[node name="M_door" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.9, 2.14)
+mesh = SubResource("door")
+
+[node name="M_porch" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.09, 2.6)
+mesh = SubResource("porch")
+
+[node name="M_canopy" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 2.25, 2.7)
+mesh = SubResource("canopy")
+
+[node name="M_brick" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 3.6, 0.7)
+mesh = SubResource("brick")
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 2
+
+[node name="walls" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+shape = SubResource("Body_walls")
+
+[node name="porch" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.2, 2.6)
+shape = SubResource("Body_porch")
