@@ -9,6 +9,7 @@ albedo_color = Color(0.98, 0.98, 0.96, 1)
 albedo_texture = ExtResource("tex_birch_bark")
 metallic_specular = 0.28
 roughness = 0.92
+uv1_scale = Vector3(3.485, 12.655, 1.33)
 
 [sub_resource type="CylinderMesh" id="Mesh_trunk"]
 material = SubResource("Mat_birch")
