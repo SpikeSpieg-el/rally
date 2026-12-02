@@ -12,6 +12,7 @@ extends Node3D
 
 const Collision = preload("res://scripts/track/prop_collision.gd")
 const DustFx = preload("res://scripts/effects/rally_dust_fx.gd")
+const AudioSettingsType = preload("res://scripts/audio/rally_audio.gd")
 
 const GROUP := "rally_breakable_debris"
 ## Слой обломков (третий бит): не земля и не препятствие кузова.
@@ -359,6 +360,7 @@ func _rebuild() -> void:
 	for i in range(SOUND_SLOTS):
 		var player := AudioStreamPlayer3D.new()
 		player.name = "BreakSound_%d" % i
+		player.bus = AudioSettingsType.bus_for("impacts")
 		player.max_polyphony = 1
 		player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		player.max_distance = 140.0

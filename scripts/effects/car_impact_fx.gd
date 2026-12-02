@@ -13,6 +13,7 @@ class_name CarImpactFx
 extends Node3D
 
 const DustFx = preload("res://scripts/effects/rally_dust_fx.gd")
+const AudioSettingsType = preload("res://scripts/audio/rally_audio.gd")
 
 ## Сколько одновременных вспышек каждого вида (удары подряд не обрывают друг друга).
 const BURST_POOL := 3
@@ -552,7 +553,8 @@ func _paint_color() -> Color:
 func _make_player(node_name: String) -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
 	player.name = node_name
-	player.bus = "Vehicle" if AudioServer.get_bus_index("Vehicle") >= 0 else "Master"
+	# Удары и скрежет — своя шина Impacts внутри Vehicle (настройки звука).
+	player.bus = AudioSettingsType.bus_for("impacts")
 	player.unit_size = cfg().sound_unit_size
 	player.max_distance = 200.0
 	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
