@@ -153,6 +153,7 @@ var _panel_style_key: String = ""
 
 
 func _ready() -> void:
+	clip_contents = true
 	_apply_hud_style_sync()
 
 

@@ -48,11 +48,14 @@ func _draw() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	var wheel := event as InputEventMouseWheel
-	if wheel != null:
-		var delta: float = wheel.get_wheel_delta().y
-		if delta != 0.0:
-			cycle_zoom(-1 if delta > 0.0 else 1)
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.pressed:
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			cycle_zoom(1)
+			accept_event()
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			cycle_zoom(-1)
+			accept_event()
 
 
 func get_map_view() -> MiniMap:

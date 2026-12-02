@@ -455,6 +455,7 @@ func apply_ps1_setting(enabled: bool) -> void:
 func apply_graphics_settings() -> void:
 	GameSettings.apply_display(get_viewport())
 	apply_ps1_setting(GameSettings.ps1_enabled())
+	GameSettings.apply_minimap_setting(mini_map)
 
 
 ## Раскладка спавнов (никогда null).
@@ -5294,6 +5295,7 @@ func _setup_hud() -> void:
 			if not hud_controller.is_connected("hud_style_applied", Callable(self, "_on_hud_style_applied")):
 				hud_controller.connect("hud_style_applied", Callable(self, "_on_hud_style_applied"))
 	_populate_mini_map()
+	GameSettings.apply_minimap_setting(mini_map)
 
 	# Спидометр.
 	sprite_speedometer = _hud_node("RallyHUD/SpeedPanel/SpriteSpeedometer") as SpriteSpeedometerType
@@ -5613,7 +5615,7 @@ func _toggle_map() -> void:
 func _map_zoom(direction: int) -> void:
 	if map_overlay != null and map_overlay.visible:
 		map_overlay.cycle_zoom(direction)
-	elif mini_map != null and mini_map.get_map_mode() == MiniMap.MapMode.GTA:
+	elif mini_map != null and (mini_map.get_map_mode() == MiniMap.MapMode.GTA or mini_map.zoom_meters() > 0.0):
 		mini_map.cycle_zoom(direction)
 
 

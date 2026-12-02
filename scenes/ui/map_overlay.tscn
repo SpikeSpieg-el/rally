@@ -4,24 +4,19 @@
 [ext_resource type="Script" uid="uid://b2qrn8s2chffn" path="res://scripts/ui/mini_map.gd" id="2_mini"]
 [ext_resource type="Resource" uid="uid://dj753ov15yhdp" path="res://data/ui/default_hud_style.tres" id="3_hud_style"]
 
-[node name="MapOverlay" type="Control" unique_id="w3b9bvgokssq"]
-layout_mode = 1
+[node name="MapOverlay" type="Control" unique_id=39]
+layout_mode = 3
 anchors_preset = 15
-anchor_left = 0.0
-anchor_top = 0.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 0.0
-offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 1
 script = ExtResource("1_map_overlay")
 
-[node name="Panel" type="PanelContainer" parent="." unique_id="5r84hx478tvd"]
+[node name="Panel" type="PanelContainer" parent="." unique_id=584478]
 layout_mode = 1
-anchor_left = 0.0
-anchor_top = 0.0
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 24.0
@@ -29,61 +24,48 @@ offset_top = 24.0
 offset_right = -24.0
 offset_bottom = -24.0
 
-[node name="Header" type="HBoxContainer" parent="Panel" unique_id="5ate08ouhnfy"]
-layout_mode = 1
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 1.0
-anchor_bottom = 0.0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 0.0
-offset_bottom = 64.0
+[node name="Header" type="HBoxContainer" parent="Panel" unique_id=508]
+layout_mode = 2
 
-[node name="Title" type="Label" parent="Panel/Header" unique_id="dzzy83uvhwcf"]
-layout_mode = 3
+[node name="Title" type="Label" parent="Panel/Header" unique_id=83]
 custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "КАРТА"
 vertical_alignment = 1
 
-[node name="Spacer" type="Control" parent="Panel/Header" unique_id="k20p0mygvhk0"]
-layout_mode = 3
+[node name="Spacer" type="Control" parent="Panel/Header" unique_id=2000]
 custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
 
-[node name="ZoomOut" type="Button" parent="Panel/Header" unique_id="37mwn67so9ri"]
-layout_mode = 3
+[node name="ZoomOut" type="Button" parent="Panel/Header" unique_id=37679]
 custom_minimum_size = Vector2(46, 40)
+layout_mode = 2
 text = "−"
 
-[node name="ZoomLabel" type="Label" parent="Panel/Header" unique_id="gej4j7ku63dd"]
-layout_mode = 3
+[node name="ZoomLabel" type="Label" parent="Panel/Header" unique_id=4763]
 custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "ВЕСЬ МАРШРУТ"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ZoomIn" type="Button" parent="Panel/Header" unique_id="u4fe0v84hsxs"]
-layout_mode = 3
+[node name="ZoomIn" type="Button" parent="Panel/Header" unique_id=4084]
 custom_minimum_size = Vector2(46, 40)
+layout_mode = 2
 text = "+"
 
-[node name="Close" type="Button" parent="Panel/Header" unique_id="2p9dmbdep954"]
-layout_mode = 3
+[node name="Close" type="Button" parent="Panel/Header" unique_id=29954]
 custom_minimum_size = Vector2(46, 40)
+layout_mode = 2
 text = "✕"
 
-[node name="MapView" type="Control" parent="Panel" unique_id="ngdyyl290ts0"]
-layout_mode = 1
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 0.0
-offset_top = 64.0
-offset_right = 0.0
-offset_bottom = 0.0
+[node name="MapView" type="Control" parent="Panel" unique_id=2900]
+texture_filter = 2
+layout_mode = 2
 mouse_filter = 2
 script = ExtResource("2_mini")
 hud_style = ExtResource("3_hud_style")
+map_mode = 2
+zoom_level = 1

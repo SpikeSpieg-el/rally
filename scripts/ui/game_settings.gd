@@ -6,6 +6,8 @@
 class_name RallyGameSettings
 extends VBoxContainer
 
+const MiniMapType = preload("res://scripts/ui/mini_map.gd")
+
 const SETTINGS_PATH := "user://rally_game.cfg"
 
 signal ps1_enabled_changed(enabled: bool)
@@ -36,6 +38,19 @@ const WEB_MIN_SCALE := 0.5
 ## Палитра ретро: -1 — как на трассе, 0 — без ограничения, 5..8 — бит/канал.
 const PALETTE_VALUES: Array[int] = [-1, 0, 5, 6, 7, 8]
 const PALETTE_LABELS: Array[String] = ["Как на трассе", "Без ограничения", "RGB555 (5 бит)", "6 бит", "7 бит", "8 бит"]
+## Тип мини-карты: 0 — весь маршрут (север вверх), 1 — приближённая (север вверх),
+## 2 — динамическая (GTA, поворот по ходу движения).
+const MINIMAP_MODE_LABELS: Array[String] = [
+	"Весь маршрут (север вверх)",
+	"Приближённая (север вверх)",
+	"Динамическая (GTA)",
+]
+const MINIMAP_ZOOM_VALUES: Array[int] = [
+	MiniMapType.ZoomLevel.M150,
+	MiniMapType.ZoomLevel.M100,
+	MiniMapType.ZoomLevel.M50,
+]
+const MINIMAP_ZOOM_LABELS: Array[String] = ["150 м", "100 м", "50 м"]
 
 var _loading: bool = false
 var _window_mode: OptionButton
@@ -58,6 +73,8 @@ var _retro_snap_value: Label
 var _palette: OptionButton
 var _dithering: CheckButton
 var _retro_rows: Array[Control] = []
+var _minimap_mode: OptionButton
+var _minimap_zoom: OptionButton
 
 
 # --- Статическое хранилище -------------------------------------------------
@@ -143,6 +160,41 @@ static func anisotropic_index() -> int:
 	return clampi(int(_read("anisotropic_index", 0)), 0, 4)
 
 
+static func minimap_mode() -> int:
+	return clampi(int(_read("minimap_mode", 0)), 0, 2)
+
+
+static func set_minimap_mode(mode: int) -> void:
+	_write("minimap_mode", clampi(mode, 0, 2))
+
+
+static func minimap_zoom() -> int:
+	var z := int(_read("minimap_zoom", MiniMapType.ZoomLevel.M150))
+	if not MINIMAP_ZOOM_VALUES.has(z):
+		return MiniMapType.ZoomLevel.M150
+	return z
+
+
+static func set_minimap_zoom(zoom: int) -> void:
+	var clamped := zoom if MINIMAP_ZOOM_VALUES.has(zoom) else MiniMapType.ZoomLevel.M150
+	_write("minimap_zoom", clamped)
+
+
+static func apply_minimap_setting(mini_map: MiniMapType) -> void:
+	if mini_map == null:
+		return
+	var mode := minimap_mode()
+	if mode == 2:
+		mini_map.set_map_mode(MiniMapType.MapMode.GTA)
+		mini_map.set_zoom_level(minimap_zoom() as MiniMapType.ZoomLevel)
+	elif mode == 1:
+		mini_map.set_map_mode(MiniMapType.MapMode.MINI)
+		mini_map.set_zoom_level(minimap_zoom() as MiniMapType.ZoomLevel)
+	else:
+		mini_map.set_map_mode(MiniMapType.MapMode.MINI)
+		mini_map.set_zoom_level(MiniMapType.ZoomLevel.FIT)
+
+
 ## В браузере и на мобильной ОС по умолчанию используем более лёгкий рендер:
 ## WebGL 2 и телефон не должны стартовать с настольными 120 тиками физики.
 static func is_low_power_runtime() -> bool:
@@ -224,6 +276,7 @@ func _ready() -> void:
 	_build_display_section()
 	_build_performance_section()
 	_build_retro_section()
+	_build_minimap_section()
 	_sync_all()
 	_loading = false
 
@@ -369,6 +422,14 @@ func _build_retro_section() -> void:
 	]
 
 
+func _build_minimap_section() -> void:
+	_section_title("МИНИ-КАРТА")
+	_minimap_mode = _option(_row("Тип карты"), MINIMAP_MODE_LABELS)
+	_minimap_mode.item_selected.connect(_on_minimap_mode_changed)
+	_minimap_zoom = _option(_row("Масштаб приближения"), MINIMAP_ZOOM_LABELS)
+	_minimap_zoom.item_selected.connect(_on_minimap_zoom_changed)
+
+
 func _sync_all() -> void:
 	var low_power := is_low_power_runtime()
 	var effective_fps := max_fps()
@@ -397,11 +458,20 @@ func _sync_all() -> void:
 	_palette.select(maxi(0, PALETTE_VALUES.find(retro_color_bits())))
 	_dithering.set_pressed_no_signal(retro_dithering())
 	_update_retro_rows()
+	_minimap_mode.select(minimap_mode())
+	_minimap_zoom.select(maxi(0, MINIMAP_ZOOM_VALUES.find(minimap_zoom())))
+	_update_minimap_rows()
 
 
 func _update_retro_rows() -> void:
 	for row in _retro_rows:
 		row.visible = ps1_enabled()
+
+
+func _update_minimap_rows() -> void:
+	var zoom_row := _minimap_zoom.get_parent() as Control
+	if zoom_row != null:
+		zoom_row.visible = minimap_mode() != 0
 
 
 func _apply_live() -> void:
@@ -524,4 +594,19 @@ func _on_dithering_toggled(enabled: bool) -> void:
 	if _loading:
 		return
 	_write("retro_dithering", enabled)
+	_apply_live()
+
+
+func _on_minimap_mode_changed(index: int) -> void:
+	if _loading:
+		return
+	set_minimap_mode(index)
+	_update_minimap_rows()
+	_apply_live()
+
+
+func _on_minimap_zoom_changed(index: int) -> void:
+	if _loading:
+		return
+	set_minimap_zoom(MINIMAP_ZOOM_VALUES[index])
 	_apply_live()
