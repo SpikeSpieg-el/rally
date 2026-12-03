@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://gm4y2075qhxq"]
+
+[ext_resource type="Texture2D" uid="uid://eza70bwo8yr4" path="res://textures/garage/window_view.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_window_view"
+albedo_texture = ExtResource("1_albedo")
+roughness = 0.15
+emission_enabled = true
+emission = Color(1, 1, 1, 1)
+emission_energy_multiplier = 1.5
+emission_texture = ExtResource("1_albedo")
+disable_fog = true

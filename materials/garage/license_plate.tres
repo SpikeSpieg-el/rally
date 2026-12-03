@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dmq19bdft9ru"]
+
+[ext_resource type="Texture2D" uid="uid://g1t9tprp5a03" path="res://textures/garage/license_plate.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_license_plate"
+albedo_texture = ExtResource("1_albedo")
+metallic = 0.4
+roughness = 0.5

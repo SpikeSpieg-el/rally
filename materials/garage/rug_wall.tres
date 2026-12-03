@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://gwy8xop2dc5p"]
+
+[ext_resource type="Texture2D" uid="uid://h7ynd9isl8d" path="res://textures/garage/rug_wall.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_rug_wall"
+albedo_texture = ExtResource("1_albedo")
+roughness = 1.0

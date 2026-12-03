@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://d6qgae4hu8qx"]
+
+[ext_resource type="Texture2D" uid="uid://bq0s6mvoq6x2" path="res://textures/garage/photo_sunset.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_photo_sunset"
+albedo_texture = ExtResource("1_albedo")
+roughness = 0.35

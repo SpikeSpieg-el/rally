@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://xo629irax67"]
+
+[ext_resource type="Texture2D" uid="uid://e74rmmqdv8pr" path="res://textures/garage/photo_forest.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_photo_forest"
+albedo_texture = ExtResource("1_albedo")
+roughness = 0.35

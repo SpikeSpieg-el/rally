@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://fjp6vt05q4h6"]
+
+[ext_resource type="Texture2D" uid="uid://c3pbgtwkn16y" path="res://textures/garage/pegboard.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_pegboard"
+albedo_texture = ExtResource("1_albedo")
+roughness = 0.85
+uv1_scale = Vector3(0.8, 0.8, 0.8)
+uv1_triplanar = true

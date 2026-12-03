@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dmem8itms4h0"]
+
+[ext_resource type="Texture2D" uid="uid://d1ew3jdaig21" path="res://textures/garage/cardboard.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_cardboard"
+albedo_texture = ExtResource("1_albedo")
+roughness = 0.95
+uv1_scale = Vector3(1.6, 1.6, 1.6)
+uv1_triplanar = true

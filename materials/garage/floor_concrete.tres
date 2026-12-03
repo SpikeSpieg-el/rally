@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://cly7esevfhb2"]
+
+[ext_resource type="Texture2D" uid="uid://d3bg4m9qga0r" path="res://textures/garage/floor_concrete.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_floor_concrete"
+albedo_texture = ExtResource("1_albedo")
+roughness = 0.62
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+uv1_triplanar = true
