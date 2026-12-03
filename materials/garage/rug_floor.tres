@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://b516cthimx9c"]
+
+[ext_resource type="Texture2D" uid="uid://etdn0qttkhkg" path="res://textures/garage/rug_floor.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_rug_floor"
+albedo_texture = ExtResource("1_albedo")
+roughness = 1.0
+uv1_scale = Vector3(0.6, 1, 1)

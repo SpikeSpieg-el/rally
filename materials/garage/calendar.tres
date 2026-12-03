@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://fbpsjprw5ajk"]
+
+[ext_resource type="Texture2D" uid="uid://fit3oy3044qk" path="res://textures/garage/calendar.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_calendar"
+albedo_texture = ExtResource("1_albedo")
+roughness = 0.8

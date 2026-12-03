@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://iw0y5sf23n02"]
+
+[ext_resource type="Texture2D" uid="uid://caw7y78y0rg4" path="res://textures/garage/radio_front.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_radio_front"
+albedo_texture = ExtResource("1_albedo")
+roughness = 0.6

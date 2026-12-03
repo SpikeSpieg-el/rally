@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://iawire4ggn8x"]
+
+[ext_resource type="Texture2D" uid="uid://cdgzj8e3y6df" path="res://textures/garage/poster_map.png" id="1_albedo"]
+
+[resource]
+resource_name = "garage_poster_map"
+albedo_texture = ExtResource("1_albedo")
+roughness = 0.8
