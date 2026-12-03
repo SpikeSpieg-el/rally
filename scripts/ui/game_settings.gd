@@ -7,6 +7,8 @@ class_name RallyGameSettings
 extends VBoxContainer
 
 const MiniMapType = preload("res://scripts/ui/mini_map.gd")
+const Ui = preload("res://scripts/ui/settings_ui.gd")
+const UiThemeType = preload("res://scripts/data/rally_ui_theme.gd")
 
 const SETTINGS_PATH := "user://rally_game.cfg"
 
@@ -73,8 +75,6 @@ var _retro_snap_value: Label
 var _palette: OptionButton
 var _dithering: CheckButton
 var _retro_rows: Array[Control] = []
-var _minimap_mode: OptionButton
-var _minimap_zoom: OptionButton
 
 
 # --- Статическое хранилище -------------------------------------------------
@@ -270,81 +270,53 @@ static func apply_display(viewport: Viewport = null) -> void:
 
 # --- UI --------------------------------------------------------------------
 
+## Ключи [video], которые сбрасывает кнопка «Сбросить» на вкладке графики.
+## Мини-карта живёт на вкладке «Камера и HUD» и сбрасывается там.
+const GRAPHICS_KEYS: Array[String] = [
+	"window_mode", "resolution_index", "vsync_enabled", "max_fps", "msaa_index",
+	"scaling_mode", "scaling_scale", "shadow_quality", "anisotropic_index",
+	"ps1_retro_enabled", "retro_strength", "retro_resolution_height",
+	"retro_vertex_snap", "retro_color_bits", "retro_dithering",
+]
+
+## Палитра. Пусто — res://data/ui/default_ui_theme.tres.
+var ui_theme: UiThemeType = null
+
+
 func _ready() -> void:
 	_loading = true
-	add_theme_constant_override("separation", 10)
-	_build_display_section()
-	_build_performance_section()
-	_build_retro_section()
-	_build_minimap_section()
+	var t := Ui.theme_cfg(ui_theme)
+	add_theme_constant_override("separation", t.row_separation)
+	_build_display_section(t)
+	_build_performance_section(t)
+	_build_retro_section(t)
 	_sync_all()
 	_loading = false
 
 
-func _section_title(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 15)
-	label.add_theme_color_override("font_color", Color(1.0, 0.62, 0.12, 1.0))
-	add_child(label)
-	return label
+## Вернуть заводскую графику (кнопка «Сбросить» в подвале окна).
+func reset_to_defaults() -> void:
+	var cfg := _cfg()
+	for key in GRAPHICS_KEYS:
+		if cfg.has_section_key("video", key):
+			cfg.erase_section_key("video", key)
+	cfg.save(SETTINGS_PATH)
+	_loading = true
+	_sync_all()
+	_loading = false
+	_apply_live()
+	ps1_enabled_changed.emit(ps1_enabled())
 
 
-func _row(caption: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	add_child(row)
-	var label := Label.new()
-	label.text = caption
-	label.custom_minimum_size = Vector2(220, 0)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(label)
-	return row
-
-
-func _option(row: HBoxContainer, labels: Array[String]) -> OptionButton:
-	var option := OptionButton.new()
-	option.custom_minimum_size = Vector2(220, 0)
-	option.focus_mode = Control.FOCUS_ALL
-	for text in labels:
-		option.add_item(text)
-	row.add_child(option)
-	return option
-
-
-func _slider_row(caption: String, minimum: float, maximum: float, step: float) -> Array:
-	var row := _row(caption)
-	var slider := HSlider.new()
-	slider.min_value = minimum
-	slider.max_value = maximum
-	slider.step = step
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.focus_mode = Control.FOCUS_ALL
-	row.add_child(slider)
-	var value := Label.new()
-	value.custom_minimum_size = Vector2(64, 0)
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value)
-	return [slider, value]
-
-
-func _check(caption: String) -> CheckButton:
-	var row := _row(caption)
-	var check := CheckButton.new()
-	check.focus_mode = Control.FOCUS_ALL
-	row.add_child(check)
-	return check
-
-
-func _build_display_section() -> void:
-	_section_title("ЭКРАН")
-	_window_mode = _option(_row("Режим окна"), ["Оконный", "Без рамки", "Полный экран"])
+func _build_display_section(t: UiThemeType) -> void:
+	Ui.section(self, "Экран", t)
+	_window_mode = Ui.option(self, "Режим окна", ["Оконный", "Без рамки", "Полный экран"], t)
 	_window_mode.item_selected.connect(_on_window_mode_changed)
-	_resolution = _option(_row("Разрешение"), RESOLUTION_LABELS)
+	_resolution = Ui.option(self, "Разрешение", RESOLUTION_LABELS, t, "Размер окна в оконном режиме.")
 	_resolution.item_selected.connect(_on_resolution_changed)
-	_vsync = _check("Вертикальная синхронизация (VSync)")
+	_vsync = Ui.toggle(self, "Вертикальная синхронизация", t, "VSync: без разрывов кадра, ценой небольшой задержки.")
 	_vsync.toggled.connect(_on_vsync_toggled)
-	_fps = _option(_row("Лимит FPS"), FPS_LABELS)
+	_fps = Ui.option(self, "Лимит FPS", FPS_LABELS, t)
 	_fps.item_selected.connect(_on_fps_changed)
 	if is_low_power_runtime():
 		for index in range(FPS_VALUES.size()):
@@ -358,19 +330,21 @@ func _build_display_section() -> void:
 		_vsync.get_parent().visible = false
 
 
-func _build_performance_section() -> void:
-	_section_title("ПРОИЗВОДИТЕЛЬНОСТЬ")
-	_msaa = _option(_row("Сглаживание (MSAA)"), MSAA_LABELS)
+func _build_performance_section(t: UiThemeType) -> void:
+	Ui.section(self, "Качество", t)
+	_msaa = Ui.option(self, "Сглаживание (MSAA)", MSAA_LABELS, t)
 	_msaa.item_selected.connect(_on_msaa_changed)
-	_scaling = _option(_row("Масштабирование 3D"), SCALING_LABELS)
+	_scaling = Ui.option(self, "Масштабирование 3D", SCALING_LABELS, t,
+		"FSR рисует сцену в меньшем разрешении и аккуратно растягивает.")
 	_scaling.item_selected.connect(_on_scaling_changed)
-	var scale_parts := _slider_row("Масштаб 3D", 0.5, 1.0, 0.05)
+	var scale_parts := Ui.slider(self, "Масштаб 3D", 0.5, 1.0, 0.05, t,
+		"Доля разрешения, в которой рисуется 3D. Доступно с FSR.")
 	_scaling_scale = scale_parts[0] as HSlider
 	_scaling_scale_value = scale_parts[1] as Label
 	_scaling_scale.value_changed.connect(_on_scaling_scale_changed)
-	_shadows = _option(_row("Качество теней"), SHADOW_LABELS)
+	_shadows = Ui.option(self, "Качество теней", SHADOW_LABELS, t)
 	_shadows.item_selected.connect(_on_shadows_changed)
-	_aniso = _option(_row("Анизотропная фильтрация"), ANISO_LABELS)
+	_aniso = Ui.option(self, "Анизотропная фильтрация", ANISO_LABELS, t, "Чёткость дороги под острым углом.")
 	_aniso.item_selected.connect(_on_aniso_changed)
 	if is_low_power_runtime():
 		# Браузерный рендерер (WebGL 2) работает только с билинейным масштабом,
@@ -381,37 +355,28 @@ func _build_performance_section() -> void:
 		_aniso.get_parent().visible = false
 		_msaa.tooltip_text = "Сглаживание дорогое для телефона; по умолчанию выключено."
 		_scaling_scale.tooltip_text = "Потолок масштаба. Если FPS падает, масштаб снижается сам (до 50 %)."
-		var note := Label.new()
-		note.text = "В браузере тени, SSAO, объёмный туман и FSR отключены для скорости. Масштаб 3D снижается сам, когда FPS проседает."
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		note.add_theme_color_override("font_color", Color(0.72, 0.76, 0.82, 1.0))
-		note.add_theme_font_size_override("font_size", 13)
-		add_child(note)
+		Ui.note(self, "В браузере тени, SSAO, объёмный туман и FSR отключены для скорости. Масштаб 3D снижается сам, когда FPS проседает.", t)
 
 
-func _build_retro_section() -> void:
-	_section_title("РЕТРО-ЭКРАН PS1")
-	_ps1_toggle = _check("Ретро-экран PS1")
-	_ps1_toggle.tooltip_text = "Пикселизация, ограниченная палитра и дрожание вершин."
+func _build_retro_section(t: UiThemeType) -> void:
+	Ui.section(self, "Ретро-экран PS1", t)
+	_ps1_toggle = Ui.toggle(self, "Ретро-экран PS1", t, "Пикселизация, ограниченная палитра и дрожание вершин.")
 	_ps1_toggle.toggled.connect(_on_ps1_toggled)
-	var strength_parts := _slider_row("Сила эффекта", 0.0, 1.0, 0.05)
-	var strength_slider := strength_parts[0] as HSlider
+	var strength_parts := Ui.slider(self, "Сила эффекта", 0.0, 1.0, 0.05, t)
+	_retro_strength = strength_parts[0] as HSlider
 	_retro_strength_value = strength_parts[1] as Label
-	_retro_strength = strength_slider
 	_retro_strength.value_changed.connect(_on_retro_strength_changed)
-	var res_parts := _slider_row("Разрешение (строк)", 180.0, 720.0, 10.0)
-	var res_slider := res_parts[0] as HSlider
+	var res_parts := Ui.slider(self, "Разрешение (строк)", 180.0, 720.0, 10.0, t)
+	_retro_resolution = res_parts[0] as HSlider
 	_retro_resolution_value = res_parts[1] as Label
-	_retro_resolution = res_slider
 	_retro_resolution.value_changed.connect(_on_retro_resolution_changed)
-	var snap_parts := _slider_row("Дрожание вершин", 0.0, 1.0, 0.05)
-	var snap_slider := snap_parts[0] as HSlider
+	var snap_parts := Ui.slider(self, "Дрожание вершин", 0.0, 1.0, 0.05, t)
+	_retro_snap = snap_parts[0] as HSlider
 	_retro_snap_value = snap_parts[1] as Label
-	_retro_snap = snap_slider
 	_retro_snap.value_changed.connect(_on_retro_snap_changed)
-	_palette = _option(_row("Палитра"), PALETTE_LABELS)
+	_palette = Ui.option(self, "Палитра", PALETTE_LABELS, t)
 	_palette.item_selected.connect(_on_palette_changed)
-	_dithering = _check("Дизер (сглаживание палитры)")
+	_dithering = Ui.toggle(self, "Дизеринг", t, "Сглаживает переходы ограниченной палитры точечным узором.")
 	_dithering.toggled.connect(_on_dithering_toggled)
 	_retro_rows = [
 		_retro_strength.get_parent() as Control,
@@ -420,14 +385,6 @@ func _build_retro_section() -> void:
 		_palette.get_parent() as Control,
 		_dithering.get_parent() as Control,
 	]
-
-
-func _build_minimap_section() -> void:
-	_section_title("МИНИ-КАРТА")
-	_minimap_mode = _option(_row("Тип карты"), MINIMAP_MODE_LABELS)
-	_minimap_mode.item_selected.connect(_on_minimap_mode_changed)
-	_minimap_zoom = _option(_row("Масштаб приближения"), MINIMAP_ZOOM_LABELS)
-	_minimap_zoom.item_selected.connect(_on_minimap_zoom_changed)
 
 
 func _sync_all() -> void:
@@ -458,20 +415,11 @@ func _sync_all() -> void:
 	_palette.select(maxi(0, PALETTE_VALUES.find(retro_color_bits())))
 	_dithering.set_pressed_no_signal(retro_dithering())
 	_update_retro_rows()
-	_minimap_mode.select(minimap_mode())
-	_minimap_zoom.select(maxi(0, MINIMAP_ZOOM_VALUES.find(minimap_zoom())))
-	_update_minimap_rows()
 
 
 func _update_retro_rows() -> void:
 	for row in _retro_rows:
 		row.visible = ps1_enabled()
-
-
-func _update_minimap_rows() -> void:
-	var zoom_row := _minimap_zoom.get_parent() as Control
-	if zoom_row != null:
-		zoom_row.visible = minimap_mode() != 0
 
 
 func _apply_live() -> void:
@@ -594,19 +542,4 @@ func _on_dithering_toggled(enabled: bool) -> void:
 	if _loading:
 		return
 	_write("retro_dithering", enabled)
-	_apply_live()
-
-
-func _on_minimap_mode_changed(index: int) -> void:
-	if _loading:
-		return
-	set_minimap_mode(index)
-	_update_minimap_rows()
-	_apply_live()
-
-
-func _on_minimap_zoom_changed(index: int) -> void:
-	if _loading:
-		return
-	set_minimap_zoom(MINIMAP_ZOOM_VALUES[index])
 	_apply_live()

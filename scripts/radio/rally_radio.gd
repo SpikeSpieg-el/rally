@@ -45,6 +45,8 @@ var _music_bus_db: float = -1.0
 var _bus_volume: float = -1.0
 var _stream_cache: Dictionary = {}
 var _cache_order: Array[String] = []
+## Автозагрузка RallyAudio: громкость музыки и «радио включено» из настроек.
+var _audio_settings: Node = null
 
 
 func _ready() -> void:
@@ -55,6 +57,9 @@ func _ready() -> void:
 	_music_bus_db = float(config.music_bus_db)
 	_bus_volume = _music_bus_db
 	_ensure_buses()
+	_audio_settings = get_node_or_null("/root/RallyAudio")
+	if _audio_settings != null and _audio_settings.has_method("radio_enabled"):
+		is_muted = not bool(_audio_settings.call("radio_enabled"))
 	_build_players()
 	_scan_music()
 	if DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy":
@@ -355,9 +360,16 @@ func _update_bus_fade(delta: float) -> void:
 	var index := AudioServer.get_bus_index("Music")
 	if index < 0:
 		return
-	var target := -60.0 if is_muted else _music_bus_db
+	var target := -60.0 if is_muted else _music_bus_db + _user_music_db()
 	_bus_volume = lerpf(_bus_volume, target, clampf(delta * 8.0, 0.0, 1.0))
 	AudioServer.set_bus_volume_db(index, _bus_volume)
+
+
+## Громкость музыки из настроек звука (0 дБ — без изменений).
+func _user_music_db() -> float:
+	if _audio_settings == null or not _audio_settings.has_method("music_offset_db"):
+		return 0.0
+	return maxf(float(_audio_settings.call("music_offset_db")), -80.0)
 
 
 func _on_player_finished(index: int) -> void:
@@ -421,6 +433,10 @@ func set_muted(value: bool) -> void:
 	if is_muted == value:
 		return
 	is_muted = value
+	# Кнопка M и переключатель в настройках — одна и та же настройка:
+	# выбор сохраняется и переживает перезапуск игры.
+	if _audio_settings != null and _audio_settings.has_method("set_setting"):
+		_audio_settings.call("set_setting", "radio_enabled", not value)
 	state_changed.emit(is_playing(), is_muted)
 
 

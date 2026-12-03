@@ -107,7 +107,9 @@ func _run() -> void:
 	root.add_child(menu)
 	menu._open_settings()
 	var screen = menu.input_settings
-	check(screen.visible and screen.tabs.get_tab_count() == 4, "настройки открыты из главного меню: графика, управление, геймпад, камера")
+	check(screen.visible and screen.tabs.get_tab_count() == 5, "настройки открыты из главного меню: графика, звук, камера и HUD, управление, геймпад")
+	check(screen.tabs.get_tab_title(screen.TAB_SOUND) == "ЗВУК", "есть вкладка звука")
+	check(screen.audio_options != null and screen.audio_options.get_node_or_null("Master/Slider") != null, "на вкладке звука есть общая громкость")
 	await process_frame
 	# Геймпадом можно выбрать вкладку, но нельзя вывести фокус под модальное окно.
 	screen.tabs.get_tab_bar().grab_focus()
@@ -117,8 +119,8 @@ func _run() -> void:
 	screen.tabs.get_tab_bar().grab_focus()
 	await send(button(JOY_BUTTON_DPAD_RIGHT))
 	await send(button(JOY_BUTTON_DPAD_RIGHT, false))
-	check(screen.tabs.current_tab == 1, "вкладка управления выбрана с геймпада")
-	screen.tabs.current_tab = 1
+	check(screen.tabs.current_tab == 1, "следующая вкладка выбрана с геймпада")
+	screen.tabs.current_tab = screen.TAB_CONTROLS
 	# Вкладке управления устройство выбирается кнопкой, а не перелистыванием вкладок.
 	screen._device_keyboard_button.pressed.emit()
 	screen._begin_capture("clutch", "keyboard", 1)

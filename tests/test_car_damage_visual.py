@@ -269,7 +269,10 @@ class CarDamageVisualTest(unittest.TestCase):
         self.assertNotIn("clear_damage", function_body(car, "reset_to_spawn"),
                          "сброс на трассу (R) кузов не чинит")
         impact = read(IMPACT)
-        self.assertIn('"Vehicle"', impact, "звук удара идёт через шину машины")
+        # Шина Impacts — регулятор «Удары и столкновения» внутри Vehicle.
+        self.assertIn('bus_for("impacts")', impact, "звук удара идёт через шину машины")
+        self.assertIn('"id": "impacts", "bus": "Impacts", "parent": "Vehicle"',
+                      read("scripts/audio/rally_audio.gd"), "шина Impacts отправляет звук в Vehicle")
         for token in (r"\blinear_velocity\b", r"\bangular_velocity\b", r"apply_impulse", r"apply_central"):
             self.assertIsNone(re.search(token, impact), f"{IMPACT}: эффекты не трогают физику ({token})")
         # Стоп-кадр меняет Engine.time_scale — по умолчанию выключен.

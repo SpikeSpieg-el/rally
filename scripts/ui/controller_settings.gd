@@ -8,15 +8,19 @@ extends VBoxContainer
 
 const CONTROLLER_PATH := "/root/ControllerManager"
 const UiThemeType = preload("res://scripts/data/rally_ui_theme.gd")
+const Ui = preload("res://scripts/ui/settings_ui.gd")
 
 ## Палитра и размеры строк. Пусто — res://data/ui/default_ui_theme.tres.
 @export var ui_theme: UiThemeType = null
+## Вид окна настроек: разделы и строки как на остальных вкладках
+## (settings_ui.gd). Выключено — компактный вид для панели паузы HUD.
+@export var overlay_style: bool = false
 
 var controller: Node = null
 var status_label: Label = null
-var vibration_check: CheckBox = null
-var driving_check: CheckBox = null
-var triggers_check: CheckBox = null
+var vibration_check: Button = null
+var driving_check: Button = null
+var triggers_check: Button = null
 var trigger_slider: HSlider = null
 var strength_slider: HSlider = null
 var deadzone_slider: HSlider = null
@@ -44,6 +48,9 @@ func _ready() -> void:
 
 
 func _build() -> void:
+	if overlay_style:
+		_build_overlay()
+		return
 	var t := theme_cfg()
 	add_theme_constant_override("separation", t.controller_separation)
 
@@ -116,6 +123,47 @@ func _build() -> void:
 	actions_row.add_child(lightbar_button)
 
 
+## Окно настроек: те же контролы, но разложены по разделам общими строками.
+func _build_overlay() -> void:
+	var t := theme_cfg()
+	add_theme_constant_override("separation", t.row_separation)
+
+	Ui.section(self, "Устройство", t)
+	status_label = Ui.note(self, "ПОИСК ГЕЙМПАДА…", t)
+	status_label.name = "Status"
+	status_label.add_theme_color_override("font_color", t.text_secondary)
+
+	Ui.section(self, "Вибрация", t)
+	vibration_check = Ui.toggle(self, "Вибрация", t, "Отдача геймпада при ударах и на дороге.")
+	vibration_check.name = "VibrationToggle"
+	vibration_check.get_parent().name = "VibrationRow"
+	strength_slider = _overlay_slider("Strength", "Сила вибрации", 0.0, 100.0, 1.0, t)
+	driving_check = Ui.toggle(self, "Вибрация от дороги", t, "Мелкая дрожь от покрытия, оборотов и пробуксовки.")
+	driving_check.name = "DrivingVibrationToggle"
+	test_button = Ui.action(self, "Проверка", "ТЕСТ ВИБРАЦИИ", t)
+	test_button.name = "TestButton"
+
+	Ui.section(self, "Руль и педали", t)
+	deadzone_slider = _overlay_slider("Deadzone", "Мёртвая зона руля", 3.0, 40.0, 1.0, t,
+		"Сколько хода стика игнорируется в центре.")
+	curve_slider = _overlay_slider("Curve", "Отклик руля", 100.0, 250.0, 5.0, t,
+		"1.00 — линейно; больше — точнее у центра, резче на краях.")
+
+	Ui.section(self, "DualSense", t)
+	triggers_check = Ui.toggle(self, "Адаптивные триггеры", t, "Сопротивление курков газа и тормоза (Linux, USB).")
+	triggers_check.name = "AdaptiveTriggersToggle"
+	trigger_slider = _overlay_slider("TriggerStrength", "Сила триггеров", 0.0, 100.0, 1.0, t)
+	lightbar_button = Ui.action(self, "Подсветка", "СМЕНИТЬ ЦВЕТ", t)
+	lightbar_button.name = "LightbarButton"
+
+
+func _overlay_slider(row_name: String, caption: String, minimum: float, maximum: float, step: float, t: UiThemeType, hint: String = "") -> HSlider:
+	var parts := Ui.slider(self, caption, minimum, maximum, step, t, hint)
+	var slider := parts[0] as HSlider
+	slider.get_parent().name = row_name
+	return slider
+
+
 func _add_slider_row(row_name: String, caption: String, minimum: float, maximum: float, step: float, value: float, suffix: String) -> HSlider:
 	var t := theme_cfg()
 	var row := HBoxContainer.new()
@@ -186,7 +234,17 @@ func _sync() -> void:
 	curve_slider.set_value_no_signal(float(controller.get("steering_curve")) * 100.0)
 	_update_labels()
 	_loading = false
-	lightbar_button.visible = controller.has_method("supports_lightbar") and bool(controller.call("supports_lightbar"))
+	var lightbar_supported: bool = controller.has_method("supports_lightbar") and bool(controller.call("supports_lightbar"))
+	# В окне настроек кнопка живёт в строке с подписью — прячем строку целиком.
+	var lightbar_target: Control = lightbar_button.get_parent() as Control if overlay_style else lightbar_button
+	lightbar_target.visible = lightbar_supported
+
+
+## Заводские настройки геймпада (кнопка «Сбросить» в подвале окна).
+func reset_to_defaults() -> void:
+	if controller != null and controller.has_method("reset_settings"):
+		controller.call("reset_settings")
+	_sync()
 
 
 func _status_text() -> String:

@@ -24,6 +24,7 @@ extends Node3D
 signal exhaust_pop(strength: float)
 
 const CarType = preload("res://scripts/rally_car.gd")
+const AudioSettingsType = preload("res://scripts/audio/rally_audio.gd")
 
 const ENGINE_DIR := "res://audio/engine/"
 const VEHICLE_DIR := "res://audio/vehicle/"
@@ -197,12 +198,14 @@ var _timbre_pitch: float = 1.0
 var _spray_surface_db: float = 0.0
 var _muted: bool = false
 var _radio_node: Node = null
+var _audio_settings: Node = null
 
 @onready var car: CarType = get_parent() as CarType
 
 
 func _ready() -> void:
 	_radio_node = get_node_or_null("/root/RallyRadio")
+	_audio_settings = get_node_or_null("/root/RallyAudio")
 	# Без звукового устройства (headless, CI) игра работает, но молчит.
 	if DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy":
 		return
@@ -416,33 +419,34 @@ func _build_players() -> void:
 		_banks.append(bank)
 
 	if _road_stream != null:
-		_road_player = _make_player("RoadLoop")
+		_road_player = _make_player("RoadLoop", "surface")
 		_road_player.stream = _road_stream
 		_road_player.position = Vector3(0.0, 0.1, -1.4)
 		_road_player.play()
 		# Слой предела: тот же луп, но выше по тону и включается только от
 		# скольжения — базовый шум наката при этом не «дышит».
-		_spray_player = _make_player("SlipSpray")
+		_spray_player = _make_player("SlipSpray", "surface")
 		_spray_player.stream = _road_stream
 		_spray_player.position = _road_player.position
 		_spray_player.play()
 	if _wind_stream != null:
-		_wind_player = _make_player("WindLoop")
+		_wind_player = _make_player("WindLoop", "wind")
 		_wind_player.stream = _wind_stream
 		_wind_player.position = Vector3.ZERO
 		_wind_player.play()
 
 	for i in range(EVENT_SLOTS):
-		var player := _make_player("Event_%d" % i)
+		var player := _make_player("Event_%d" % i, "effects")
 		player.position = EXHAUST_OFFSET
 		_event_players.append(player)
 
 
-func _make_player(node_name: String) -> AudioStreamPlayer3D:
+func _make_player(node_name: String, channel: String = "engine") -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
 	player.name = node_name
 	# Шина Vehicle отделена от Music: свой лимитер и запас по громкости.
-	player.bus = "Vehicle" if AudioServer.get_bus_index("Vehicle") >= 0 else "Master"
+	# Внутри Vehicle у каждого слоя своя шина-регулятор (настройки звука).
+	player.bus = _bus_for(channel)
 	player.unit_size = unit_size
 	player.max_distance = max_distance
 	# Затухание по квадрату расстояния: из кабины мотор слышно близко,
@@ -455,6 +459,11 @@ func _make_player(node_name: String) -> AudioStreamPlayer3D:
 	player.volume_db = -60.0
 	add_child(player)
 	return player
+
+
+## Шина канала из RallyAudio (Engine/Surface/Wind/Effects), иначе Vehicle.
+static func _bus_for(channel: String) -> StringName:
+	return AudioSettingsType.bus_for(channel)
 
 
 # ---------------------------------------------------------------------------
@@ -473,7 +482,7 @@ func _process(delta: float) -> void:
 
 	# Пока звучит радио, машина чуть уступает ему место в середине микса.
 	# Переход плавный: никакого резкого провала при включении трека.
-	var duck_target := music_duck_db if _radio_is_playing() else 0.0
+	var duck_target := music_duck_db if _radio_is_playing() and _ducking_enabled() else 0.0
 	_music_duck = lerpf(_music_duck, duck_target,
 		clampf(delta * MUSIC_DUCK_RESPONSE, 0.0, 1.0))
 
@@ -509,6 +518,13 @@ func _process(delta: float) -> void:
 	_update_road(speed)
 	_update_wind(speed)
 	_update_events(rpm, throttle, delta)
+
+
+## Подавление машины под музыку можно выключить в настройках звука.
+func _ducking_enabled() -> bool:
+	if _audio_settings == null or not _audio_settings.has_method("music_ducking_enabled"):
+		return true
+	return bool(_audio_settings.call("music_ducking_enabled"))
 
 
 func _radio_is_playing() -> bool:

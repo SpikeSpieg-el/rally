@@ -150,9 +150,17 @@ func _run() -> void:
 		and bindings_text.contains("\"id\":\"radio_toggle\""),
 		"настройки управления не знают о радио")
 	var engine_text := _read_text("res://scripts/engine_sound.gd")
+	var audio_text := _read_text("res://scripts/audio/rally_audio.gd")
 	_check(engine_text.contains("music_duck_db")
-		and engine_text.contains("\"Vehicle\""),
-		"двигатель не привязан к шине Vehicle и ducking радио")
+		and engine_text.contains("AudioSettingsType.bus_for(")
+		and audio_text.contains("\"parent\": \"Vehicle\""),
+		"двигатель не привязан к шинам внутри Vehicle и ducking радио")
+	_check(bus_text.contains("bus/3/name = &\"Engine\"")
+		and bus_text.contains("bus/3/send = &\"Vehicle\""),
+		"шина Engine должна отправлять звук в Vehicle")
+	_check(project_text.find("RallyAudio=") >= 0
+		and project_text.find("RallyAudio=") < project_text.find("RallyRadio="),
+		"RallyAudio должен загружаться раньше RallyRadio")
 
 	if failures.is_empty():
 		print("PASS: радио, обложки, шины, кроссфейд и магнитола")

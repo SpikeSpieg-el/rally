@@ -1,8 +1,16 @@
-## Камера в окне настроек: те же пять ползунков, что и в паузе, но без
-## привязки к машине. Значения пишутся в user://rally_camera.cfg — их читает
-## CameraSettings при старте заезда, поэтому настройка из меню работает
-## в гонке без перезапуска.
+## Вкладка «КАМЕРА И HUD» окна настроек.
+##
+## Камера: те же пять ползунков, что и в паузе, но без привязки к машине.
+## Значения пишутся в user://rally_camera.cfg — их читает CameraSettings при
+## старте заезда, поэтому настройка из меню работает в гонке без перезапуска.
+##
+## HUD: тип и масштаб мини-карты (user://rally_game.cfg, [video]); в заезде
+## применяются сразу через apply_graphics_settings() сцены.
 extends VBoxContainer
+
+const GameSettings = preload("res://scripts/ui/game_settings.gd")
+const Ui = preload("res://scripts/ui/settings_ui.gd")
+const UiThemeType = preload("res://scripts/data/rally_ui_theme.gd")
 
 const SETTINGS_PATH := "user://rally_camera.cfg"
 
@@ -14,60 +22,50 @@ const DEFAULTS := {
 	"SpeedFeel": 1.0,
 	"Sensitivity": 2.5,
 }
+## Ключ, подпись, минимум, максимум, шаг, подсказка.
 const ROWS := [
-	["CockpitFov", "FOV кабины", 45.0, 110.0, 1.0, "°"],
-	["ChaseFov", "FOV сзади", 45.0, 110.0, 1.0, "°"],
-	["Motion", "Движение камеры", 0.0, 1.0, 0.05, "%"],
-	["SpeedFeel", "Ощущение скорости", 0.0, 1.0, 0.05, "%"],
-	["Sensitivity", "Чувствительность мыши", 0.5, 10.0, 0.5, ""],
+	["CockpitFov", "Угол обзора: кабина", 45.0, 110.0, 1.0, "FOV камеры от первого лица."],
+	["ChaseFov", "Угол обзора: сзади", 45.0, 110.0, 1.0, "FOV камеры за машиной."],
+	["Motion", "Покачивание камеры", 0.0, 1.0, 0.05, "Насколько камера реагирует на кочки и перегрузки."],
+	["SpeedFeel", "Ощущение скорости", 0.0, 1.0, 0.05, "Расширение FOV и эффекты на высокой скорости."],
+	["Sensitivity", "Чувствительность мыши", 0.5, 10.0, 0.5, "Скорость обзора мышью."],
 ]
+
+## Палитра. Пусто — res://data/ui/default_ui_theme.tres.
+var ui_theme: UiThemeType = null
 
 var _sliders: Dictionary = {}
 var _values: Dictionary = {}
+var _minimap_mode: OptionButton
+var _minimap_zoom: OptionButton
 var _loading: bool = false
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 8)
-	var note := Label.new()
-	note.text = "Применяются в следующем заезде и сохраняются автоматически."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.add_theme_color_override("font_color", Color(0.55, 0.68, 0.78, 1.0))
-	add_child(note)
+	var t := Ui.theme_cfg(ui_theme)
+	add_theme_constant_override("separation", t.row_separation)
+	Ui.section(self, "Камера", t)
 	for row_data in ROWS:
-		_build_row(row_data)
-	var reset := Button.new()
-	reset.text = "СБРОСИТЬ КАМЕРУ"
-	reset.custom_minimum_size = Vector2(0, 36)
-	reset.pressed.connect(_reset)
-	add_child(reset)
+		_build_row(row_data, t)
+	Ui.note(self, "Камера применяется со следующего заезда. Прямо в заезде её можно подстроить в меню паузы.", t)
+
+	Ui.section(self, "Мини-карта", t)
+	_minimap_mode = Ui.option(self, "Тип карты", GameSettings.MINIMAP_MODE_LABELS, t,
+		"Весь маршрут целиком, приближённая или динамическая — поворачивается по ходу движения.")
+	_minimap_mode.item_selected.connect(_on_minimap_mode_changed)
+	_minimap_zoom = Ui.option(self, "Масштаб приближения", GameSettings.MINIMAP_ZOOM_LABELS, t)
+	_minimap_zoom.item_selected.connect(_on_minimap_zoom_changed)
 	_load()
 
 
-func _build_row(row_data: Array) -> void:
+func _build_row(row_data: Array, t: UiThemeType) -> void:
 	var key: String = row_data[0]
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	add_child(row)
-	var title := Label.new()
-	title.text = row_data[1]
-	title.custom_minimum_size = Vector2(220, 0)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(title)
-	var slider := HSlider.new()
-	slider.min_value = float(row_data[2])
-	slider.max_value = float(row_data[3])
-	slider.step = float(row_data[4])
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.focus_mode = Control.FOCUS_ALL
+	var parts := Ui.slider(self, String(row_data[1]), float(row_data[2]), float(row_data[3]), float(row_data[4]), t, String(row_data[5]))
+	var slider := parts[0] as HSlider
+	slider.get_parent().name = key
 	slider.value_changed.connect(_on_changed.bind(key))
-	row.add_child(slider)
-	var value := Label.new()
-	value.custom_minimum_size = Vector2(64, 0)
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value)
 	_sliders[key] = slider
-	_values[key] = value
+	_values[key] = parts[1]
 
 
 func _load() -> void:
@@ -80,6 +78,9 @@ func _load() -> void:
 		var saved: float = float(cfg.get_value("camera", key, float(DEFAULTS[key])))
 		slider.set_value_no_signal(clampf(saved, slider.min_value, slider.max_value))
 		_update_value(key, slider.value)
+	_minimap_mode.select(GameSettings.minimap_mode())
+	_minimap_zoom.select(maxi(0, GameSettings.MINIMAP_ZOOM_VALUES.find(GameSettings.minimap_zoom())))
+	_update_minimap_rows()
 	_loading = false
 
 
@@ -89,7 +90,7 @@ func _update_value(key: String, value: float) -> void:
 		"CockpitFov", "ChaseFov":
 			label.text = "%d°" % roundi(value)
 		"Motion", "SpeedFeel":
-			label.text = "%d%%" % roundi(value * 100.0)
+			label.text = Ui.percent(value)
 		_:
 			label.text = "%.1f" % value
 
@@ -106,16 +107,39 @@ func _on_changed(value: float, key: String) -> void:
 	cfg.save(SETTINGS_PATH)
 
 
-func _reset() -> void:
-	_loading = true
-	for row_data in ROWS:
-		var key: String = row_data[0]
-		var slider := _sliders[key] as HSlider
-		slider.set_value_no_signal(float(DEFAULTS[key]))
-		_update_value(key, slider.value)
-	_loading = false
+func _update_minimap_rows() -> void:
+	(_minimap_zoom.get_parent() as Control).visible = GameSettings.minimap_mode() != 0
+
+
+func _apply_hud_live() -> void:
+	var scene: Node = get_tree().current_scene if is_inside_tree() else null
+	if scene != null and scene.has_method("apply_graphics_settings"):
+		scene.call("apply_graphics_settings")
+
+
+func _on_minimap_mode_changed(index: int) -> void:
+	if _loading:
+		return
+	GameSettings.set_minimap_mode(index)
+	_update_minimap_rows()
+	_apply_hud_live()
+
+
+func _on_minimap_zoom_changed(index: int) -> void:
+	if _loading:
+		return
+	GameSettings.set_minimap_zoom(GameSettings.MINIMAP_ZOOM_VALUES[index])
+	_apply_hud_live()
+
+
+## Вернуть заводскую камеру и мини-карту (кнопка «Сбросить» в подвале окна).
+func reset_to_defaults() -> void:
 	var cfg := ConfigFile.new()
 	for row_data in ROWS:
 		var key: String = row_data[0]
 		cfg.set_value("camera", key, float(DEFAULTS[key]))
 	cfg.save(SETTINGS_PATH)
+	GameSettings.set_minimap_mode(0)
+	GameSettings.set_minimap_zoom(GameSettings.MINIMAP_ZOOM_VALUES[0])
+	_load()
+	_apply_hud_live()
