@@ -1231,6 +1231,8 @@ charm_library = ExtResource("charm_lib")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.037310183, -0.01331687, 0.014403522)
 mesh = SubResource("CylinderMesh_mgh2m")
 
+[node name="CharmLibrary" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" instance=ExtResource("charm_lib")]
+
 [node name="RoofPanel2" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell" unique_id=258254381]
 transform = Transform3D(1, 0, 0, 0, 0.0073566064, 0.99997294, 0, -0.99997294, 0.0073566064, 0, 0.02076596, -0.86927736)
 mesh = SubResource("BoxMesh_tk0vl")

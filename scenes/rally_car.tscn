@@ -14,11 +14,11 @@
 [ext_resource type="Texture2D" uid="uid://f4k4po1d243b" path="res://textures/11.png" id="8_yojui"]
 [ext_resource type="Material" uid="uid://46g0xele4pv" path="res://material_cok.tres" id="11_yojui"]
 [ext_resource type="Script" uid="uid://c0l7seebprb8u" path="res://scenes/charm_pivot.gd" id="12_37cw1"]
-[ext_resource type="PackedScene" path="res://scenes/charms/charm_library.tscn" id="charm_lib"]
 [ext_resource type="PackedScene" uid="uid://bmcd7ia5sn87s" path="res://scenes/effects/windshield_wipers.tscn" id="13_4mbpt"]
 [ext_resource type="Script" uid="uid://dsqmoyes6p3wi" path="res://scripts/ui/rally_cockpit_radio.gd" id="14_radio"]
 [ext_resource type="Script" uid="uid://c6m3k7n8v2p4w" path="res://scripts/ui/rally_cockpit.gd" id="15_cockpit"]
 [ext_resource type="Texture2D" uid="uid://bpat508462y4d" path="res://textures/mitsubishi_emmision.png" id="16_emiss"]
+[ext_resource type="PackedScene" uid="uid://cviv7hgt0e3bm" path="res://scenes/charms/charm_library.tscn" id="charm_lib"]
 [ext_resource type="Texture2D" uid="uid://ch66w628acnj1" path="res://textures/иташа2.jpg" id="livery_0"]
 [ext_resource type="Texture2D" uid="uid://hea8yeji0bse" path="res://textures/иташа.jpg" id="livery_1"]
 [ext_resource type="Texture2D" uid="uid://byw7se1senceh" path="res://textures/иташа3.jpg" id="livery_2"]
@@ -1045,7 +1045,7 @@ material_override = SubResource("StandardMaterial3D_37cw1")
 mesh = SubResource("ArrayMesh_7wfi5")
 
 [node name="Mitsubishi_Body" type="MeshInstance3D" parent="low poly lance evo" unique_id=837516741 groups=["rally_body_fx", "rally_body_paint"]]
-transform = Transform3D(0.9999989, 0.0014615831, 1.9811182e-06, -0.0014615831, 0.99999523, 0.0027109145, 1.9811182e-06, -0.0027109145, 0.9999963, -0.007143427, 2.109862, 1.0152658)
+transform = Transform3D(0.9999989, 0.0014615831, 1.9811182e-06, -0.0014615831, 0.99999523, 0.0027109145, 1.9811182e-06, -0.0027109145, 0.9999963, -0.0071359077, 2.1099098, 1.0152782)
 material_override = SubResource("StandardMaterial3D_y2iot")
 mesh = SubResource("ArrayMesh_es165")
 
@@ -1156,7 +1156,7 @@ transform = Transform3D(1, 0, 0, 0, 0.81915206, -0.57357645, 0, 0.57357645, 0.81
 mesh = SubResource("BoxMesh_sunstrip")
 
 [node name="RearviewMirror" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/InteriorShell" unique_id=1380165151]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0.66807985, 0.43876007)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0.66807985, 0.43876004)
 mesh = SubResource("BoxMesh_rear_mirror")
 
 [node name="MirrorGlass" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror" unique_id=1533730972]
@@ -1172,6 +1172,8 @@ selected_charm = 1
 [node name="robe" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot" unique_id=1600033264]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.037310183, -0.01331687, 0.014403522)
 mesh = SubResource("CylinderMesh_wiqw4")
+
+[node name="CharmLibrary" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" instance=ExtResource("charm_lib")]
 
 [node name="RoofPanel2" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/InteriorShell" unique_id=2115038823]
 transform = Transform3D(1, 0, 0, 0, 0.0073566064, 0.99997294, 0, -0.99997294, 0.0073566064, 0, 0.02076596, -0.86927736)

@@ -41,6 +41,18 @@ func _frames(count: int) -> void:
 		await process_frame
 
 
+## После _ready оболочка каталога должна быть перенесена и освобождена:
+## под robe не остаётся второй инстанс общей сцены.
+func _library_leftover(pivot: Node) -> bool:
+	var robe: Node = pivot.find_child("robe", true, false) if pivot != null else null
+	if robe == null:
+		return false
+	for child in robe.get_children():
+		if child.scene_file_path == "res://scenes/charms/charm_library.tscn":
+			return true
+	return false
+
+
 func _charm_field() -> Dictionary:
 	for field: Dictionary in Schema.FIELDS:
 		if String(field.get("key", "")) == "charm":
@@ -139,6 +151,7 @@ func _run() -> void:
 		"виды каталога подписаны для настроек"
 	)
 	check(preview.has_meta(CarModels.COCKPIT_META), "витрина помнит позицию глаз водителя (CamCockpit)")
+	check(not _library_leftover(preview_pivot), "каталог на витрине не дублируется")
 
 	# 4б. Единый каталог: все три машины ссылаются на одну сцену каталога,
 	# а не держат собственные копии фигурок.
@@ -149,15 +162,21 @@ func _run() -> void:
 	]:
 		var car_scene := load(scene_path) as PackedScene
 		var library_path := ""
+		var has_instance := false
 		if car_scene != null:
 			var car_root: Node = car_scene.instantiate()
 			var car_pivot: RallyCharmPivot = car_root.find_child("CharmPivot", true, false) as RallyCharmPivot
 			if car_pivot != null and car_pivot.charm_library != null:
 				library_path = String(car_pivot.charm_library.resource_path)
+			var robe: Node = car_pivot.find_child("robe", true, false) if car_pivot != null else null
+			if robe != null:
+				for child in robe.get_children():
+					if child.scene_file_path == library_path:
+						has_instance = true
 			car_root.free()
 		check(
-			library_path == "res://scenes/charms/charm_library.tscn",
-			"%s подключён к общему каталогу брелоков" % scene_path.get_file()
+			library_path == "res://scenes/charms/charm_library.tscn" and has_instance,
+			"%s подключён к общему каталогу брелоков инстансом" % scene_path.get_file()
 		)
 	var setup := RallyCarSetup.new()
 	setup.charm = 2
@@ -234,6 +253,7 @@ func _run() -> void:
 	await _frames(3)
 	var race_pivot: RallyCharmPivot = Visuals.charm_pivot(golf)
 	check(race_pivot != null and race_pivot.charm_count() == CATALOG.size(), "в машине заезда есть виды брелоков")
+	check(not _library_leftover(race_pivot), "каталог в машине заезда не дублируется")
 	var race_setup := RallyCarSetup.new()
 	race_setup.charm = 3
 	Visuals.apply_charm(golf, race_setup)

@@ -46,7 +46,8 @@ enabled=PackedStringArray("res://addons/rally_track_studio/plugin.cfg")
 folder_colors={
 "res://data/": "blue",
 "res://girls/": "purple",
-"res://scenes/": "pink"
+"res://scenes/": "pink",
+"res://scenes/charms/": "orange"
 }
 
 [input]

@@ -3,14 +3,15 @@
 ##
 ## Виды брелоков берутся из единого каталога charm_library — сцены с
 ## фигурками-детьми (в проекте это scenes/charms/charm_library.tscn). Каталог
-## один на все машины: перетащили новую фигурку в его сцену — она сразу
-## появилась в настройках внешности каждой машины, сцены машин править не
-## нужно. Порядок детей каталога задаёт порядок видов в настройках (и индексы
-## сохранённых пресетов), имя узла — подпись. Фигурку можно повесить и прямо
-## на машину (charm_variants) — локальные виды идут после каталожных; без
-## каталога и списка работает штатный FigureHook сцены. Выбор вида —
-## set_charm(): его вызывают настройки внешности гаража и машина заезда
-## (см. scripts/car_visual_customization.gd).
+## один на все машины: он инстансирован под robe в сцене каждой машины, виден
+## в редакторе и автоматически подхватывает правки общей сцены. Перетащили
+## новую фигурку в каталог — она сразу появилась в настройках внешности всех
+## машин, сцены машин править не нужно. Порядок детей каталога задаёт порядок
+## видов в настройках (и индексы сохранённых пресетов), имя узла — подпись.
+## Фигурку можно повесить и прямо на машину (charm_variants) — локальные виды
+## идут после каталожных; без каталога и списка работает штатный FigureHook
+## сцены. Выбор вида — set_charm(): его вызывают настройки внешности гаража
+## и машина заезда (см. scripts/car_visual_customization.gd).
 class_name RallyCharmPivot
 extends Node3D
 
@@ -19,9 +20,11 @@ const STOCK_LABEL := "Штатный"
 
 @export_group("Брелоки")
 ## Единый каталог брелоков: сцена, чьи дети-фигурки и есть виды (по проекту —
-## scenes/charms/charm_library.tscn). Одна ссылка у всех машин: новая фигурка
-## добавляется один раз в каталог и видна в настройках всех машин. Дети
-## каталога заданы в координатах верёвки (robe), как в сцене машины.
+## scenes/charms/charm_library.tscn). Та же сцена инстансирована под robe в
+## машине, поэтому ссылка служит «паспортом» каталога: по её пути _ready
+## находит уже лежащий в сцене инстанс и не создаёт вторую копию. Если инстанса
+## нет, каталог инстанцируется из ссылки (старые сцены, витрина). Дети каталога
+## заданы в координатах верёвки (robe), как в сцене машины.
 @export var charm_library: PackedScene = null
 ## Локальные фигурки этой сцены: идут после каталожных. Пустой список — норма,
 ## все виды из каталога. Если каталог не задан, список работает и есть сам по
@@ -71,8 +74,9 @@ var _active_charm: int = 0
 var _rope_cyl: CylinderMesh = null
 var rope_segments: Array[MeshInstance3D] = []
 const SEG_COUNT: int = 8
-## Экземпляр каталога charm_library: висит под robe, пока _ready не перенесёт
-## фигурки в сам CharmPivot; после переноса оболочка освобождается.
+## Экземпляр каталога charm_library: инстанс общей сцены лежит под robe прямо
+## в сцене машины (виден в редакторе, сам подхватывает правки каталога).
+## _ready переносит его фигурки в CharmPivot и освобождает оболочку.
 var _library_shell: Node3D = null
 
 func _ready() -> void:
@@ -151,21 +155,40 @@ func _ready() -> void:
 	set_charm(selected_charm)
 
 
-## Ставит в дерево экземпляр единого каталога брелоков. Оболочка вешается под
-## robe: фигурки каталога заданы в координатах верёвки — так же, как в сцене
-## машины, — и при переносе в CharmPivot сохраняют мировое положение. Без robe
-## каталог вешается под сам узел (сдвиг координат допустим лишь в сцене без
-## верёвки). Каталог без сцены (null) — ничего не делает.
+## Берёт экземпляр единого каталога брелоков. Инстанс общей сцены уже лежит
+## под robe в каждой машине: он виден в редакторе и автоматически получает
+## все правки каталога. Если инстанса нет (старые сцены, витрина без него),
+## каталог инстанцируется из ссылки по-прежнему. Фигурки каталога заданы в
+## координатах верёвки, поэтому при переносе в CharmPivot сохраняют положение.
 func _instance_library(rope_node: Node3D) -> void:
 	if charm_library == null:
 		return
-	var shell: Node = charm_library.instantiate()
+	var holder: Node = rope_node if rope_node != null else self
+	var shell: Node = _find_library_instance(holder, charm_library.resource_path)
+	if shell == null:
+		shell = _find_library_instance(self, charm_library.resource_path)
+	if shell == null:
+		shell = charm_library.instantiate()
+		if shell == null:
+			return
+		holder.add_child(shell)
 	if not (shell is Node3D):
+		if shell.get_parent() != null:
+			shell.get_parent().remove_child(shell)
 		shell.free()
 		return
-	var holder: Node = rope_node if rope_node != null else self
-	holder.add_child(shell)
 	_library_shell = shell as Node3D
+
+
+## Инстанс каталога среди детей узла: у корня инстанцированной сцены
+## scene_file_path равен пути её исходной .tscn.
+func _find_library_instance(holder: Node, path: String) -> Node:
+	if path.is_empty():
+		return null
+	for child in holder.get_children():
+		if child.scene_file_path == path:
+			return child
+	return null
 
 
 ## Фигурки брелока: узлы каталога charm_library (в порядке детей каталога),
