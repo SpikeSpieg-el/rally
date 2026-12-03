@@ -185,8 +185,8 @@ static func charm_pivot(model: Node) -> RallyCharmPivot:
 	return model.find_child(CHARM_NODE_NAME, true, false) as RallyCharmPivot
 
 
-## Выбор вида брелока из пресета: -1 — без брелока, индекс — из списка
-## видов charm_variants узла CharmPivot (инспектор сцены машины).
+## Выбор вида брелока из пресета: -1 — без брелока, индекс — из каталога
+## видов (charm_library) узла CharmPivot сцены машины.
 static func apply_charm(model: Node, setup: RallyCarSetup) -> void:
 	if model == null or setup == null:
 		return

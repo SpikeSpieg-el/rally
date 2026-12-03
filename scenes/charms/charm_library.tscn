@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" uid="uid://dvqv1vrsmewed" path="res://fig1.tres" id="fig_mat"]
+[ext_resource type="PackedScene" uid="uid://bmp6dd02ovdd4" path="res://scenes/charms/charm_dice.tscn" id="charm_dice"]
+[ext_resource type="PackedScene" uid="uid://cup8xomio23wb" path="res://scenes/charms/charm_paw.tscn" id="charm_paw"]
+[ext_resource type="PackedScene" path="res://scenes/charms/charm_race.tscn" id="charm_race"]
+[ext_resource type="PackedScene" uid="uid://bv7fm66gpsbw3" path="res://scenes/charms/charm_ring.tscn" id="charm_ring"]
+[ext_resource type="PackedScene" path="res://scenes/charms/charm_tree.tscn" id="charm_tree"]
+[ext_resource type="PackedScene" path="res://scenes/charms/charm_anime1.tscn" id="charm_anime1"]
+[ext_resource type="PackedScene" path="res://scenes/charms/charm_anime2.tscn" id="charm_anime2"]
+[ext_resource type="PackedScene" uid="uid://cwmhpf3ievwhw" path="res://scenes/charms/sharkiii.tscn" id="sharkiii"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_stock"]
+size = Vector3(0.104003906, 0.4003296, 0.38993454)
+
+[node name="CharmLibrary" type="Node3D"]
+
+[node name="FigureHook" type="Node3D" parent="."]
+transform = Transform3D(0.24603443, 0, 0.99769026, 0, 1.344, 0, -3.613634, 0, 0.06792778, 0.00014692545, -0.039233804, -0.00016093254)
+visible = false
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="FigureHook"]
+transform = Transform3D(0.099, 0, 7.6484866e-08, 0, 0.12499994, 0, -2.2351742e-07, 0, 0.09000003, 0.00010025501, -0.01211977, -0.0018179268)
+material_override = ExtResource("fig_mat")
+mesh = SubResource("BoxMesh_stock")
+
+[node name="Кубик" parent="." instance=ExtResource("charm_dice")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.017193913, 0)
+visible = false
+
+[node name="Лапка" parent="." instance=ExtResource("charm_paw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.018345833, 0)
+visible = false
+
+[node name="Нитро" parent="." instance=ExtResource("charm_race")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.018166065, 0)
+visible = false
+
+[node name="Кольцо" parent="." instance=ExtResource("charm_ring")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, -0.01599598, 0)
+visible = false
+
+[node name="Ёлочка" parent="." instance=ExtResource("charm_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01713872, 0)
+visible = false
+
+[node name="Тэру-тэру" parent="." instance=ExtResource("charm_anime1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.018059611, 0)
+visible = false
+
+[node name="Кунай" parent="." instance=ExtResource("charm_anime2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.015408516, 0)
+visible = false
+
+[node name="Акула" parent="." instance=ExtResource("sharkiii")]
+transform = Transform3D(-0.9998632, 0, 0.01654064, 0, 1, 0, -0.01654064, 0, -0.9998632, -0.00029268116, -0.023227572, -6.8604946e-05)
+visible = false

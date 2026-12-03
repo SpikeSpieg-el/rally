@@ -302,9 +302,11 @@ static func _build_preview(car: Node3D) -> Node3D:
 
 
 ## Брелок на зеркале: витрина копирует его целиком — со скриптом физики
-## верёвки и списком видов charm_variants (duplicate() переносит ссылки на
-## детей-фигурок с оригинала на копию). Интерьер в витрину не копируется
-## (PREVIEW_SKIP), поэтому брелок переносится отдельно.
+## верёвки и ссылкой на общий каталог charm_library (duplicate() копирует
+## ресурс каталога; экземпляр с фигурками копия собирает сама при входе в
+## дерево). Копировать нужно до _ready — пока фигурки не перенесены в
+## CharmPivot, как и раньше. Интерьер в витрину не копируется (PREVIEW_SKIP),
+## поэтому брелок переносится отдельно.
 static func _copy_charm(car: Node3D, preview: Node3D, offset: Vector3) -> void:
 	var charm := car.find_child(CarVisuals.CHARM_NODE_NAME, true, false) as Node3D
 	if charm == null:
