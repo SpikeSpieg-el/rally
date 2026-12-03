@@ -6,6 +6,8 @@
 extends Control
 
 const GameConfigType = preload("res://scripts/data/rally_game_config.gd")
+const TrackConfigType = preload("res://scripts/data/rally_track_config.gd")
+const TrackGenerator = preload("res://scripts/track_generator.gd")
 const CarSetupType = preload("res://scripts/data/rally_car_setup.gd")
 const GarageScene = preload("res://scenes/garage_menu.tscn")
 const InputSettings = preload("res://scripts/ui/input_settings.gd")
@@ -215,7 +217,69 @@ func _open_tracks() -> void:
 	if game != null:
 		setup_index = clampi(int(game.get("setup_index")), 0, maxi(0, int(game.call("setup_count", _vehicle_id())) - 1))
 	selected_setup = setup_index
+	# Сохранённая «живая лента» плетётся прямо при открытии гаража — ещё до
+	# экрана загрузки заезда. Показываем общий экран загрузки заранее.
+	var generated: TrackConfigType = _pending_generated_track()
+	if generated != null:
+		await _begin_preview_loading(generated, game)
 	garage.open(config, selected_setup, game)
+	if generated != null:
+		await _wait_for_preview_generation(garage)
+		if game != null and game.has_method("finish_loading"):
+			game.call("finish_loading")
+
+
+## Процедурная трасса из сохранённого выбора, которую ещё надо сплести.
+func _pending_generated_track() -> TrackConfigType:
+	if config == null or config.track_count() <= 0:
+		return null
+	var game: Node = _game()
+	var index: int = config.default_track_index
+	if game != null and game.get("track_index") != null:
+		index = int(game.get("track_index"))
+	index = clampi(index, 0, config.track_count() - 1)
+	var track := config.get_track(index) as TrackConfigType
+	if track == null or not bool(track.get("procedural")):
+		return null
+	if not (track.get_metadata_curves() as Array).is_empty():
+		return null
+	# Кэш генератора живёт в этом процессе: если трасса уже сплетена в этой
+	# сессии, открытие гаража быстрое и экран загрузки не нужен.
+	var cached := TrackGenerator.cached_curve_for(
+		int(track.get("generation_seed")),
+		float(track.get("procedural_length_min")),
+		float(track.get("procedural_length_max")),
+		float(track.get("procedural_min_radius")),
+		float(track.get("procedural_min_gap"))
+	)
+	if cached != null:
+		return null
+	return track
+
+
+## Экран загрузки должен прорисоваться до блокирующего плетения карты.
+func _begin_preview_loading(track: TrackConfigType, game: Node) -> void:
+	if game == null or not game.has_method("begin_loading"):
+		return
+	game.call("begin_loading", String(track.get("display_name")))
+	game.call("set_loading_progress", 0.02, "Плетём карту трассы…")
+	# Фейд в game_state.gd длится 0.22 с — даём ему закончиться.
+	await get_tree().create_timer(0.26, true).timeout
+
+
+## В гараже две мини-карты: ждём, пока обе доплетут сохранённую трассу.
+func _wait_for_preview_generation(garage: Node) -> void:
+	var elapsed := 0.0
+	while elapsed < 20.0:
+		var pending := false
+		for preview in garage.find_children("*", "Control", true, false):
+			if preview.has_method("is_generating") and bool(preview.call("is_generating")):
+				pending = true
+				break
+		if not pending:
+			return
+		await get_tree().process_frame
+		elapsed += get_process_delta_time()
 
 
 ## Возврат из гаража: снова титульник с кнопками.

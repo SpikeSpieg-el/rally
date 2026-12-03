@@ -109,14 +109,18 @@ func set_track(new_track: TrackConfigType) -> void:
 		queue_redraw()
 		var tree := get_tree()
 		if tree == null:
+			_generating = false
+			_generating_key = ""
 			return
 		await tree.create_timer(0.05).timeout
-		_generating = false
-		_generating_key = ""
 		if track != new_track or _track_key(track) != key:
 			# пока ждали кадр, выбрали другую трассу или новый сид
+			_generating = false
+			_generating_key = ""
 			return
 		_rebuild(true)
+		_generating = false
+		_generating_key = ""
 		_built_key = key
 		queue_redraw()
 		track_built.emit(track)
@@ -125,6 +129,12 @@ func set_track(new_track: TrackConfigType) -> void:
 	_built_key = _track_key(track)
 	_rebuild(false)
 	queue_redraw()
+
+
+## Идёт ли плетение прямо сейчас. Меню использует это, чтобы дождаться обеих
+## мини-карт перед тем, как убрать экран загрузки.
+func is_generating() -> bool:
+	return _generating
 
 
 ## Ключ «эта трасса с этим сидом и этими параметрами». По нему меню понимает,
