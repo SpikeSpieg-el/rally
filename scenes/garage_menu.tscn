@@ -456,6 +456,23 @@ theme_override_styles/hover = SubResource("StartHoverStyle")
 theme_override_styles/focus = SubResource("StartHoverStyle")
 text = "НА СТАРТ  ▶"
 
+[node name="NextButton" type="Button" parent="BottomBar" unique_id=1748203519]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(230, 48)
+layout_mode = 2
+tooltip_text = "К выбору машины. Двойной клик по трассе — то же самое."
+theme_override_colors/font_color = Color(0.05, 0.05, 0.05, 1)
+theme_override_colors/font_focus_color = Color(0.05, 0.05, 0.05, 1)
+theme_override_colors/font_pressed_color = Color(0.05, 0.05, 0.05, 1)
+theme_override_colors/font_hover_color = Color(0.05, 0.05, 0.05, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StartStyle")
+theme_override_styles/pressed = SubResource("StartHoverStyle")
+theme_override_styles/hover = SubResource("StartHoverStyle")
+theme_override_styles/focus = SubResource("StartHoverStyle")
+text = "ДАЛЕЕ  ▶"
+
 [node name="TrackPanel" parent="." unique_id=602913477 instance=ExtResource("track_panel_scene")]
 unique_name_in_owner = true
 visible = false

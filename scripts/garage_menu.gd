@@ -94,6 +94,8 @@ var _cam_shift := 0.0
 var _cam_home_dir := Vector3(0.6, 0.35, 0.7)
 ## Фаза гаража: true — сегмент выбора трассы, false — машина (основной гараж).
 var _track_phase := false
+## Текст статуса машины, пока строку статуса занимает сводка выбора трассы.
+var _car_status_text: String = ""
 var _track_pose_target := Vector3.ZERO
 var _track_pose_dir := Vector3(0.0, 0.3, 1.0)
 var _track_pose_dist := 6.0
@@ -159,6 +161,8 @@ func turntable_speed() -> float:
 # Панель выбора трассы — в той же витрине; узел из сцены.
 @onready var _track_panel: GarageTrackPanel = %TrackPanel
 @onready var _back_button: Button = %BackButton
+## «ДАЛЕЕ» на фазе трассы: переход к машине только по явному нажатию.
+@onready var _next_button: Button = %NextButton
 @onready var _hint: Label = %Hint
 
 
@@ -175,8 +179,10 @@ func _ready() -> void:
 	%ResetButton.pressed.connect(_reset_setup)
 	%SaveButton.pressed.connect(_save_button_pressed)
 	_back_button.pressed.connect(_on_back_pressed)
-	_track_panel.track_previewed.connect(_on_track_previewed)
+	_track_panel.track_selected.connect(_on_track_selected)
 	_track_panel.track_chosen.connect(_on_track_chosen)
+	_track_panel.selection_changed.connect(_on_track_selection_changed)
+	_next_button.pressed.connect(_on_next_pressed)
 	%ControlsButton.pressed.connect(func() -> void: controls_requested.emit())
 	_start.pressed.connect(_start_race)
 	%PrevCar.pressed.connect(func() -> void: _step_vehicle(-1))
@@ -342,6 +348,7 @@ func open(game_config: RallyGameConfig, index: int, game_state: Node) -> void:
 	close_group()
 	_callouts.reset_layout()
 	_dirty.clear()
+	_car_status_text = ""
 	_status.text = "Выберите пресет или создайте свой на его основе."
 	_rebuild_selector()
 	show()
@@ -888,7 +895,14 @@ func _enter_track_phase() -> void:
 	_set_car_ui(false)
 	_turntable.visible = true
 	_back_button.text = "◀  НАЗАД"
+	_next_button.visible = true
+	# Строка статуса на фазе трассы — сводка выбора; текст машины вернём потом.
+	if _car_status_text.is_empty():
+		_car_status_text = _status.text
+	_status.visible = true
 	_track_panel.enter_track_mode()
+	_link_track_list_focus()
+	_update_track_status()
 	_update_track_pose()
 	_track_panel.focus_list()
 	_update_canvas(_track_panel.selected_track)
@@ -897,22 +911,58 @@ func _enter_track_phase() -> void:
 ## Фаза 2: камера переезжает к машине. Панель трассы скрыта — все настройки
 ## трассы остались в сегменте выбора; справа — пресеты и настройки частей.
 func _enter_car_phase() -> void:
+	# Трасса и условия фиксируются в RallyGame до перехода к машине.
+	_track_panel.select_track(_track_panel.selected_track)
 	_track_phase = false
 	_track_panel.enter_car_mode()
 	_turntable.visible = true
+	_next_button.visible = false
+	if not _car_status_text.is_empty():
+		_status.text = _car_status_text
+		_car_status_text = ""
 	_set_car_ui(true)
 	_back_button.text = "◀  К ТРАССЕ"
 
 
-## Наведение или фокус в списке: обновить живую карту на полотне.
-func _on_track_previewed(index: int) -> void:
+## Клик или Enter в списке: трасса выбрана — обновить живую карту на полотне.
+## Гараж остаётся на выборе трассы, к машине ведёт кнопка «ДАЛЕЕ».
+func _on_track_selected(index: int) -> void:
 	_update_canvas(index)
+	_link_track_list_focus()
 
 
-## Клик или Enter в списке: трасса уже записана панелью в RallyGame —
-## камера переезжает к машине.
+## Двойной клик по трассе — короткий путь к машине (как «ДАЛЕЕ»).
 func _on_track_chosen(_index: int) -> void:
 	_enter_car_phase()
+
+
+## Кнопка «ДАЛЕЕ»: к выбору машины.
+func _on_next_pressed() -> void:
+	_enter_car_phase()
+
+
+func _on_track_selection_changed() -> void:
+	if _track_phase:
+		_update_track_status()
+
+
+## Клавиатура и геймпад: из списка трасс стрелка вправо ведёт на «ДАЛЕЕ»,
+## а с «ДАЛЕЕ» стрелка влево/вверх — обратно на выбранную трассу.
+func _link_track_list_focus() -> void:
+	for button: Button in _track_panel.track_buttons:
+		button.focus_neighbor_right = button.get_path_to(_next_button)
+	var buttons: Array[Button] = _track_panel.track_buttons
+	if buttons.is_empty():
+		return
+	var selected: Button = buttons[clampi(_track_panel.selected_track, 0, buttons.size() - 1)]
+	_next_button.focus_neighbor_left = _next_button.get_path_to(selected)
+	_next_button.focus_neighbor_top = _next_button.get_path_to(selected)
+
+
+## Сводка внизу на фазе трассы: что выбрано и что делать дальше.
+func _update_track_status() -> void:
+	var summary: String = _track_panel.selection_summary()
+	_status.text = ("ВЫБРАНО: %s  —  нажмите «ДАЛЕЕ»" % summary) if not summary.is_empty() else "Выберите трассу"
 
 
 ## Кнопка внизу: в фазе трассы — выход из гаража, у машины — назад к трассе.
