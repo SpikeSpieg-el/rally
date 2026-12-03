@@ -1,0 +1,45 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://tbm7q33rytmt"
+path.s3tc="res://.godot/imported/racer_helmet_ps1_racer_ps1_atlas_512.png-00653272154e1ea30622c40c351e4ed1.s3tc.ctex"
+path.etc2="res://.godot/imported/racer_helmet_ps1_racer_ps1_atlas_512.png-00653272154e1ea30622c40c351e4ed1.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "fd4b5ee33a421a038c05234155f44086"
+}
+
+[deps]
+
+source_file="res://girls/godot_ps1_character/racer_helmet_ps1_racer_ps1_atlas_512.png"
+dest_files=["res://.godot/imported/racer_helmet_ps1_racer_ps1_atlas_512.png-00653272154e1ea30622c40c351e4ed1.s3tc.ctex", "res://.godot/imported/racer_helmet_ps1_racer_ps1_atlas_512.png-00653272154e1ea30622c40c351e4ed1.etc2.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

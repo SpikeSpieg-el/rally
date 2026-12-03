@@ -18,6 +18,7 @@
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_tree.tscn" id="18_g3enx"]
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_anime1.tscn" id="19_lrbqw"]
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_anime2.tscn" id="20_m6y4r"]
+[ext_resource type="PackedScene" uid="uid://cwmhpf3ievwhw" path="res://scenes/charms/sharkiii.tscn" id="21_g3enx"]
 [ext_resource type="PackedScene" uid="uid://bmp6dd02ovdd4" path="res://scenes/charms/charm_dice.tscn" id="charm_dice"]
 [ext_resource type="PackedScene" uid="uid://cup8xomio23wb" path="res://scenes/charms/charm_paw.tscn" id="charm_paw"]
 [ext_resource type="PackedScene" uid="uid://bv7fm66gpsbw3" path="res://scenes/charms/charm_ring.tscn" id="charm_ring"]
@@ -1235,7 +1236,7 @@ mesh = SubResource("BoxMesh_u35xt")
 [node name="CharmPivot" type="Node3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror" unique_id=1835501636 node_paths=PackedStringArray("charm_variants")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12432505, -0.04672873, -0.02054882)
 script = ExtResource("9_nx6sy")
-charm_variants = [NodePath("robe/FigureHook"), NodePath("robe/Кубик"), NodePath("robe/Лапка"), NodePath("robe/Нитро"), NodePath("robe/Кольцо"), NodePath("robe/Ёлочка"), NodePath("robe/Тэру-тэру"), NodePath("robe/Кунай")]
+charm_variants = [NodePath("robe/FigureHook"), NodePath("robe/Кубик"), NodePath("robe/Лапка"), NodePath("robe/Нитро"), NodePath("robe/Кольцо"), NodePath("robe/Ёлочка"), NodePath("robe/Тэру-тэру"), NodePath("robe/Кунай"), NodePath("robe/Акула")]
 
 [node name="robe" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot" unique_id=28132255]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.037310183, -0.01331687, 0.014403522)
@@ -1246,29 +1247,40 @@ transform = Transform3D(0.24603443, 0, 0.99769026, 0, 1.344, 0, -3.613634, 0, 0.
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe/FigureHook" unique_id=1563326663]
 transform = Transform3D(0.099, 0, 7.6484866e-08, 0, 0.12499994, 0, -2.2351742e-07, 0, 0.09000003, 0.00010025501, -0.01211977, -0.0018179268)
+visible = false
 material_override = ExtResource("13_endy0")
 mesh = SubResource("BoxMesh_7qlqm")
 
 [node name="Кубик" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=395280523 instance=ExtResource("charm_dice")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.017193913, 0)
+visible = false
 
 [node name="Лапка" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=379176858 instance=ExtResource("charm_paw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.018345833, 0)
+visible = false
 
 [node name="Нитро" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=447040888 instance=ExtResource("16_otq8r")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.018166065, 0)
+visible = false
 
 [node name="Кольцо" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=913555991 instance=ExtResource("charm_ring")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, -0.01599598, 0)
+visible = false
 
 [node name="Ёлочка" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=1627389855 instance=ExtResource("18_g3enx")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01713872, 0)
+visible = false
 
 [node name="Тэру-тэру" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=1139085071 instance=ExtResource("19_lrbqw")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.018059611, 0)
+visible = false
 
 [node name="Кунай" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=1561043660 instance=ExtResource("20_m6y4r")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.015408516, 0)
+visible = false
+
+[node name="Акула" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=530407786 instance=ExtResource("21_g3enx")]
+transform = Transform3D(-0.9998632, 0, 0.01654064, 0, 1.0000001, 0, -0.01654064, 0, -0.9998632, -0.0002926886, -0.023442626, -6.8604946e-05)
 
 [node name="RoofPanel2" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell" unique_id=258254381]
 transform = Transform3D(1, 0, 0, 0, 0.0073566064, 0.99997294, 0, -0.99997294, 0.0073566064, 0, 0.02076596, -0.86927736)

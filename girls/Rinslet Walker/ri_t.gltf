@@ -1,0 +1,351 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "ivo_to_gltf.py (BlackCat PS2)"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "ri_t",
+      "mesh": 0
+    }
+  ],
+  "meshes": [
+    {
+      "name": "ri_t",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0,
+          "mode": 4
+        },
+        {
+          "attributes": {
+            "POSITION": 4,
+            "NORMAL": 5,
+            "TEXCOORD_0": 6
+          },
+          "indices": 7,
+          "material": 1,
+          "mode": 4
+        },
+        {
+          "attributes": {
+            "POSITION": 8,
+            "NORMAL": 9,
+            "TEXCOORD_0": 10
+          },
+          "indices": 11,
+          "material": 2,
+          "mode": 4
+        }
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 2868,
+      "type": "VEC3",
+      "min": [
+        -0.15286974608898163,
+        -0.00644013611599803,
+        -0.08543132245540619
+      ],
+      "max": [
+        0.15286974608898163,
+        1.0687618255615234,
+        0.195254385471344
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 2868,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 2868,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5125,
+      "count": 2868,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5126,
+      "count": 3708,
+      "type": "VEC3",
+      "min": [
+        -0.13054421544075012,
+        1.4270148277282715,
+        -0.12435737252235413
+      ],
+      "max": [
+        0.1278310865163803,
+        1.8146533966064453,
+        0.1769922971725464
+      ]
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 3708,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 3708,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5125,
+      "count": 3708,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 5232,
+      "type": "VEC3",
+      "min": [
+        -0.803198516368866,
+        0.8931524753570557,
+        -0.0743822231888771
+      ],
+      "max": [
+        0.8023843765258789,
+        1.574840784072876,
+        0.19098497927188873
+      ]
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5126,
+      "count": 5232,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "count": 5232,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5125,
+      "count": 5232,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 34416,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 34416,
+      "byteLength": 34416,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 68832,
+      "byteLength": 22944,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 91776,
+      "byteLength": 11472,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 103248,
+      "byteLength": 44496,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 147744,
+      "byteLength": 44496,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 192240,
+      "byteLength": 29664,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 221904,
+      "byteLength": 14832,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 236736,
+      "byteLength": 62784,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 299520,
+      "byteLength": 62784,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 362304,
+      "byteLength": 41856,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 404160,
+      "byteLength": 20928,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 425088,
+      "uri": "ri_t.bin"
+    }
+  ],
+  "materials": [
+    {
+      "name": "ri_t_mat0",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 1.0,
+        "baseColorTexture": {
+          "index": 0
+        }
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "ri_t_mat1",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 1.0,
+        "baseColorTexture": {
+          "index": 1
+        }
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "ri_t_mat2",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 1.0,
+        "baseColorTexture": {
+          "index": 2
+        }
+      },
+      "doubleSided": true
+    },
+    {
+      "name": "ri_t_mat_default",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 1.0
+      },
+      "doubleSided": true
+    }
+  ],
+  "images": [
+    {
+      "uri": "textures/rins_02.png",
+      "mimeType": "image/png",
+      "name": "rins_02"
+    },
+    {
+      "uri": "textures/rins_001.png",
+      "mimeType": "image/png",
+      "name": "rins_001"
+    },
+    {
+      "uri": "textures/rins_01.png",
+      "mimeType": "image/png",
+      "name": "rins_01"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "rins_02"
+    },
+    {
+      "sampler": 0,
+      "source": 1,
+      "name": "rins_001"
+    },
+    {
+      "sampler": 0,
+      "source": 2,
+      "name": "rins_01"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ]
+}

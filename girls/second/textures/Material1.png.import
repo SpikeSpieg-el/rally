@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0ddbgyjedw3w"
-path="res://.godot/imported/Material1.png-55f89c450e42b346d98042aa511f1429.ctex"
+path="res://.godot/imported/Material1.png-6cfd777b8a8679b93b6d9504e72acbdd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://girl1/textures/Material1.png"
-dest_files=["res://.godot/imported/Material1.png-55f89c450e42b346d98042aa511f1429.ctex"]
+source_file="res://girls/second/textures/Material1.png"
+dest_files=["res://.godot/imported/Material1.png-6cfd777b8a8679b93b6d9504e72acbdd.ctex"]
 
 [params]
 

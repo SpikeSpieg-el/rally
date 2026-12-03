@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b07u43351wene"
-path="res://.godot/imported/girl11.glb-f4ec21c81257328578c63091dd63d635.scn"
+uid="uid://cn8ylh7uohkv4"
+path="res://.godot/imported/scene.gltf-2ba9e9621dcdf8f727b2bdb49f548a3e.scn"
 
 [deps]
 
-source_file="res://girl1/girl11.glb"
-dest_files=["res://.godot/imported/girl11.glb-f4ec21c81257328578c63091dd63d635.scn"]
+source_file="res://girls/second/scene.gltf"
+dest_files=["res://.godot/imported/scene.gltf-2ba9e9621dcdf8f727b2bdb49f548a3e.scn"]
 
 [params]
 

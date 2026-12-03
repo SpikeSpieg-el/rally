@@ -22,6 +22,7 @@
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_tree.tscn" id="21_v6cvo"]
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_anime1.tscn" id="22_3bjx2"]
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_anime2.tscn" id="23_gkceg"]
+[ext_resource type="PackedScene" uid="uid://cwmhpf3ievwhw" path="res://scenes/charms/sharkiii.tscn" id="24_v6cvo"]
 [ext_resource type="PackedScene" uid="uid://bmp6dd02ovdd4" path="res://scenes/charms/charm_dice.tscn" id="charm_dice"]
 [ext_resource type="PackedScene" uid="uid://cup8xomio23wb" path="res://scenes/charms/charm_paw.tscn" id="charm_paw"]
 [ext_resource type="PackedScene" uid="uid://bv7fm66gpsbw3" path="res://scenes/charms/charm_ring.tscn" id="charm_ring"]
@@ -1070,7 +1071,7 @@ mesh = SubResource("BoxMesh_u35xt")
 [node name="CharmPivot" type="Node3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/InteriorShell/RearviewMirror" unique_id=1835501636 node_paths=PackedStringArray("charm_variants")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12432505, -0.04672873, -0.02054882)
 script = ExtResource("16_6by8r")
-charm_variants = [NodePath("robe/FigureHook"), NodePath("robe/Кубик"), NodePath("robe/Лапка"), NodePath("robe/Нитро"), NodePath("robe/Кольцо"), NodePath("robe/Ёлочка"), NodePath("robe/Тэру-тэру"), NodePath("robe/Кунай")]
+charm_variants = [NodePath("robe/FigureHook"), NodePath("robe/Кубик"), NodePath("robe/Лапка"), NodePath("robe/Нитро"), NodePath("robe/Кольцо"), NodePath("robe/Ёлочка"), NodePath("robe/Тэру-тэру"), NodePath("robe/Кунай"), NodePath("robe/Акула")]
 
 [node name="robe" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot" unique_id=28132255]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.037310183, -0.01331687, 0.014403522)
@@ -1106,6 +1107,10 @@ visible = false
 
 [node name="Кунай" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=2033691035 instance=ExtResource("23_gkceg")]
 transform = Transform3D(1, 0, 0, 0, 1.0000001, 0, 0, 0, 1, 0, -0.014992237, 0)
+visible = false
+
+[node name="Акула" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=530407786 instance=ExtResource("24_v6cvo")]
+transform = Transform3D(-0.9998632, 0, 0.01654064, 0, 1.0000005, 0, -0.01654064, 0, -0.9998632, -0.0002926886, -0.022557735, -6.866455e-05)
 
 [node name="RoofPanel2" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/InteriorShell" unique_id=258254381]
 transform = Transform3D(1, 0, 0, 0, 0.0073566064, 0.99997294, 0, -0.99997294, 0.0073566064, 0, 0.02076596, -0.86927736)

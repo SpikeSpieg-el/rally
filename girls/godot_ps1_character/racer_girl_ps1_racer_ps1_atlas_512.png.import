@@ -2,18 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cf4a6d27rqfxm"
-path.s3tc="res://.godot/imported/Material.009_baseColor.png-1da588e9435cf066bbcc4bf897c846b6.s3tc.ctex"
-path.etc2="res://.godot/imported/Material.009_baseColor.png-1da588e9435cf066bbcc4bf897c846b6.etc2.ctex"
+uid="uid://b3ec4gqfjetl3"
+path.s3tc="res://.godot/imported/racer_girl_ps1_racer_ps1_atlas_512.png-78e67775d56977f2552fb2d7c071a0bc.s3tc.ctex"
+path.etc2="res://.godot/imported/racer_girl_ps1_racer_ps1_atlas_512.png-78e67775d56977f2552fb2d7c071a0bc.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
+generator_parameters={
+"md5": "fd4b5ee33a421a038c05234155f44086"
+}
 
 [deps]
 
-source_file="res://girl1/textures/Material.009_baseColor.png"
-dest_files=["res://.godot/imported/Material.009_baseColor.png-1da588e9435cf066bbcc4bf897c846b6.s3tc.ctex", "res://.godot/imported/Material.009_baseColor.png-1da588e9435cf066bbcc4bf897c846b6.etc2.ctex"]
+source_file="res://girls/godot_ps1_character/racer_girl_ps1_racer_ps1_atlas_512.png"
+dest_files=["res://.godot/imported/racer_girl_ps1_racer_ps1_atlas_512.png-78e67775d56977f2552fb2d7c071a0bc.s3tc.ctex", "res://.godot/imported/racer_girl_ps1_racer_ps1_atlas_512.png-78e67775d56977f2552fb2d7c071a0bc.etc2.ctex"]
 
 [params]
 

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cn8ylh7uohkv4"
-path="res://.godot/imported/scene.gltf-e29945b92eb410e13e6d378d89e748c9.scn"
+uid="uid://b3ex1s1pandtr"
+path="res://.godot/imported/racer_girl_ps1.glb-2ad1a23b61f07ae40399d2d5589e8bab.scn"
 
 [deps]
 
-source_file="res://girl1/scene.gltf"
-dest_files=["res://.godot/imported/scene.gltf-e29945b92eb410e13e6d378d89e748c9.scn"]
+source_file="res://girls/godot_ps1_character/racer_girl_ps1.glb"
+dest_files=["res://.godot/imported/racer_girl_ps1.glb-2ad1a23b61f07ae40399d2d5589e8bab.scn"]
 
 [params]
 

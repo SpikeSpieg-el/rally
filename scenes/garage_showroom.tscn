@@ -1,6 +1,5 @@
 [gd_scene format=3 uid="uid://dwrqum6ory2fe"]
 
-[ext_resource type="PackedScene" uid="uid://b07u43351wene" path="res://girl1/girl11.glb" id="11_fcj05"]
 [ext_resource type="PackedScene" uid="uid://bnolykrqylfnv" path="res://low_poly_lance_evo.tscn" id="car_model"]
 [ext_resource type="PackedScene" uid="uid://cpkdunodqqj5p" path="res://scenes/props/generator.tscn" id="generator"]
 [ext_resource type="Material" uid="uid://cj3vkgjqssae" path="res://materials/garage/brick_wall.tres" id="mat_brick_wall"]
@@ -967,9 +966,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.8)
 light_color = Color(1, 0.7, 0.5, 1)
 light_energy = 0.7
 omni_range = 4.0
-
-[node name="girl11" parent="Cozy/Window" unique_id=1296903815 instance=ExtResource("11_fcj05")]
-transform = Transform3D(1.3321387, 0, 0.36028677, 0, 1.38, 0, -0.36028677, 0, 1.3321387, 1.7119738, -2.45, 3.8781033)
 
 [node name="Fridge" type="Node3D" parent="Cozy" unique_id=69203578]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0, -6.72)

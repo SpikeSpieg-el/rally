@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://df2bjmgrviqxy"
-path.s3tc="res://.godot/imported/girl11_Material1.png-b96cc43e1e9d39ef64b3044d33337217.s3tc.ctex"
-path.etc2="res://.godot/imported/girl11_Material1.png-b96cc43e1e9d39ef64b3044d33337217.etc2.ctex"
+path.s3tc="res://.godot/imported/girl11_Material1.png-0ea6045780b52de8b9df046c573f2518.s3tc.ctex"
+path.etc2="res://.godot/imported/girl11_Material1.png-0ea6045780b52de8b9df046c573f2518.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -15,8 +15,8 @@ generator_parameters={
 
 [deps]
 
-source_file="res://girl1/girl11_Material1.png"
-dest_files=["res://.godot/imported/girl11_Material1.png-b96cc43e1e9d39ef64b3044d33337217.s3tc.ctex", "res://.godot/imported/girl11_Material1.png-b96cc43e1e9d39ef64b3044d33337217.etc2.ctex"]
+source_file="res://girls/second/girl11_Material1.png"
+dest_files=["res://.godot/imported/girl11_Material1.png-0ea6045780b52de8b9df046c573f2518.s3tc.ctex", "res://.godot/imported/girl11_Material1.png-0ea6045780b52de8b9df046c573f2518.etc2.ctex"]
 
 [params]
 

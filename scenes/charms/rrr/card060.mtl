@@ -1,0 +1,8 @@
+newmtl tex_tp9a_clut0028
+Kd 1 1 1
+map_Kd tex_tp9a_clut0028.png
+map_d tex_tp9a_clut0028.png
+newmtl tex_tp9a_clut0028_2side
+Kd 1 1 1
+map_Kd tex_tp9a_clut0028.png
+map_d tex_tp9a_clut0028.png
