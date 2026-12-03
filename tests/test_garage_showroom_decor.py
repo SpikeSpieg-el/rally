@@ -27,11 +27,12 @@ class GarageShowroomDecorTest(unittest.TestCase):
                      "CanvasUI", "CanvasPreview", "NameLabel", "StatsLabel", "Platform"):
             self.assertRegex(self.scene, r'\[node name="%s"' % name)
         # Полотно с картой стоит на прежнем месте: на него смотрит камера трассы.
-        self.assertIn("-6.9339156, 2.6, 10.741513", self.scene)
+        self.assertIn("-6.9339156, 3.3790011, -1.5641193", self.scene)
+        self.assertIn('path="res://scenes/props/table.tscn"', self.scene)
 
     def test_homely_not_pro(self):
         self.assertIn('[node name="Cozy"', self.scene)
-        for prop in ("WallRug", "Sofa", "Cat", "Window", "Fridge", "GarlandBack", "TrackWall"):
+        for prop in ("WallRug", "Sofa", "Cat", "Window", "Fridge", "GarlandBack", "Pegboard", "TableDecor"):
             self.assertRegex(self.scene, r'\[node name="%s"' % prop)
         # Разметка бокса и спонсорский щит — антураж профи-гаража, их нет.
         self.assertNotIn("BayLine", self.scene)

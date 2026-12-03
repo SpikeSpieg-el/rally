@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://cri301mtntwul" path="res://scripts/stage_preview.gd" id="stage_preview_script"]
 [ext_resource type="PackedScene" uid="uid://cybn2n7acr7er" path="res://scenes/props/tire_stack.tscn" id="tire_stack"]
 [ext_resource type="PackedScene" uid="uid://c1mq52mk4elhl" path="res://scenes/props/traffic_cone.tscn" id="traffic_cone"]
+[ext_resource type="PackedScene" uid="uid://clco44dhyieed" path="res://scenes/props/table.tscn" id="table_prop"]
 [ext_resource type="Material" uid="uid://cly7esevfhb2" path="res://materials/garage/floor_concrete.tres" id="mat_floor_concrete"]
 [ext_resource type="Material" uid="uid://cj3vkgjqssae" path="res://materials/garage/brick_wall.tres" id="mat_brick_wall"]
 [ext_resource type="Material" uid="uid://cyubo01v9w6c" path="res://materials/garage/wood_paneling.tres" id="mat_wood_paneling"]
@@ -108,12 +109,6 @@ emission_enabled = true
 emission = Color(0.3, 0.5, 1, 1)
 emission_energy_multiplier = 4.5
 
-[sub_resource type="StandardMaterial3D" id="GarlandWarmMaterial"]
-albedo_color = Color(1, 0.85, 0.6, 1)
-emission_enabled = true
-emission = Color(1, 0.85, 0.6, 1)
-emission_energy_multiplier = 4.5
-
 [sub_resource type="StandardMaterial3D" id="SofaMaterial"]
 albedo_color = Color(0.36, 0.2, 0.12, 1)
 roughness = 1.0
@@ -186,10 +181,6 @@ roughness = 0.25
 albedo_color = Color(0.5, 0.1, 0.08, 1)
 roughness = 0.9
 
-[sub_resource type="StandardMaterial3D" id="BookGreenMaterial"]
-albedo_color = Color(0.12, 0.3, 0.2, 1)
-roughness = 0.9
-
 [sub_resource type="StandardMaterial3D" id="BookBlueMaterial"]
 albedo_color = Color(0.12, 0.18, 0.4, 1)
 roughness = 0.9
@@ -199,19 +190,9 @@ albedo_color = Color(0.85, 0.12, 0.1, 1)
 metallic = 0.5
 roughness = 0.3
 
-[sub_resource type="StandardMaterial3D" id="ToyCarBlueMaterial"]
-albedo_color = Color(0.15, 0.35, 0.8, 1)
-metallic = 0.5
-roughness = 0.3
-
 [sub_resource type="StandardMaterial3D" id="ClockFaceMaterial"]
 albedo_color = Color(0.95, 0.93, 0.86, 1)
 roughness = 0.5
-
-[sub_resource type="StandardMaterial3D" id="ViseMaterial"]
-albedo_color = Color(0.16, 0.28, 0.45, 1)
-metallic = 0.5
-roughness = 0.45
 
 [sub_resource type="StandardMaterial3D" id="HandleRedMaterial"]
 albedo_color = Color(0.8, 0.12, 0.08, 1)
@@ -237,11 +218,11 @@ disable_fog = true
 
 [sub_resource type="PlaneMesh" id="FloorMesh"]
 material = ExtResource("mat_floor_concrete")
-size = Vector2(40, 40)
+size = Vector2(48.505, 84.01)
 
 [sub_resource type="PlaneMesh" id="CeilingMesh"]
 material = ExtResource("mat_wood_paneling")
-size = Vector2(21, 33)
+size = Vector2(21, 46)
 
 [sub_resource type="BoxMesh" id="BeamMesh"]
 material = ExtResource("mat_wood_workbench")
@@ -261,7 +242,7 @@ size = Vector3(26, 1.1, 0.34)
 
 [sub_resource type="BoxMesh" id="WainscotSideMesh"]
 material = ExtResource("mat_wood_paneling")
-size = Vector3(0.34, 1.1, 32.4)
+size = Vector3(0.34, 1.1, 38.01355)
 
 [sub_resource type="BoxMesh" id="WainscotCapBackMesh"]
 material = ExtResource("mat_wood_workbench")
@@ -269,7 +250,7 @@ size = Vector3(26, 0.05, 0.4)
 
 [sub_resource type="BoxMesh" id="WainscotCapSideMesh"]
 material = ExtResource("mat_wood_workbench")
-size = Vector3(0.4, 0.05, 32.4)
+size = Vector3(0.4, 0.05, 38.01355)
 
 [sub_resource type="BoxMesh" id="ToolboxMesh"]
 material = SubResource("ToolboxMaterial")
@@ -279,17 +260,9 @@ size = Vector3(1.4, 1, 0.6)
 material = SubResource("DrawerMaterial")
 size = Vector3(1.2, 0.025, 0.02)
 
-[sub_resource type="BoxMesh" id="BenchTopMesh"]
-material = ExtResource("mat_wood_workbench")
-size = Vector3(0.7, 0.08, 2.6)
-
-[sub_resource type="BoxMesh" id="BenchLegMesh"]
-material = SubResource("DarkMetalMaterial")
-size = Vector3(0.06, 0.9, 0.06)
-
 [sub_resource type="BoxMesh" id="PegboardMesh"]
 material = ExtResource("mat_pegboard")
-size = Vector3(0.04, 2.432959, 2.519128)
+size = Vector3(1.4, 1.3, 0.03)
 
 [sub_resource type="CylinderMesh" id="PlatformMesh"]
 material = ExtResource("mat_wood_workbench")
@@ -305,21 +278,13 @@ outer_radius = 3.14
 rings = 96
 ring_segments = 6
 
-[sub_resource type="BoxMesh" id="TableTopMesh"]
-material = ExtResource("mat_wood_workbench")
-size = Vector3(11, 0.08, 1.4)
-
-[sub_resource type="BoxMesh" id="TableLegMesh"]
-material = ExtResource("mat_wood_workbench")
-size = Vector3(0.08, 0.95, 0.08)
-
 [sub_resource type="QuadMesh" id="CanvasFrameMesh"]
 material = ExtResource("mat_wood_workbench")
-size = Vector2(8.9, 2.8)
+size = Vector2(9.24, 4.24)
 
 [sub_resource type="QuadMesh" id="CanvasMesh"]
 material = SubResource("CanvasMaterial")
-size = Vector2(8.5, 2.4)
+size = Vector2(9, 4)
 
 [sub_resource type="SphereMesh" id="GarlandBulbMeshYellow"]
 material = SubResource("GarlandYellowMaterial")
@@ -344,13 +309,6 @@ rings = 4
 
 [sub_resource type="SphereMesh" id="GarlandBulbMeshBlue"]
 material = SubResource("GarlandBlueMaterial")
-radius = 0.045
-height = 0.09
-radial_segments = 8
-rings = 4
-
-[sub_resource type="SphereMesh" id="GarlandBulbMeshWarm"]
-material = SubResource("GarlandWarmMaterial")
 radius = 0.045
 height = 0.09
 radial_segments = 8
@@ -566,7 +524,7 @@ size = Vector3(0.04, 2.6, 0.04)
 
 [sub_resource type="BoxMesh" id="RackBoardMesh"]
 material = ExtResource("mat_wood_workbench")
-size = Vector3(0.42, 0.03, 1.6)
+size = Vector3(0.42, 0.03, 1.2)
 
 [sub_resource type="CylinderMesh" id="JarMesh"]
 material = SubResource("JarGlassMaterial")
@@ -682,53 +640,34 @@ rings = 1
 
 [sub_resource type="TorusMesh" id="CoilMesh"]
 material = SubResource("HandleRedMaterial")
-inner_radius = 0.12
-outer_radius = 0.17
+inner_radius = 0.1
+outer_radius = 0.14
 rings = 24
 ring_segments = 8
 
 [sub_resource type="BoxMesh" id="SawBladeMesh"]
 material = SubResource("ChromeMaterial")
-size = Vector3(0.008, 0.12, 0.5)
+size = Vector3(0.008, 0.12, 0.42)
 
-[sub_resource type="BoxMesh" id="ViseMesh"]
-material = SubResource("ViseMaterial")
-size = Vector3(0.26, 0.16, 0.18)
-
-[sub_resource type="BoxMesh" id="ViseJawMesh"]
-material = SubResource("DarkMetalMaterial")
-size = Vector3(0.04, 0.12, 0.2)
-
-[sub_resource type="CylinderMesh" id="LampBaseMesh"]
-material = SubResource("ShadeGreenMaterial")
-top_radius = 0.08
-bottom_radius = 0.09
-height = 0.03
+[sub_resource type="CylinderMesh" id="TrophyCupMesh"]
+material = SubResource("GoldMaterial")
+top_radius = 0.09
+bottom_radius = 0.04
+height = 0.16
 radial_segments = 12
 rings = 1
 
-[sub_resource type="CylinderMesh" id="LampArmMesh"]
-material = SubResource("DarkMetalMaterial")
-top_radius = 0.012
-bottom_radius = 0.012
-height = 1
-radial_segments = 6
+[sub_resource type="CylinderMesh" id="TrophyStemMesh"]
+material = SubResource("GoldMaterial")
+top_radius = 0.015
+bottom_radius = 0.015
+height = 0.1
+radial_segments = 8
 rings = 1
 
-[sub_resource type="CylinderMesh" id="LampShadeMesh"]
-material = SubResource("ShadeGreenMaterial")
-top_radius = 0.04
-bottom_radius = 0.13
-height = 0.16
-radial_segments = 16
-rings = 1
-
-[sub_resource type="SphereMesh" id="BulbMesh"]
-material = SubResource("BulbWarmMaterial")
-radius = 0.045
-height = 0.09
-radial_segments = 10
-rings = 5
+[sub_resource type="BoxMesh" id="TrophyBaseMesh"]
+material = SubResource("WoodHandleMaterial")
+size = Vector3(0.12, 0.06, 0.12)
 
 [sub_resource type="CylinderMesh" id="CordMesh"]
 material = SubResource("WireMaterial")
@@ -753,53 +692,9 @@ height = 0.15
 radial_segments = 12
 rings = 6
 
-[sub_resource type="BoxMesh" id="WallShelfMesh"]
-material = ExtResource("mat_wood_workbench")
-size = Vector3(0.32, 0.04, 7.8)
-
-[sub_resource type="BoxMesh" id="BracketMesh"]
-material = SubResource("DarkMetalMaterial")
-size = Vector3(0.28, 0.2, 0.03)
-
-[sub_resource type="BoxMesh" id="BookMesh"]
-material = SubResource("BookRedMaterial")
-size = Vector3(0.18, 0.26, 0.05)
-
-[sub_resource type="BoxMesh" id="BookGreenMesh"]
-material = SubResource("BookGreenMaterial")
-size = Vector3(0.18, 0.24, 0.06)
-
-[sub_resource type="BoxMesh" id="BookBlueMesh"]
-material = SubResource("BookBlueMaterial")
-size = Vector3(0.18, 0.28, 0.045)
-
-[sub_resource type="CylinderMesh" id="TrophyCupMesh"]
-material = SubResource("GoldMaterial")
-top_radius = 0.09
-bottom_radius = 0.04
-height = 0.16
-radial_segments = 12
-rings = 1
-
-[sub_resource type="CylinderMesh" id="TrophyStemMesh"]
-material = SubResource("GoldMaterial")
-top_radius = 0.015
-bottom_radius = 0.015
-height = 0.1
-radial_segments = 8
-rings = 1
-
-[sub_resource type="BoxMesh" id="TrophyBaseMesh"]
-material = SubResource("WoodHandleMaterial")
-size = Vector3(0.12, 0.06, 0.12)
-
-[sub_resource type="BoxMesh" id="ToyCarMesh"]
-material = SubResource("ToyCarMaterial")
-size = Vector3(0.11, 0.06, 0.24)
-
-[sub_resource type="BoxMesh" id="ToyCarBlueMesh"]
-material = SubResource("ToyCarBlueMaterial")
-size = Vector3(0.11, 0.06, 0.24)
+[sub_resource type="QuadMesh" id="PosterMapMesh"]
+material = ExtResource("mat_poster_map")
+size = Vector2(1, 0.71)
 
 [sub_resource type="BoxMesh" id="MagazineMesh"]
 material = SubResource("BookBlueMaterial")
@@ -809,9 +704,13 @@ size = Vector3(0.3, 0.012, 0.22)
 material = SubResource("BookRedMaterial")
 size = Vector3(0.3, 0.012, 0.22)
 
+[sub_resource type="BoxMesh" id="ToyCarMesh"]
+material = SubResource("ToyCarMaterial")
+size = Vector3(0.11, 0.06, 0.24)
+
 [sub_resource type="QuadMesh" id="RunnerMesh"]
 material = ExtResource("mat_rug_floor")
-size = Vector2(1.3, 7.5)
+size = Vector2(1.2, 4.4)
 
 [node name="Showroom" type="Node3D" unique_id=614954019]
 
@@ -826,6 +725,15 @@ shadow_enabled = true
 
 [node name="TopLight" type="SpotLight3D" parent="." unique_id=1110849317]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -2.3819354, 5.8, -1.4151063)
+light_color = Color(1, 0.9, 0.76, 1)
+light_energy = 8.0
+shadow_enabled = true
+spot_range = 10.0
+spot_attenuation = 0.6
+spot_angle = 60.992577
+
+[node name="TopLight2" type="SpotLight3D" parent="." unique_id=945272327]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -2.3819354, 5.8, 12.20303)
 light_color = Color(1, 0.9, 0.76, 1)
 light_energy = 8.0
 shadow_enabled = true
@@ -852,7 +760,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, 0)
 mesh = SubResource("FloorMesh")
 
 [node name="Ceiling" type="MeshInstance3D" parent="Room" unique_id=2095641269]
-transform = Transform3D(1, 0, 0, 0, -1, 0, 0, 0, -1, 2.8, 6, 9)
+transform = Transform3D(1, 0, 0, 0, -1, 0, 0, 0, -1, 2.8, 6, 15.5)
 mesh = SubResource("CeilingMesh")
 cast_shadow = 0
 
@@ -891,1619 +799,1150 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 21)
 mesh = SubResource("BeamMesh")
 cast_shadow = 0
 
-[node name="WallBack" type="MeshInstance3D" parent="Room" unique_id=2023010463]
+[node name="Beam8" type="MeshInstance3D" parent="Room" unique_id=2023010463]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 25)
+mesh = SubResource("BeamMesh")
+cast_shadow = 0
+
+[node name="Beam9" type="MeshInstance3D" parent="Room" unique_id=142193978]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 29)
+mesh = SubResource("BeamMesh")
+cast_shadow = 0
+
+[node name="Beam10" type="MeshInstance3D" parent="Room" unique_id=930831466]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 33)
+mesh = SubResource("BeamMesh")
+cast_shadow = 0
+
+[node name="Beam11" type="MeshInstance3D" parent="Room" unique_id=670943332]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 37)
+mesh = SubResource("BeamMesh")
+cast_shadow = 0
+
+[node name="WallBack" type="MeshInstance3D" parent="Room" unique_id=630667174]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.94, -7.2)
 mesh = SubResource("WallBackMesh")
 
-[node name="WallSide" type="MeshInstance3D" parent="Room" unique_id=142193978]
+[node name="WallSide" type="MeshInstance3D" parent="Room" unique_id=2087480733]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 2.94, 6.126526)
 mesh = SubResource("WallSideMesh")
 
-[node name="WainscotBack" type="MeshInstance3D" parent="Room" unique_id=930831466]
+[node name="WainscotBack" type="MeshInstance3D" parent="Room" unique_id=2044562280]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.49, -7.2)
 mesh = SubResource("WainscotBackMesh")
 
-[node name="WainscotSide" type="MeshInstance3D" parent="Room" unique_id=670943332]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 0.49, 9)
+[node name="WainscotSide" type="MeshInstance3D" parent="Room" unique_id=775495697]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 0.49, 6.006775)
 mesh = SubResource("WainscotSideMesh")
 
-[node name="WainscotCapBack" type="MeshInstance3D" parent="Room" unique_id=630667174]
+[node name="WainscotCapBack" type="MeshInstance3D" parent="Room" unique_id=29139447]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.06, -7.2)
 mesh = SubResource("WainscotCapBackMesh")
 
-[node name="WainscotCapSide" type="MeshInstance3D" parent="Room" unique_id=2087480733]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 1.06, 9)
+[node name="WainscotCapSide" type="MeshInstance3D" parent="Room" unique_id=1505662770]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 1.06, 6.006775)
 mesh = SubResource("WainscotCapSideMesh")
 
-[node name="Toolbox" type="MeshInstance3D" parent="Room" unique_id=2044562280]
+[node name="Toolbox" type="MeshInstance3D" parent="Room" unique_id=1129473829]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0.44, -6.65)
 mesh = SubResource("ToolboxMesh")
 
-[node name="Drawer1" type="MeshInstance3D" parent="Room/Toolbox" unique_id=775495697]
+[node name="Drawer1" type="MeshInstance3D" parent="Room/Toolbox" unique_id=358749610]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0.31)
 mesh = SubResource("DrawerMesh")
 
-[node name="Drawer2" type="MeshInstance3D" parent="Room/Toolbox" unique_id=29139447]
+[node name="Drawer2" type="MeshInstance3D" parent="Room/Toolbox" unique_id=949754448]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0.31)
 mesh = SubResource("DrawerMesh")
 
-[node name="Drawer3" type="MeshInstance3D" parent="Room/Toolbox" unique_id=1505662770]
+[node name="Drawer3" type="MeshInstance3D" parent="Room/Toolbox" unique_id=954798083]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0.31)
 mesh = SubResource("DrawerMesh")
 
-[node name="Drawer4" type="MeshInstance3D" parent="Room/Toolbox" unique_id=1129473829]
+[node name="Drawer4" type="MeshInstance3D" parent="Room/Toolbox" unique_id=1050248261]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, 0.31)
 mesh = SubResource("DrawerMesh")
 
-[node name="Bench" type="Node3D" parent="Room" unique_id=358749610]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.6, 0, -2.2)
+[node name="TiresCorner" parent="Room" unique_id=1683104250 instance=ExtResource("tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.797005, -0.06, -6.67676)
 
-[node name="Top" type="MeshInstance3D" parent="Room/Bench" unique_id=949754448]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-mesh = SubResource("BenchTopMesh")
+[node name="Generator" parent="Room" unique_id=404774772 instance=ExtResource("generator")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6.4, -0.06, 2.0242035)
 
-[node name="LegA" type="MeshInstance3D" parent="Room/Bench" unique_id=954798083]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.28, 0.4, -1.2)
-mesh = SubResource("BenchLegMesh")
-
-[node name="LegB" type="MeshInstance3D" parent="Room/Bench" unique_id=1050248261]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.28, 0.4, 1.2)
-mesh = SubResource("BenchLegMesh")
-
-[node name="LegC" type="MeshInstance3D" parent="Room/Bench" unique_id=1683104250]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 0.4, -1.2)
-mesh = SubResource("BenchLegMesh")
-
-[node name="LegD" type="MeshInstance3D" parent="Room/Bench" unique_id=404774772]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 0.4, 1.2)
-mesh = SubResource("BenchLegMesh")
-
-[node name="Pegboard" type="MeshInstance3D" parent="Room/Bench" unique_id=1124836862]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.38, 2.516479, 0.003499)
-mesh = SubResource("PegboardMesh")
-
-[node name="TiresCorner" parent="Room" unique_id=1718219307 instance=ExtResource("tire_stack")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.35, -0.06, -6.35)
-
-[node name="Generator" parent="Room" unique_id=1818486140 instance=ExtResource("generator")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6.4, -0.06, 0.9393046)
-
-[node name="ConeA2" parent="Room" unique_id=1035053595 instance=ExtResource("traffic_cone")]
+[node name="ConeA2" parent="Room" unique_id=1124836862 instance=ExtResource("traffic_cone")]
 transform = Transform3D(1.455, 0, 0, 0, 1.455, 0, 0, 0, 1.455, 6.8, -0.06, -3.6)
 
-[node name="ConeA3" parent="Room" unique_id=317853710 instance=ExtResource("traffic_cone")]
-transform = Transform3D(1.127631, 0, 0.410424, 0, 1.2, 0, -0.410424, 0, 1.127631, -5.9, -0.06, -0.3)
+[node name="ConeA3" parent="Room" unique_id=1718219307 instance=ExtResource("traffic_cone")]
+transform = Transform3D(1.455, 0, 0, 0, 1.455, 0, 0, 0, 1.455, -6.338674, -0.06, -4.446375)
 
-[node name="Cozy" type="Node3D" parent="." unique_id=265389744]
+[node name="ConeA4" parent="Room" unique_id=1818486140 instance=ExtResource("traffic_cone")]
+transform = Transform3D(1.455, 0, 0, 0, 1.455, 0, 0, 0, 1.455, -6.430298, -0.06, -5.270805)
 
-[node name="Sofa" type="Node3D" parent="Cozy" unique_id=679710350]
+[node name="Cozy" type="Node3D" parent="." unique_id=1035053595]
+
+[node name="Sofa" type="Node3D" parent="Cozy" unique_id=317853710]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0, -6.58)
 
-[node name="Base" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=651945612]
+[node name="Base" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=265389744]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.29, 0)
 mesh = SubResource("SofaBaseMesh")
 
-[node name="Back" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=162769293]
+[node name="Back" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=679710350]
 transform = Transform3D(1, 0, 0, 0, 0.994522, 0.104528, 0, -0.104528, 0.994522, 0, 0.81, -0.33)
 mesh = SubResource("SofaBackMesh")
 
-[node name="ArmL" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=350358940]
+[node name="ArmL" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=651945612]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.94, 0.39, 0)
 mesh = SubResource("SofaArmMesh")
 
-[node name="ArmR" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=352885781]
+[node name="ArmR" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=162769293]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.94, 0.39, 0)
 mesh = SubResource("SofaArmMesh")
 
-[node name="CushionL" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=1439160743]
+[node name="CushionL" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=350358940]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.42, 0.57, 0.08)
 mesh = SubResource("SofaCushionMesh")
 
-[node name="CushionR" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=1501133855]
+[node name="CushionR" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=352885781]
 transform = Transform3D(0.999657, -0.026177, 0, 0.026177, 0.999657, 0, 0, 0, 1, 0.42, 0.57, 0.08)
 mesh = SubResource("SofaCushionMesh")
 
-[node name="Pillow" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=472194443]
+[node name="Pillow" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=1439160743]
 transform = Transform3D(0.990268, -0.139173, 0, 0.135039, 0.960853, 0.241922, -0.033669, -0.239568, 0.970296, -0.6, 0.82, -0.12)
 mesh = SubResource("SofaPillowMesh")
 
-[node name="Plaid" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=1810265136]
+[node name="Plaid" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=1501133855]
 transform = Transform3D(0.997564, 0.06555, -0.023858, 0, 0.34202, 0.939693, 0.069756, -0.937404, 0.341187, 0.38, 0.9, -0.18)
 mesh = SubResource("PlaidMesh")
 
-[node name="Foot1" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=1290447657]
+[node name="Foot1" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=472194443]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 0.04, -0.38)
 mesh = SubResource("SofaFootMesh")
 
-[node name="Foot2" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=444264710]
+[node name="Foot2" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=1810265136]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 0.04, -0.38)
 mesh = SubResource("SofaFootMesh")
 
-[node name="Foot3" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=17038627]
+[node name="Foot3" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=1290447657]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 0.04, 0.38)
 mesh = SubResource("SofaFootMesh")
 
-[node name="Foot4" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=1271869877]
+[node name="Foot4" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=444264710]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 0.04, 0.38)
 mesh = SubResource("SofaFootMesh")
 
-[node name="Cat" type="Node3D" parent="Cozy/Sofa" unique_id=1786494453]
+[node name="Cat" type="Node3D" parent="Cozy/Sofa" unique_id=17038627]
 transform = Transform3D(0.866025, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866025, 0.36, 0.76, 0.06)
 
-[node name="Body" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=179376939]
+[node name="Body" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=1271869877]
 transform = Transform3D(1.25, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 mesh = SubResource("CatBodyMesh")
 
-[node name="Head" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=165850259]
+[node name="Head" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=1786494453]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 0.02, 0.1)
 mesh = SubResource("CatHeadMesh")
 
-[node name="Chest" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=942649248]
+[node name="Chest" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=179376939]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, -0.04, 0.13)
 mesh = SubResource("CatChestMesh")
 
-[node name="EarL" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=298521182]
+[node name="EarL" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=165850259]
 transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 0.25, 0.11, 0.06)
 mesh = SubResource("CatEarMesh")
 
-[node name="EarR" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=1882074528]
+[node name="EarR" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=942649248]
 transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 0.2, 0.11, 0.15)
 mesh = SubResource("CatEarMesh")
 
-[node name="Tail" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=1701209333]
+[node name="Tail" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=298521182]
 transform = Transform3D(0.34202, 0.939693, 0, 0, 0, -1, -0.939693, 0.34202, 0, 0.02, -0.08, 0.2)
 mesh = SubResource("CatTailMesh")
 
-[node name="WallRug" type="MeshInstance3D" parent="Cozy" unique_id=1777751192]
+[node name="WallRug" type="MeshInstance3D" parent="Cozy" unique_id=1882074528]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, -4.5, 2.4, -7.035)
 mesh = SubResource("WallRugMesh")
 cast_shadow = 0
 
-[node name="FloorRug" type="MeshInstance3D" parent="Cozy" unique_id=372317761]
+[node name="FloorRug" type="MeshInstance3D" parent="Cozy" unique_id=1701209333]
 transform = Transform3D(0.997564, -0.069756, 0, 0, 0, 1, -0.069756, -0.997564, 0, -4.4, -0.052, -5.2)
 mesh = SubResource("FloorRugMesh")
 cast_shadow = 0
 
-[node name="Window" type="Node3D" parent="Cozy" unique_id=858382477]
+[node name="Window" type="Node3D" parent="Cozy" unique_id=1777751192]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 2.45, -7.04)
 
-[node name="View" type="MeshInstance3D" parent="Cozy/Window" unique_id=1136491373]
+[node name="View" type="MeshInstance3D" parent="Cozy/Window" unique_id=372317761]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.005)
 mesh = SubResource("WindowViewMesh")
 cast_shadow = 0
 
-[node name="FrameTop" type="MeshInstance3D" parent="Cozy/Window" unique_id=303138623]
+[node name="FrameTop" type="MeshInstance3D" parent="Cozy/Window" unique_id=858382477]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0.05)
 mesh = SubResource("WindowFrameHMesh")
 
-[node name="FrameBottom" type="MeshInstance3D" parent="Cozy/Window" unique_id=1006584330]
+[node name="FrameBottom" type="MeshInstance3D" parent="Cozy/Window" unique_id=1136491373]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.6, 0.05)
 mesh = SubResource("WindowFrameHMesh")
 
-[node name="FrameLeft" type="MeshInstance3D" parent="Cozy/Window" unique_id=721578662]
+[node name="FrameLeft" type="MeshInstance3D" parent="Cozy/Window" unique_id=303138623]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 0, 0.05)
 mesh = SubResource("WindowFrameVMesh")
 
-[node name="FrameRight" type="MeshInstance3D" parent="Cozy/Window" unique_id=887334606]
+[node name="FrameRight" type="MeshInstance3D" parent="Cozy/Window" unique_id=1006584330]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 0, 0.05)
 mesh = SubResource("WindowFrameVMesh")
 
-[node name="Mullion" type="MeshInstance3D" parent="Cozy/Window" unique_id=291098209]
+[node name="Mullion" type="MeshInstance3D" parent="Cozy/Window" unique_id=721578662]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.03)
 mesh = SubResource("WindowMullionMesh")
 
-[node name="Sill" type="MeshInstance3D" parent="Cozy/Window" unique_id=576740096]
+[node name="Sill" type="MeshInstance3D" parent="Cozy/Window" unique_id=887334606]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.66, 0.13)
 mesh = SubResource("WindowSillMesh")
 
-[node name="CurtainRod" type="MeshInstance3D" parent="Cozy/Window" unique_id=1721945815]
+[node name="CurtainRod" type="MeshInstance3D" parent="Cozy/Window" unique_id=291098209]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, 0.12)
 mesh = SubResource("CurtainRodMesh")
 
-[node name="CurtainL" type="MeshInstance3D" parent="Cozy/Window" unique_id=176489307]
+[node name="CurtainL" type="MeshInstance3D" parent="Cozy/Window" unique_id=576740096]
 transform = Transform3D(0.999391, 0.034899, 0, -0.034899, 0.999391, 0, 0, 0, 1, -0.86, 0.08, 0.13)
 mesh = SubResource("CurtainMesh")
 
-[node name="CurtainR" type="MeshInstance3D" parent="Cozy/Window" unique_id=2033279797]
+[node name="CurtainR" type="MeshInstance3D" parent="Cozy/Window" unique_id=1721945815]
 transform = Transform3D(0.999391, -0.034899, 0, 0.034899, 0.999391, 0, 0, 0, 1, 0.86, 0.08, 0.13)
 mesh = SubResource("CurtainMesh")
 
-[node name="CactusPot" type="MeshInstance3D" parent="Cozy/Window" unique_id=814008692]
+[node name="CactusPot" type="MeshInstance3D" parent="Cozy/Window" unique_id=176489307]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, -0.565, 0.14)
 mesh = SubResource("SmallPotMesh")
 
-[node name="Cactus" type="MeshInstance3D" parent="Cozy/Window" unique_id=69203578]
+[node name="Cactus" type="MeshInstance3D" parent="Cozy/Window" unique_id=2033279797]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, -0.4, 0.14)
 mesh = SubResource("CactusMesh")
 
-[node name="WindowGlow" type="OmniLight3D" parent="Cozy/Window" unique_id=1487677386]
+[node name="WindowGlow" type="OmniLight3D" parent="Cozy/Window" unique_id=814008692]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.8)
 light_color = Color(1, 0.7, 0.5, 1)
 light_energy = 0.7
 omni_range = 4.0
 
-[node name="Fridge" type="Node3D" parent="Cozy" unique_id=24515726]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.95, 0, -6.72)
+[node name="Fridge" type="Node3D" parent="Cozy" unique_id=69203578]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0, -6.72)
 
-[node name="Body" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=641911418]
+[node name="Body" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=1487677386]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
 mesh = SubResource("FridgeBodyMesh")
 
-[node name="Handle" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=757108381]
+[node name="Handle" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=24515726]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 1.12, 0.33)
 mesh = SubResource("FridgeHandleMesh")
 
-[node name="Badge" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=1777065845]
+[node name="Badge" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=641911418]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0.315)
 mesh = SubResource("FridgeBadgeMesh")
 
-[node name="Seam" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=726165213]
+[node name="Seam" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=757108381]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.28, 0.315)
 mesh = SubResource("FridgeSeamMesh")
 
-[node name="PhotoA" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=304236148]
+[node name="PhotoA" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=1777065845]
 transform = Transform3D(0.994522, -0.104528, 0, 0.104528, 0.994522, 0, 0, 0, 1, -0.15, 1, 0.316)
 mesh = SubResource("PhotoForestMesh")
 cast_shadow = 0
 
-[node name="PhotoB" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=820859080]
+[node name="PhotoB" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=726165213]
 transform = Transform3D(0.996195, 0.087156, 0, -0.087156, 0.996195, 0, 0, 0, 1, 0.06, 0.78, 0.316)
 mesh = SubResource("PhotoSunsetMesh")
 cast_shadow = 0
 
-[node name="PlantPot" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=139957681]
+[node name="PlantPot" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=304236148]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.81, 0.02)
 mesh = SubResource("PotMesh")
 
-[node name="Leaves1" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=400683768]
+[node name="Leaves1" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=820859080]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 2.05, 0.02)
 mesh = SubResource("LeafClusterMesh")
 
-[node name="Leaves2" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=1398280699]
+[node name="Leaves2" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=139957681]
 transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, -0.24, 2.2, -0.05)
 mesh = SubResource("LeafClusterMesh")
 
-[node name="Leaves3" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=308435464]
+[node name="Leaves3" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=400683768]
 transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 2.18, 0.08)
 mesh = SubResource("LeafClusterMesh")
 
-[node name="Leaves4" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=661161259]
+[node name="Leaves4" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=1398280699]
 transform = Transform3D(0.6, 0, 0, 0, 0.6, 0, 0, 0, 0.6, -0.1, 2.36, 0)
 mesh = SubResource("LeafClusterMesh")
 
-[node name="Clock" type="Node3D" parent="Cozy" unique_id=767906213]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.95, 3.15, -7.02)
+[node name="Clock" type="Node3D" parent="Cozy" unique_id=308435464]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 3.15, -7.02)
 
-[node name="Rim" type="MeshInstance3D" parent="Cozy/Clock" unique_id=1206385406]
+[node name="Rim" type="MeshInstance3D" parent="Cozy/Clock" unique_id=661161259]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
 mesh = SubResource("ClockRimMesh")
 
-[node name="Face" type="MeshInstance3D" parent="Cozy/Clock" unique_id=399038263]
+[node name="Face" type="MeshInstance3D" parent="Cozy/Clock" unique_id=767906213]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.012)
 mesh = SubResource("ClockMesh")
 
-[node name="HourHand" type="MeshInstance3D" parent="Cozy/Clock" unique_id=74180385]
+[node name="HourHand" type="MeshInstance3D" parent="Cozy/Clock" unique_id=1206385406]
 transform = Transform3D(0.819152, 0.401504, 0, -0.573576, 0.573406, 0, 0, 0, 1, 0.03, 0.05, 0.042)
 mesh = SubResource("ClockHandMesh")
 
-[node name="MinuteHand" type="MeshInstance3D" parent="Cozy/Clock" unique_id=2031162608]
+[node name="MinuteHand" type="MeshInstance3D" parent="Cozy/Clock" unique_id=399038263]
 transform = Transform3D(0.5, -0.866025, 0, 0.866025, 0.5, 0, 0, 0, 1, -0.05, 0.03, 0.044)
 mesh = SubResource("ClockHandMesh")
 
-[node name="Radio" type="Node3D" parent="Cozy" unique_id=146110293]
+[node name="Radio" type="Node3D" parent="Cozy" unique_id=74180385]
 transform = Transform3D(0.990268, 0, -0.139173, 0, 1, 0, 0.139173, 0, 0.990268, -2.2, 0.94, -6.68)
 
-[node name="Body" type="MeshInstance3D" parent="Cozy/Radio" unique_id=876945594]
+[node name="Body" type="MeshInstance3D" parent="Cozy/Radio" unique_id=2031162608]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0)
 mesh = SubResource("RadioBodyMesh")
 
-[node name="Front" type="MeshInstance3D" parent="Cozy/Radio" unique_id=1491826125]
+[node name="Front" type="MeshInstance3D" parent="Cozy/Radio" unique_id=146110293]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0.121)
 mesh = SubResource("RadioFrontMesh")
 cast_shadow = 0
 
-[node name="Mug" type="MeshInstance3D" parent="Cozy/Radio" unique_id=1208694012]
+[node name="Mug" type="MeshInstance3D" parent="Cozy/Radio" unique_id=876945594]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, 0.05, 0.05)
 mesh = SubResource("MugMesh")
 
-[node name="Calendar" type="MeshInstance3D" parent="Cozy" unique_id=1216371187]
-transform = Transform3D(0.999657, -0.026177, 0, 0.026177, 0.999657, 0, 0, 0, 1, -2.05, 2.15, -7.035)
+[node name="Calendar" type="MeshInstance3D" parent="Cozy" unique_id=1491826125]
+transform = Transform3D(0.999657, -0.026177, 0, 0.026177, 0.999657, 0, 0, 0, 1, -1.05, 2.3, -7.035)
 mesh = SubResource("CalendarMesh")
 cast_shadow = 0
 
-[node name="LicensePlate" type="MeshInstance3D" parent="Cozy" unique_id=325231094]
-transform = Transform3D(0.99863, 0.052336, 0, -0.052336, 0.99863, 0, 0, 0, 1, -2.55, 3.05, -7.03)
+[node name="LicensePlate" type="MeshInstance3D" parent="Cozy" unique_id=1208694012]
+transform = Transform3D(0.99863, 0.052336, 0, -0.052336, 0.99863, 0, 0, 0, 1, -2.4, 3.1, -7.03)
 mesh = SubResource("PlateMesh")
 cast_shadow = 0
 
-[node name="Shelf" type="Node3D" parent="Cozy" unique_id=563648632]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.82, 0, -4.8)
+[node name="Shelf" type="Node3D" parent="Cozy" unique_id=1216371187]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.98, 0, -6.82)
 
-[node name="Post1" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1535750375]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.19, 1.24, -0.78)
+[node name="Post1" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=325231094]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.19, 1.24, -0.58)
 mesh = SubResource("RackPostMesh")
 
-[node name="Post2" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=383667465]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.19, 1.24, -0.78)
+[node name="Post2" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=563648632]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.19, 1.24, -0.58)
 mesh = SubResource("RackPostMesh")
 
-[node name="Post3" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1320396731]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.19, 1.24, 0.78)
+[node name="Post3" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1535750375]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.19, 1.24, 0.58)
 mesh = SubResource("RackPostMesh")
 
-[node name="Post4" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1088549088]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.19, 1.24, 0.78)
+[node name="Post4" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=383667465]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.19, 1.24, 0.58)
 mesh = SubResource("RackPostMesh")
 
-[node name="Board1" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=295649968]
+[node name="Board1" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1320396731]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
 mesh = SubResource("RackBoardMesh")
 
-[node name="Board2" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1850044695]
+[node name="Board2" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1088549088]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
 mesh = SubResource("RackBoardMesh")
 
-[node name="Board3" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=95541049]
+[node name="Board3" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=295649968]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
 mesh = SubResource("RackBoardMesh")
 
-[node name="Board4" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1991995211]
+[node name="Board4" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1850044695]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 mesh = SubResource("RackBoardMesh")
 
-[node name="PaintA" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=610122360]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 0.37, -0.55)
+[node name="PaintA" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=95541049]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 0.37, -0.42)
 mesh = SubResource("PaintCanMesh")
 
-[node name="PaintABand" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1360817558]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 0.37, -0.55)
+[node name="PaintABand" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1991995211]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 0.37, -0.42)
 mesh = SubResource("PaintBandMesh")
 
-[node name="PaintB" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1072330716]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.04, 0.37, -0.3)
+[node name="PaintB" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=610122360]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.04, 0.37, -0.18)
 mesh = SubResource("PaintCanMesh")
 
-[node name="BoxLow" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=2064577033]
-transform = Transform3D(0.994522, 0, 0.104528, 0, 1, 0, -0.104528, 0, 0.994522, 0, 0.395, 0.35)
+[node name="BoxLow" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1360817558]
+transform = Transform3D(0.994522, 0, 0.104528, 0, 1, 0, -0.104528, 0, 0.994522, 0, 0.395, 0.3)
 mesh = SubResource("BoxSmallMesh")
 
-[node name="Jar1" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=561701704]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.075041, 1.065, -0.66)
+[node name="Jar1" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1710819662]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.039362, 1.065, -0.48)
 mesh = SubResource("JarMesh")
 
-[node name="Jar1Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1345560784]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.075041, 1.175, -0.66)
+[node name="Jar1Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=220765567]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.039362, 1.175, -0.48)
 mesh = SubResource("JarLidMesh")
 
-[node name="Jar2" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1095100702]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.097497, 1.065, -0.44)
-mesh = SubResource("JarMesh")
-
-[node name="Jar2Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1507390519]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.097497, 1.175, -0.44)
-mesh = SubResource("JarLidMesh")
-
-[node name="Jar3" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1369470537]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.088145, 1.065, -0.22)
+[node name="Jar2" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=749042744]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.010829, 1.065, -0.288)
 mesh = SubResource("JarTomatoMesh")
 
-[node name="Jar3Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=13284132]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.088145, 1.175, -0.22)
+[node name="Jar2Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1095100702]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.010829, 1.175, -0.288)
 mesh = SubResource("JarLidMesh")
 
-[node name="Jar4" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=2015969302]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03535, 1.065, 0)
+[node name="Jar3" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1441419545]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.063673, 1.065, -0.096)
 mesh = SubResource("JarMesh")
 
-[node name="Jar4Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1679272270]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03535, 1.175, 0)
+[node name="Jar3Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1369470537]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.063673, 1.175, -0.096)
 mesh = SubResource("JarLidMesh")
 
-[node name="Jar5" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=213232133]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.029936, 1.065, 0.22)
+[node name="Jar4" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1130346911]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.019816, 1.065, 0.096)
 mesh = SubResource("JarTomatoMesh")
 
-[node name="Jar5Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1426425510]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.029936, 1.175, 0.22)
+[node name="Jar4Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=2015969302]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.019816, 1.175, 0.096)
 mesh = SubResource("JarLidMesh")
 
-[node name="Jar6" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=61632905]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.041512, 1.065, 0.44)
+[node name="Jar5" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=179487131]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.073278, 1.065, 0.288)
 mesh = SubResource("JarMesh")
 
-[node name="Jar6Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=673523775]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.041512, 1.175, 0.44)
+[node name="Jar5Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=213232133]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.073278, 1.175, 0.288)
 mesh = SubResource("JarLidMesh")
 
-[node name="Jar7" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1419221858]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.059736, 1.065, 0.66)
+[node name="Jar6" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1307230481]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.059149, 1.065, 0.48)
 mesh = SubResource("JarMesh")
 
-[node name="Jar7Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1946052652]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.059736, 1.175, 0.66)
+[node name="Jar6Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=61632905]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.059149, 1.175, 0.48)
 mesh = SubResource("JarLidMesh")
 
-[node name="Jar8" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=246971245]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.091205, 1.73, -0.66)
+[node name="Jar7" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1550375496]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.017077, 1.73, -0.48)
 mesh = SubResource("JarJamMesh")
 
-[node name="Jar8Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=2054768233]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.091205, 1.805, -0.66)
+[node name="Jar7Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1419221858]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.017077, 1.805, -0.48)
 mesh = SubResource("JarLidSmallMesh")
 
-[node name="Jar9" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1477284694]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.081232, 1.73, -0.471429)
+[node name="Jar8" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1729780806]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.088185, 1.73, -0.32)
 mesh = SubResource("JarJamMesh")
 
-[node name="Jar9Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=232146342]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.081232, 1.805, -0.471429)
+[node name="Jar8Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=246971245]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.088185, 1.805, -0.32)
 mesh = SubResource("JarLidSmallMesh")
 
-[node name="Jar10" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=311168837]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.046135, 1.765, -0.282857)
+[node name="Jar9" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=470840721]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.09426, 1.765, -0.16)
 mesh = SubResource("JarMesh")
 
-[node name="Jar10Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=2021928820]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.046135, 1.875, -0.282857)
+[node name="Jar9Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1477284694]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.09426, 1.875, -0.16)
 mesh = SubResource("JarLidMesh")
 
-[node name="Jar11" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=460619761]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.068466, 1.73, -0.094286)
+[node name="Jar10" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=2080868606]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.007587, 1.73, 0)
 mesh = SubResource("JarJamMesh")
 
-[node name="Jar11Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1727663931]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.068466, 1.805, -0.094286)
+[node name="Jar10Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=311168837]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.007587, 1.805, 0)
 mesh = SubResource("JarLidSmallMesh")
 
-[node name="Jar12" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=2090784676]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.038768, 1.765, 0.094286)
+[node name="Jar11" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1076159723]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.092425, 1.765, 0.16)
 mesh = SubResource("JarTomatoMesh")
 
-[node name="Jar12Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1117594588]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.038768, 1.875, 0.094286)
+[node name="Jar11Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=460619761]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.092425, 1.875, 0.16)
 mesh = SubResource("JarLidMesh")
 
-[node name="Jar13" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=616172206]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.063138, 1.73, 0.282857)
+[node name="Jar12" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=773679302]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.075982, 1.73, 0.32)
 mesh = SubResource("JarJamMesh")
 
-[node name="Jar13Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=57682152]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.063138, 1.805, 0.282857)
+[node name="Jar12Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=2090784676]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.075982, 1.805, 0.32)
 mesh = SubResource("JarLidSmallMesh")
 
-[node name="Jar14" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=595608627]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.062801, 1.73, 0.471429)
+[node name="Jar13" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1522410291]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.041892, 1.73, 0.48)
 mesh = SubResource("JarJamMesh")
 
-[node name="Jar14Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1866575959]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.062801, 1.805, 0.471429)
+[node name="Jar13Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=616172206]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.041892, 1.805, 0.48)
 mesh = SubResource("JarLidSmallMesh")
 
-[node name="Jar15" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=281461607]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.086309, 1.73, 0.66)
-mesh = SubResource("JarJamMesh")
-
-[node name="Jar15Lid" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1151142838]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.086309, 1.805, 0.66)
-mesh = SubResource("JarLidSmallMesh")
-
-[node name="BoxTopA" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=993233996]
-transform = Transform3D(0.997564, 0, -0.069756, 0, 1, 0, 0.069756, 0, 0.997564, 0, 2.555, -0.35)
+[node name="BoxTopA" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=57682152]
+transform = Transform3D(0.997564, 0, -0.069756, 0, 1, 0, 0.069756, 0, 0.997564, 0, 2.555, -0.28)
 mesh = SubResource("BoxBigMesh")
 
-[node name="BoxTopB" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1001984553]
-transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 0, 2.495, 0.3)
+[node name="BoxTopB" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1491777188]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 0, 2.495, 0.32)
 mesh = SubResource("BoxSmallMesh")
 
-[node name="BoxStack" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=562510234]
-transform = Transform3D(0.970296, 0, 0.241922, 0, 1, 0, -0.241922, 0, 0.970296, 0, 2.875, -0.3)
+[node name="BoxStack" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=1992820147]
+transform = Transform3D(0.970296, 0, 0.241922, 0, 1, 0, -0.241922, 0, 0.970296, 0, 2.875, -0.25)
 mesh = SubResource("BoxSmallMesh")
 
-[node name="PosterRally" type="MeshInstance3D" parent="Cozy" unique_id=2096043839]
-transform = Transform3D(0, 0, 1, -0.026177, 0.999657, 0, -0.999657, -0.026177, 0, -7.035, 2.5, 0.45)
+[node name="PosterRally" type="MeshInstance3D" parent="Cozy" unique_id=595608627]
+transform = Transform3D(0.999657, 0.026177, 0, -0.026177, 0.999657, 0, 0, 0, 1, -6.45, 2.5, -7.035)
 mesh = SubResource("PosterRallyMesh")
 cast_shadow = 0
 
-[node name="PosterMap" type="MeshInstance3D" parent="Cozy" unique_id=207382621]
-transform = Transform3D(0, 0, 1, 0.017452, 0.999848, 0, -0.999848, 0.017452, 0, -7.035, 2.65, 1.85)
-mesh = SubResource("PosterMapMesh")
-cast_shadow = 0
+[node name="Pegboard" type="Node3D" parent="Cozy" unique_id=1866575959]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0, -7.03)
 
-[node name="PegTools" type="Node3D" parent="Room/Bench" unique_id=1286637220]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.34, 0, 0)
+[node name="Board" type="MeshInstance3D" parent="Cozy/Pegboard" unique_id=1912468794]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.15, 0)
+mesh = SubResource("PegboardMesh")
 
-[node name="Wrench1" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1271281249]
-transform = Transform3D(1, 0, 0, 0, 0.34, 0, 0, 0, 1, 0, 2.78, -1)
+[node name="PegTools" type="Node3D" parent="Cozy/Pegboard" unique_id=1981182266]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 0, 0.03)
+
+[node name="Wrench1" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=281461607]
+transform = Transform3D(1, 0, 0, 0, 0.32, 0, 0, 0, 1, 0, 2.5, -0.6)
 mesh = SubResource("WrenchMesh")
 
-[node name="Wrench2" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1470212901]
-transform = Transform3D(1, 0, 0, 0, 0.305, 0, 0, 0, 1, 0, 2.7975, -0.91)
+[node name="Wrench2" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=1151142838]
+transform = Transform3D(1, 0, 0, 0, 0.29, 0, 0, 0, 1, 0, 2.515, -0.525)
 mesh = SubResource("WrenchMesh")
 
-[node name="Wrench3" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=847745917]
-transform = Transform3D(1, 0, 0, 0, 0.27, 0, 0, 0, 1, 0, 2.815, -0.82)
+[node name="Wrench3" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=993233996]
+transform = Transform3D(1, 0, 0, 0, 0.26, 0, 0, 0, 1, 0, 2.53, -0.45)
 mesh = SubResource("WrenchMesh")
 
-[node name="Wrench4" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=355952251]
-transform = Transform3D(1, 0, 0, 0, 0.235, 0, 0, 0, 1, 0, 2.8325, -0.73)
+[node name="Wrench4" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=1001984553]
+transform = Transform3D(1, 0, 0, 0, 0.23, 0, 0, 0, 1, 0, 2.545, -0.375)
 mesh = SubResource("WrenchMesh")
 
-[node name="Wrench5" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1669757377]
-transform = Transform3D(1, 0, 0, 0, 0.2, 0, 0, 0, 1, 0, 2.85, -0.64)
+[node name="Wrench5" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=562510234]
+transform = Transform3D(1, 0, 0, 0, 0.2, 0, 0, 0, 1, 0, 2.56, -0.3)
 mesh = SubResource("WrenchMesh")
 
-[node name="Wrench6" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1604152344]
-transform = Transform3D(1, 0, 0, 0, 0.165, 0, 0, 0, 1, 0, 2.8675, -0.55)
+[node name="Wrench6" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=2096043839]
+transform = Transform3D(1, 0, 0, 0, 0.17, 0, 0, 0, 1, 0, 2.575, -0.225)
 mesh = SubResource("WrenchMesh")
 
-[node name="HammerHandle" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=841963198]
-transform = Transform3D(1, 0, 0, 0, 0.32, 0, 0, 0, 1, 0, 2.75, -0.2)
+[node name="HammerHandle" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=207382621]
+transform = Transform3D(1, 0, 0, 0, 0.32, 0, 0, 0, 1, 0, 2.4, -0.1)
 mesh = SubResource("HandleMesh")
 
-[node name="HammerHead" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=417122274]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.93, -0.2)
+[node name="HammerHead" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=1286637220]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.58, -0.1)
 mesh = SubResource("HammerHeadMesh")
 
-[node name="Screwdriver1" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1004324879]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0.15)
+[node name="Screwdriver1" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=1271281249]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0.1)
 mesh = SubResource("ScrewdriverRedMesh")
 
-[node name="Screwdriver1Shaft" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=294392875]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.78, 0.15)
+[node name="Screwdriver1Shaft" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=1470212901]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.48, 0.1)
 mesh = SubResource("ShaftMesh")
 
-[node name="Screwdriver2" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1436717028]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0.23)
+[node name="Screwdriver2" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=847745917]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0.18)
 mesh = SubResource("ScrewdriverYellowMesh")
 
-[node name="Screwdriver2Shaft" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=96045319]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.78, 0.23)
+[node name="Screwdriver2Shaft" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=355952251]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.48, 0.18)
 mesh = SubResource("ShaftMesh")
 
-[node name="Screwdriver3" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=813621872]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0.31)
+[node name="Screwdriver3" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=1669757377]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0.26)
 mesh = SubResource("ScrewdriverRedMesh")
 
-[node name="Screwdriver3Shaft" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=217300672]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.78, 0.31)
+[node name="Screwdriver3Shaft" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=1604152344]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.48, 0.26)
 mesh = SubResource("ShaftMesh")
 
-[node name="Screwdriver4" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1536558462]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0.39)
+[node name="Screwdriver4" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=841963198]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0.34)
 mesh = SubResource("ScrewdriverYellowMesh")
 
-[node name="Screwdriver4Shaft" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=642531161]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.78, 0.39)
+[node name="Screwdriver4Shaft" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=417122274]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.48, 0.34)
 mesh = SubResource("ShaftMesh")
 
-[node name="Screwdriver5" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1852169619]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0.47)
+[node name="Screwdriver5" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=1004324879]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0.42)
 mesh = SubResource("ScrewdriverRedMesh")
 
-[node name="Screwdriver5Shaft" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1095770516]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.78, 0.47)
+[node name="Screwdriver5Shaft" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=294392875]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.48, 0.42)
 mesh = SubResource("ShaftMesh")
 
-[node name="Coil" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=658297907]
-transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 2.1, 0.75)
+[node name="Coil" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=1436717028]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 1.82, 0.42)
 mesh = SubResource("CoilMesh")
 
-[node name="Saw" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1194571415]
-transform = Transform3D(1, 0, 0, 0, 0.990268, -0.139173, 0, 0.139173, 0.990268, 0, 2.15, -0.55)
+[node name="Saw" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=96045319]
+transform = Transform3D(1, 0, 0, 0, 0.994522, -0.104528, 0, 0.104528, 0.994522, 0, 1.82, -0.3)
 mesh = SubResource("SawBladeMesh")
 
-[node name="SawHandle" type="MeshInstance3D" parent="Room/Bench/PegTools" unique_id=1199807566]
-transform = Transform3D(1.6, 0, 0, 0, 0, -1.6, 0, 0.12, 0, 0, 2.18, -0.26)
+[node name="SawHandle" type="MeshInstance3D" parent="Cozy/Pegboard/PegTools" unique_id=813621872]
+transform = Transform3D(1.6, 0, 0, 0, 0, -1.6, 0, 0.12, 0, 0, 1.84, -0.06)
 mesh = SubResource("HandleMesh")
 
-[node name="Vise" type="MeshInstance3D" parent="Room/Bench" unique_id=1852730297]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 1.02, 0.85)
-mesh = SubResource("ViseMesh")
+[node name="Trophy" type="Node3D" parent="Cozy" unique_id=217300672]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.85, 0.94, -6.62)
 
-[node name="ViseJaw" type="MeshInstance3D" parent="Room/Bench" unique_id=551817105]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 1.06, 0.85)
-mesh = SubResource("ViseJawMesh")
+[node name="Base" type="MeshInstance3D" parent="Cozy/Trophy" unique_id=1536558462]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("TrophyBaseMesh")
 
-[node name="BoltJar" type="MeshInstance3D" parent="Room/Bench" unique_id=1688511115]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 1.04, 0.2)
-mesh = SubResource("JarMesh")
+[node name="Stem" type="MeshInstance3D" parent="Cozy/Trophy" unique_id=642531161]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
+mesh = SubResource("TrophyStemMesh")
 
-[node name="BoltJarLid" type="MeshInstance3D" parent="Room/Bench" unique_id=1250546058]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 1.15, 0.2)
-mesh = SubResource("JarLidMesh")
+[node name="Cup" type="MeshInstance3D" parent="Cozy/Trophy" unique_id=1852169619]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24, 0)
+mesh = SubResource("TrophyCupMesh")
 
-[node name="DeskLamp" type="Node3D" parent="Room/Bench" unique_id=810465314]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.94, -0.85)
+[node name="Pendant1" type="Node3D" parent="Cozy" unique_id=1095770516]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 3.8, -6.2)
 
-[node name="Base" type="MeshInstance3D" parent="Room/Bench/DeskLamp" unique_id=899564040]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
-mesh = SubResource("LampBaseMesh")
-
-[node name="ArmLow" type="MeshInstance3D" parent="Room/Bench/DeskLamp" unique_id=692940385]
-transform = Transform3D(0.939693, 0.153909, 0, -0.34202, 0.422862, 0, 0, 0, 1, 0.05, 0.22, 0)
-mesh = SubResource("LampArmMesh")
-
-[node name="ArmHigh" type="MeshInstance3D" parent="Room/Bench/DeskLamp" unique_id=535523491]
-transform = Transform3D(0.34202, 0.328892, 0, -0.939693, 0.119707, 0, 0, 0, 1, 0.2, 0.47, 0)
-mesh = SubResource("LampArmMesh")
-
-[node name="Shade" type="MeshInstance3D" parent="Room/Bench/DeskLamp" unique_id=693991609]
-transform = Transform3D(0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 0, 0, 1, 0.34, 0.47, 0)
-mesh = SubResource("LampShadeMesh")
-
-[node name="Bulb" type="MeshInstance3D" parent="Room/Bench/DeskLamp" unique_id=1093535591]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.37, 0.43, 0)
-mesh = SubResource("BulbMesh")
+[node name="Cord" type="MeshInstance3D" parent="Cozy/Pendant1" unique_id=658297907]
+transform = Transform3D(1, 0, 0, 0, 2.07, 0, 0, 0, 1, 0, 1.165, 0)
+mesh = SubResource("CordMesh")
 cast_shadow = 0
 
-[node name="LampLight" type="SpotLight3D" parent="Room/Bench/DeskLamp" unique_id=664447960]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0.36, 0.44, 0)
-light_color = Color(1, 0.75, 0.45, 1)
-light_energy = 3.0
-spot_range = 2.5
-spot_angle = 50.0
+[node name="Shade" type="MeshInstance3D" parent="Cozy/Pendant1" unique_id=1194571415]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+mesh = SubResource("PendantShadeMesh")
 
-[node name="Pendant1" type="Node3D" parent="Cozy" unique_id=1358765811]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 3.75, -3.6)
+[node name="Bulb" type="MeshInstance3D" parent="Cozy/Pendant1" unique_id=1199807566]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)
+mesh = SubResource("PendantBulbMesh")
+cast_shadow = 0
 
-[node name="Cord" type="MeshInstance3D" parent="Cozy/Pendant1" unique_id=272129886]
+[node name="Light" type="OmniLight3D" parent="Cozy/Pendant1" unique_id=1852730297]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
+light_color = Color(1, 0.74, 0.44, 1)
+light_energy = 1.6
+omni_range = 6.0
+omni_attenuation = 1.4
+
+[node name="Pendant2" type="Node3D" parent="Cozy" unique_id=551817105]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 3.75, -5.95)
+
+[node name="Cord" type="MeshInstance3D" parent="Cozy/Pendant2" unique_id=1688511115]
 transform = Transform3D(1, 0, 0, 0, 2.12, 0, 0, 0, 1, 0, 1.19, 0)
 mesh = SubResource("CordMesh")
 cast_shadow = 0
 
-[node name="Shade" type="MeshInstance3D" parent="Cozy/Pendant1" unique_id=37793911]
+[node name="Shade" type="MeshInstance3D" parent="Cozy/Pendant2" unique_id=1250546058]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
 mesh = SubResource("PendantShadeMesh")
 
-[node name="Bulb" type="MeshInstance3D" parent="Cozy/Pendant1" unique_id=466725519]
+[node name="Bulb" type="MeshInstance3D" parent="Cozy/Pendant2" unique_id=810465314]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)
 mesh = SubResource("PendantBulbMesh")
 cast_shadow = 0
 
-[node name="Light" type="OmniLight3D" parent="Cozy/Pendant1" unique_id=942714852]
+[node name="Light" type="OmniLight3D" parent="Cozy/Pendant2" unique_id=899564040]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
 light_color = Color(1, 0.74, 0.44, 1)
 light_energy = 1.6
 omni_range = 6.0
 omni_attenuation = 1.4
 
-[node name="Pendant2" type="Node3D" parent="Cozy" unique_id=947577072]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 3.95, 1.8)
+[node name="GarlandBack" type="Node3D" parent="Cozy" unique_id=692940385]
 
-[node name="Cord" type="MeshInstance3D" parent="Cozy/Pendant2" unique_id=753598319]
-transform = Transform3D(1, 0, 0, 0, 1.92, 0, 0, 0, 1, 0, 1.09, 0)
-mesh = SubResource("CordMesh")
-cast_shadow = 0
-
-[node name="Shade" type="MeshInstance3D" parent="Cozy/Pendant2" unique_id=1785353765]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
-mesh = SubResource("PendantShadeMesh")
-
-[node name="Bulb" type="MeshInstance3D" parent="Cozy/Pendant2" unique_id=969770551]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)
-mesh = SubResource("PendantBulbMesh")
-cast_shadow = 0
-
-[node name="Light" type="OmniLight3D" parent="Cozy/Pendant2" unique_id=120355251]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
-light_color = Color(1, 0.74, 0.44, 1)
-light_energy = 1.6
-omni_range = 6.0
-omni_attenuation = 1.4
-
-[node name="Pendant3" type="Node3D" parent="Cozy" unique_id=2079324000]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.4, 4.35, 7.6)
-
-[node name="Cord" type="MeshInstance3D" parent="Cozy/Pendant3" unique_id=1995404905]
-transform = Transform3D(1, 0, 0, 0, 1.52, 0, 0, 0, 1, 0, 0.89, 0)
-mesh = SubResource("CordMesh")
-cast_shadow = 0
-
-[node name="Shade" type="MeshInstance3D" parent="Cozy/Pendant3" unique_id=1574443310]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
-mesh = SubResource("PendantShadeMesh")
-
-[node name="Bulb" type="MeshInstance3D" parent="Cozy/Pendant3" unique_id=2042890350]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)
-mesh = SubResource("PendantBulbMesh")
-cast_shadow = 0
-
-[node name="Light" type="OmniLight3D" parent="Cozy/Pendant3" unique_id=20285101]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
-light_color = Color(1, 0.74, 0.44, 1)
-light_energy = 1.2
-omni_range = 6.0
-omni_attenuation = 1.4
-
-[node name="Pendant4" type="Node3D" parent="Cozy" unique_id=521423984]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.4, 4.35, 13.9)
-
-[node name="Cord" type="MeshInstance3D" parent="Cozy/Pendant4" unique_id=216099800]
-transform = Transform3D(1, 0, 0, 0, 1.52, 0, 0, 0, 1, 0, 0.89, 0)
-mesh = SubResource("CordMesh")
-cast_shadow = 0
-
-[node name="Shade" type="MeshInstance3D" parent="Cozy/Pendant4" unique_id=1620976663]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
-mesh = SubResource("PendantShadeMesh")
-
-[node name="Bulb" type="MeshInstance3D" parent="Cozy/Pendant4" unique_id=686594343]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)
-mesh = SubResource("PendantBulbMesh")
-cast_shadow = 0
-
-[node name="Light" type="OmniLight3D" parent="Cozy/Pendant4" unique_id=975963093]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
-light_color = Color(1, 0.74, 0.44, 1)
-light_energy = 1.2
-omni_range = 6.0
-omni_attenuation = 1.4
-
-[node name="GarlandBack" type="Node3D" parent="Cozy" unique_id=2013702812]
-
-[node name="Wire1" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1117632891]
+[node name="Wire1" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=535523491]
 transform = Transform3D(-0.320544, 0.5, 0, -0.947234, -0.1692, 0, 0, 0, 1, -6.75, 3.4654, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire2" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=987135525]
+[node name="Wire2" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=693991609]
 transform = Transform3D(-0.15722, 0.5, 0, -0.987564, -0.0796, 0, 0, 0, 1, -6.25, 3.341, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire3" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=803523197]
+[node name="Wire3" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1093535591]
 transform = Transform3D(0.019996, 0.5, 0, -0.9998, 0.01, 0, 0, 0, 1, -5.75, 3.3062, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire4" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1474104513]
+[node name="Wire4" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=664447960]
 transform = Transform3D(0.195362, 0.5, 0, -0.980731, 0.0996, 0, 0, 0, 1, -5.25, 3.361, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire5" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=637095098]
+[node name="Wire5" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1358765811]
 transform = Transform3D(0.35391, 0.5, 0, -0.93528, 0.1892, 0, 0, 0, 1, -4.75, 3.5054, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire6" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1822749929]
+[node name="Wire6" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=272129886]
 transform = Transform3D(-0.342209, 0.45, 0, -0.939624, -0.163889, 0, 0, 0, 1, -4.275, 3.518056, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire7" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1108214494]
+[node name="Wire7" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=37793911]
 transform = Transform3D(-0.220372, 0.45, 0, -0.975416, -0.101667, 0, 0, 0, 1, -3.825, 3.385278, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire8" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1261487538]
+[node name="Wire8" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=466725519]
 transform = Transform3D(-0.08732, 0.45, 0, -0.99618, -0.039444, 0, 0, 0, 1, -3.375, 3.314722, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire9" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1378120518]
+[node name="Wire9" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=942714852]
 transform = Transform3D(0.050553, 0.45, 0, -0.998721, 0.022778, 0, 0, 0, 1, -2.925, 3.306389, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire10" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=833924143]
+[node name="Wire10" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=947577072]
 transform = Transform3D(0.185607, 0.45, 0, -0.982624, 0.085, 0, 0, 0, 1, -2.475, 3.360278, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire11" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=355202008]
+[node name="Wire11" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=753598319]
 transform = Transform3D(0.310943, 0.45, 0, -0.950429, 0.147222, 0, 0, 0, 1, -2.025, 3.476389, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire12" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1415191213]
+[node name="Wire12" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1785353765]
 transform = Transform3D(-0.41243, 0.44, 0, -0.910989, -0.1992, 0, 0, 0, 1, -1.58, 3.4504, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire13" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=599546055]
+[node name="Wire13" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=969770551]
 transform = Transform3D(-0.241705, 0.44, 0, -0.97035, -0.1096, 0, 0, 0, 1, -1.14, 3.296, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire14" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=844111453]
+[node name="Wire14" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=120355251]
 transform = Transform3D(-0.045408, 0.44, 0, -0.998969, -0.02, 0, 0, 0, 1, -0.7, 3.2312, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire15" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1583865847]
+[node name="Wire15" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=2079324000]
 transform = Transform3D(0.156239, 0.44, 0, -0.987719, 0.0696, 0, 0, 0, 1, -0.26, 3.256, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire16" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=730231800]
+[node name="Wire16" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1995404905]
 transform = Transform3D(0.340233, 0.44, 0, -0.940341, 0.1592, 0, 0, 0, 1, 0.18, 3.3704, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire17" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=310568919]
+[node name="Wire17" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1574443310]
 transform = Transform3D(-0.303392, 0.5, 0, -0.952866, -0.1592, 0, 0, 0, 1, 0.65, 3.3704, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire18" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1217598020]
+[node name="Wire18" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=2042890350]
 transform = Transform3D(-0.137871, 0.5, 0, -0.99045, -0.0696, 0, 0, 0, 1, 1.15, 3.256, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire19" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1296586220]
+[node name="Wire19" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=20285101]
 transform = Transform3D(0.039968, 0.5, 0, -0.999201, 0.02, 0, 0, 0, 1, 1.65, 3.2312, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire20" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=844084675]
+[node name="Wire20" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=521423984]
 transform = Transform3D(0.214116, 0.5, 0, -0.976808, 0.1096, 0, 0, 0, 1, 2.15, 3.296, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire21" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=953507533]
+[node name="Wire21" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=216099800]
 transform = Transform3D(0.370109, 0.5, 0, -0.928988, 0.1992, 0, 0, 0, 1, 2.65, 3.4504, -6.98)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Bulb1" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=141856415]
+[node name="Bulb1" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1620976663]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 3.3308, -6.98)
 mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
 
-[node name="Bulb2" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=466133933]
+[node name="Bulb2" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=686594343]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 3.2512, -6.98)
 mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
 
-[node name="Bulb3" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1264013272]
+[node name="Bulb3" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=975963093]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 3.2612, -6.98)
 mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
 
-[node name="Bulb4" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1932752984]
+[node name="Bulb4" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=2013702812]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 3.3608, -6.98)
 mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
 
-[node name="Bulb6" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1566448331]
+[node name="Bulb6" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1117632891]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.05, 3.386111, -6.98)
 mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
 
-[node name="Bulb7" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1787898261]
+[node name="Bulb7" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=987135525]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 3.284444, -6.98)
 mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
 
-[node name="Bulb8" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1559899586]
+[node name="Bulb8" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=803523197]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.15, 3.245, -6.98)
 mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
 
-[node name="Bulb9" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1532982004]
+[node name="Bulb9" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1474104513]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.7, 3.267778, -6.98)
 mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
 
-[node name="Bulb10" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1670987434]
+[node name="Bulb10" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=637095098]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.25, 3.352778, -6.98)
 mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
 
-[node name="Bulb12" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1950530473]
+[node name="Bulb12" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1822749929]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.36, 3.3008, -6.98)
 mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
 
-[node name="Bulb13" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=2040486310]
+[node name="Bulb13" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1108214494]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.92, 3.1912, -6.98)
 mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
 
-[node name="Bulb14" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1157179289]
+[node name="Bulb14" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1261487538]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.48, 3.1712, -6.98)
 mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
 
-[node name="Bulb15" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1742738379]
+[node name="Bulb15" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1378120518]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.04, 3.2408, -6.98)
 mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
 
-[node name="Bulb17" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1077263416]
+[node name="Bulb17" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=833924143]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 3.2408, -6.98)
 mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
 
-[node name="Bulb18" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=192005496]
+[node name="Bulb18" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=355202008]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 3.1712, -6.98)
 mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
 
-[node name="Bulb19" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=344007247]
+[node name="Bulb19" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1415191213]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 3.1912, -6.98)
 mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
 
-[node name="Bulb20" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=629732353]
+[node name="Bulb20" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=599546055]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 3.3008, -6.98)
 mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
 
-[node name="GarlandSide" type="Node3D" parent="Cozy" unique_id=2013186599]
+[node name="GarlandSide" type="Node3D" parent="Cozy" unique_id=844111453]
 
-[node name="Wire1" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1133403035]
-transform = Transform3D(0, 0, 1, 0.963111, -0.11875, 0, 0.269105, 0.425, 0, -6.98, 3.490625, -6.6875)
+[node name="Wire1" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1583865847]
+transform = Transform3D(0, 0, 1, 0.993039, -0.055918, 0, 0.117789, 0.471429, 0, -6.98, 5.692041, -6.664286)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire2" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=284446814]
-transform = Transform3D(0, 0, 1, 0.982212, -0.08125, 0, 0.187776, 0.425, 0, -6.98, 3.390625, -6.2625)
+[node name="Wire2" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=730231800]
+transform = Transform3D(0, 0, 1, 0.997044, -0.036327, 0, 0.076829, 0.471429, 0, -6.98, 5.645918, -6.192857)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire3" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1356874840]
-transform = Transform3D(0, 0, 1, 0.994743, -0.04375, 0, 0.1024, 0.425, 0, -6.98, 3.328125, -5.8375)
+[node name="Wire3" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=310568919]
+transform = Transform3D(0, 0, 1, 0.999371, -0.016735, 0, 0.035475, 0.471429, 0, -6.98, 5.619388, -5.721429)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire4" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1060058753]
-transform = Transform3D(0, 0, 1, 0.999892, -0.00625, 0, 0.014704, 0.425, 0, -6.98, 3.303125, -5.4125)
+[node name="Wire4" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1217598020]
+transform = Transform3D(0, 0, 1, 0.999982, 0.002857, 0, -0.00606, 0.471429, 0, -6.98, 5.612449, -5.25)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire5" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1107111247]
-transform = Transform3D(0, 0, 1, 0.997308, 0.03125, 0, -0.073331, 0.425, 0, -6.98, 3.315625, -4.9875)
+[node name="Wire5" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1296586220]
+transform = Transform3D(0, 0, 1, 0.998868, 0.022449, 0, -0.047565, 0.471429, 0, -6.98, 5.625102, -4.778571)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire6" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1157114232]
-transform = Transform3D(0, 0, 1, 0.987167, 0.06875, 0, -0.159689, 0.425, 0, -6.98, 3.365625, -4.5625)
+[node name="Wire6" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=844084675]
+transform = Transform3D(0, 0, 1, 0.996047, 0.042041, 0, -0.088825, 0.471429, 0, -6.98, 5.657347, -4.307143)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire7" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1417760150]
-transform = Transform3D(0, 0, 1, 0.970143, 0.10625, 0, -0.242536, 0.425, 0, -6.98, 3.453125, -4.1375)
+[node name="Wire7" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=953507533]
+transform = Transform3D(0, 0, 1, 0.991562, 0.061633, 0, -0.129633, 0.471429, 0, -6.98, 5.709184, -3.835714)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire8" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=943237756]
-transform = Transform3D(0, 0, 1, 0.947281, 0.14375, 0, -0.320404, 0.425, 0, -6.98, 3.578125, -3.7125)
+[node name="Wire8" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=141856415]
+transform = Transform3D(0, 0, 1, 0.991562, -0.061633, 0, 0.129633, 0.471429, 0, -6.98, 5.709184, -3.364286)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire9" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1744681179]
-transform = Transform3D(0, 0, 1, 0.94762, -0.154082, 0, 0.319399, 0.457143, 0, -6.98, 3.572959, -3.271429)
+[node name="Wire9" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=466133933]
+transform = Transform3D(0, 0, 1, 0.996047, -0.042041, 0, 0.088825, 0.471429, 0, -6.98, 5.657347, -2.892857)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire10" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=2018002033]
-transform = Transform3D(0, 0, 1, 0.974574, -0.105102, 0, 0.224065, 0.457143, 0, -6.98, 3.443367, -2.814286)
+[node name="Wire10" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1264013272]
+transform = Transform3D(0, 0, 1, 0.998868, -0.022449, 0, 0.047565, 0.471429, 0, -6.98, 5.625102, -2.421429)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire11" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=38299747]
-transform = Transform3D(0, 0, 1, 0.992548, -0.056122, 0, 0.121853, 0.457143, 0, -6.98, 3.362755, -2.357143)
+[node name="Wire11" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1932752984]
+transform = Transform3D(0, 0, 1, 0.999982, -0.002857, 0, 0.00606, 0.471429, 0, -6.98, 5.612449, -1.95)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire12" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1580680560]
-transform = Transform3D(0, 0, 1, 0.999878, -0.007143, 0, 0.015623, 0.457143, 0, -6.98, 3.331122, -1.9)
+[node name="Wire12" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1566448331]
+transform = Transform3D(0, 0, 1, 0.999371, 0.016735, 0, -0.035475, 0.471429, 0, -6.98, 5.619388, -1.478571)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire13" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1623397641]
-transform = Transform3D(0, 0, 1, 0.995838, 0.041837, 0, -0.091137, 0.457143, 0, -6.98, 3.348469, -1.442857)
+[node name="Wire13" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1787898261]
+transform = Transform3D(0, 0, 1, 0.997044, 0.036327, 0, -0.076829, 0.471429, 0, -6.98, 5.645918, -1.007143)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire14" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=638689951]
-transform = Transform3D(0, 0, 1, 0.980832, 0.090816, 0, -0.194853, 0.457143, 0, -6.98, 3.414796, -0.985714)
+[node name="Wire14" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1559899586]
+transform = Transform3D(0, 0, 1, 0.993039, 0.055918, 0, -0.117789, 0.471429, 0, -6.98, 5.692041, -0.535714)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire15" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=865142429]
-transform = Transform3D(0, 0, 1, 0.956285, 0.139796, 0, -0.292435, 0.457143, 0, -6.98, 3.530102, -0.528571)
+[node name="Wire15" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1532982004]
+transform = Transform3D(0, 0, 1, 0.993533, -0.05, 0, 0.113547, 0.4375, 0, -6.98, 5.695, -0.08125)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire16" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=898261697]
-transform = Transform3D(0, 0, 1, 0.94912, -0.146939, 0, 0.314915, 0.442857, 0, -6.98, 3.526531, -0.078571)
+[node name="Wire16" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1670987434]
+transform = Transform3D(0, 0, 1, 0.996815, -0.035, 0, 0.079745, 0.4375, 0, -6.98, 5.6525, 0.35625)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire17" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1730572286]
-transform = Transform3D(0, 0, 1, 0.976398, -0.097959, 0, 0.215978, 0.442857, 0, -6.98, 3.404082, 0.364286)
+[node name="Wire17" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1950530473]
+transform = Transform3D(0, 0, 1, 0.998957, -0.02, 0, 0.045667, 0.4375, 0, -6.98, 5.625, 0.79375)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire18" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=776422727]
-transform = Transform3D(0, 0, 1, 0.993939, -0.04898, 0, 0.109929, 0.442857, 0, -6.98, 3.330612, 0.807143)
+[node name="Wire18" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=2040486310]
+transform = Transform3D(0, 0, 1, 0.999935, -0.005, 0, 0.011428, 0.4375, 0, -6.98, 5.6125, 1.23125)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire19" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=209200901]
-transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 0.442857, 0, -6.98, 3.306122, 1.25)
+[node name="Wire19" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1157179289]
+transform = Transform3D(0, 0, 1, 0.999739, 0.01, 0, -0.022851, 0.4375, 0, -6.98, 5.615, 1.66875)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire20" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=387388486]
-transform = Transform3D(0, 0, 1, 0.993939, 0.04898, 0, -0.109929, 0.442857, 0, -6.98, 3.330612, 1.692857)
+[node name="Wire20" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1742738379]
+transform = Transform3D(0, 0, 1, 0.998371, 0.025, 0, -0.05705, 0.4375, 0, -6.98, 5.6325, 2.10625)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire21" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1964131558]
-transform = Transform3D(0, 0, 1, 0.976398, 0.097959, 0, -0.215978, 0.442857, 0, -6.98, 3.404082, 2.135714)
+[node name="Wire21" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1077263416]
+transform = Transform3D(0, 0, 1, 0.995846, 0.04, 0, -0.091049, 0.4375, 0, -6.98, 5.665, 2.54375)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Wire22" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1128132716]
-transform = Transform3D(0, 0, 1, 0.94912, 0.146939, 0, -0.314915, 0.442857, 0, -6.98, 3.526531, 2.578571)
+[node name="Wire22" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=192005496]
+transform = Transform3D(0, 0, 1, 0.99219, 0.055, 0, -0.124733, 0.4375, 0, -6.98, 5.7125, 2.98125)
 mesh = SubResource("WireMesh")
 cast_shadow = 0
 
-[node name="Bulb1" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=319404369]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.38125, -6.475)
+[node name="Bulb1" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=344007247]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.614082, -6.428571)
 mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
 
-[node name="Bulb2" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1519664234]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.3, -6.05)
+[node name="Bulb2" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=629732353]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.577755, -5.957143)
 mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
 
-[node name="Bulb3" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=475470082]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.25625, -5.625)
+[node name="Bulb3" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=2013186599]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.56102, -5.485714)
 mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
 
-[node name="Bulb4" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=728665711]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.25, -5.2)
+[node name="Bulb4" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1133403035]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.563878, -5.014286)
 mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
 
-[node name="Bulb5" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1518282792]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.28125, -4.775)
+[node name="Bulb5" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=284446814]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.586327, -4.542857)
 mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
 
-[node name="Bulb6" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1362765295]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.35, -4.35)
+[node name="Bulb6" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1356874840]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.628367, -4.071429)
 mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
 
-[node name="Bulb7" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1989629748]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.45625, -3.925)
+[node name="Bulb8" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1060058753]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.628367, -3.128571)
 mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
 
-[node name="Bulb9" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1468281873]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.445918, -3.042857)
+[node name="Bulb9" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1107111247]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.586327, -2.657143)
 mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
 
-[node name="Bulb10" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=749418553]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.340816, -2.585714)
+[node name="Bulb10" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1157114232]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.563878, -2.185714)
 mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
 
-[node name="Bulb11" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=990234558]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.284694, -2.128571)
+[node name="Bulb11" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1417760150]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.56102, -1.714286)
 mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
 
-[node name="Bulb12" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1426024650]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.277551, -1.671429)
+[node name="Bulb12" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=943237756]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.577755, -1.242857)
 mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
 
-[node name="Bulb13" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=2017624333]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.319388, -1.214286)
+[node name="Bulb13" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1744681179]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.614082, -0.771429)
 mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
 
-[node name="Bulb14" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=2042938227]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.410204, -0.757143)
+[node name="Bulb15" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=2018002033]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.62, 0.1375)
 mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
 
-[node name="Bulb16" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1985021257]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.403061, 0.142857)
+[node name="Bulb16" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=38299747]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.585, 0.575)
 mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
 
-[node name="Bulb17" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=400443451]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.305102, 0.585714)
+[node name="Bulb17" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1580680560]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.565, 1.0125)
 mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
 
-[node name="Bulb18" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1009607985]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.256122, 1.028571)
+[node name="Bulb18" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1623397641]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.56, 1.45)
 mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
 
-[node name="Bulb19" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1655630486]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.256122, 1.471429)
+[node name="Bulb19" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=638689951]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.57, 1.8875)
 mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
 
-[node name="Bulb20" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1824523703]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.305102, 1.914286)
+[node name="Bulb20" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=865142429]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.595, 2.325)
 mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
 
-[node name="Bulb21" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=201393527]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 3.403061, 2.357143)
+[node name="Bulb21" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=898261697]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.635, 2.7625)
 mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
 
-[node name="GarlandTrack" type="Node3D" parent="Cozy" unique_id=279261485]
-
-[node name="Wire1" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1305017519]
-transform = Transform3D(0, 0, 1, 0.953095, -0.146875, 0, 0.302672, 0.4625, 0, -6.98, 5.276562, 5.43125)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire2" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1605975897]
-transform = Transform3D(0, 0, 1, 0.976032, -0.103125, 0, 0.217629, 0.4625, 0, -6.98, 5.151562, 5.89375)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire3" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1728619731]
-transform = Transform3D(0, 0, 1, 0.99186, -0.059375, 0, 0.127333, 0.4625, 0, -6.98, 5.070312, 6.35625)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire4" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1035006558]
-transform = Transform3D(0, 0, 1, 0.99943, -0.015625, 0, 0.033765, 0.4625, 0, -6.98, 5.032813, 6.81875)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire5" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1072776583]
-transform = Transform3D(0, 0, 1, 0.998156, 0.028125, 0, -0.060699, 0.4625, 0, -6.98, 5.039062, 7.28125)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire6" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=852470816]
-transform = Transform3D(0, 0, 1, 0.988139, 0.071875, 0, -0.153562, 0.4625, 0, -6.98, 5.089062, 7.74375)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire7" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1580637621]
-transform = Transform3D(0, 0, 1, 0.970143, 0.115625, 0, -0.242536, 0.4625, 0, -6.98, 5.182813, 8.20625)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire8" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=939578242]
-transform = Transform3D(0, 0, 1, 0.945441, 0.159375, 0, -0.325794, 0.4625, 0, -6.98, 5.320312, 8.66875)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire9" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=584094504]
-transform = Transform3D(0, 0, 1, 0.945441, -0.159375, 0, 0.325794, 0.4625, 0, -6.98, 5.320312, 9.13125)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire10" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=534180040]
-transform = Transform3D(0, 0, 1, 0.970143, -0.115625, 0, 0.242536, 0.4625, 0, -6.98, 5.182813, 9.59375)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire11" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1238576708]
-transform = Transform3D(0, 0, 1, 0.988139, -0.071875, 0, 0.153562, 0.4625, 0, -6.98, 5.089062, 10.05625)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire12" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=490936631]
-transform = Transform3D(0, 0, 1, 0.998156, -0.028125, 0, 0.060699, 0.4625, 0, -6.98, 5.039062, 10.51875)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire13" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=966749060]
-transform = Transform3D(0, 0, 1, 0.99943, 0.015625, 0, -0.033765, 0.4625, 0, -6.98, 5.032813, 10.98125)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire14" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=815444434]
-transform = Transform3D(0, 0, 1, 0.99186, 0.059375, 0, -0.127333, 0.4625, 0, -6.98, 5.070312, 11.44375)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire15" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1392565486]
-transform = Transform3D(0, 0, 1, 0.976032, 0.103125, 0, -0.217629, 0.4625, 0, -6.98, 5.151562, 11.90625)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire16" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=564195681]
-transform = Transform3D(0, 0, 1, 0.953095, 0.146875, 0, -0.302672, 0.4625, 0, -6.98, 5.276562, 12.36875)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire17" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=36687898]
-transform = Transform3D(0, 0, 1, 0.953095, -0.146875, 0, 0.302672, 0.4625, 0, -6.98, 5.276562, 12.83125)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire18" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=2083780665]
-transform = Transform3D(0, 0, 1, 0.976032, -0.103125, 0, 0.217629, 0.4625, 0, -6.98, 5.151562, 13.29375)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire19" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=631420805]
-transform = Transform3D(0, 0, 1, 0.99186, -0.059375, 0, 0.127333, 0.4625, 0, -6.98, 5.070312, 13.75625)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire20" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=776109127]
-transform = Transform3D(0, 0, 1, 0.99943, -0.015625, 0, 0.033765, 0.4625, 0, -6.98, 5.032813, 14.21875)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire21" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=328248821]
-transform = Transform3D(0, 0, 1, 0.998156, 0.028125, 0, -0.060699, 0.4625, 0, -6.98, 5.039062, 14.68125)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire22" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=869742339]
-transform = Transform3D(0, 0, 1, 0.988139, 0.071875, 0, -0.153562, 0.4625, 0, -6.98, 5.089062, 15.14375)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire23" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=780649305]
-transform = Transform3D(0, 0, 1, 0.970143, 0.115625, 0, -0.242536, 0.4625, 0, -6.98, 5.182813, 15.60625)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Wire24" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1837351713]
-transform = Transform3D(0, 0, 1, 0.945441, 0.159375, 0, -0.325794, 0.4625, 0, -6.98, 5.320312, 16.06875)
-mesh = SubResource("WireMesh")
-cast_shadow = 0
-
-[node name="Bulb1" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=335343167]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.153125, 5.6625)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="Bulb2" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1356073679]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.05, 6.125)
-mesh = SubResource("GarlandBulbMeshYellow")
-cast_shadow = 0
-
-[node name="Bulb3" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=2003781145]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 4.990625, 6.5875)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="Bulb4" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=916179361]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 4.975, 7.05)
-mesh = SubResource("GarlandBulbMeshRed")
-cast_shadow = 0
-
-[node name="Bulb5" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=941340656]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.003125, 7.5125)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="Bulb6" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=571504431]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.075, 7.975)
-mesh = SubResource("GarlandBulbMeshYellow")
-cast_shadow = 0
-
-[node name="Bulb7" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1806613425]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.190625, 8.4375)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="Bulb9" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=210239365]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.190625, 9.3625)
-mesh = SubResource("GarlandBulbMeshRed")
-cast_shadow = 0
-
-[node name="Bulb10" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=147914852]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.075, 9.825)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="Bulb11" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=894695173]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.003125, 10.2875)
-mesh = SubResource("GarlandBulbMeshYellow")
-cast_shadow = 0
-
-[node name="Bulb12" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=894349945]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 4.975, 10.75)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="Bulb13" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1442399728]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 4.990625, 11.2125)
-mesh = SubResource("GarlandBulbMeshRed")
-cast_shadow = 0
-
-[node name="Bulb14" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=631312674]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.05, 11.675)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="Bulb15" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1962003218]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.153125, 12.1375)
-mesh = SubResource("GarlandBulbMeshYellow")
-cast_shadow = 0
-
-[node name="Bulb17" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1870783813]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.153125, 13.0625)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="Bulb18" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=208469423]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.05, 13.525)
-mesh = SubResource("GarlandBulbMeshRed")
-cast_shadow = 0
-
-[node name="Bulb19" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=2067330653]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 4.990625, 13.9875)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="Bulb20" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=758577940]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 4.975, 14.45)
-mesh = SubResource("GarlandBulbMeshYellow")
-cast_shadow = 0
-
-[node name="Bulb21" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=614526136]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.003125, 14.9125)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="Bulb22" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=1001476334]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.075, 15.375)
-mesh = SubResource("GarlandBulbMeshRed")
-cast_shadow = 0
-
-[node name="Bulb23" type="MeshInstance3D" parent="Cozy/GarlandTrack" unique_id=952019187]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.190625, 15.8375)
-mesh = SubResource("GarlandBulbMeshWarm")
-cast_shadow = 0
-
-[node name="GarlandGlowBack" type="OmniLight3D" parent="Cozy" unique_id=2089254845]
+[node name="GarlandGlowBack" type="OmniLight3D" parent="Cozy" unique_id=1730572286]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 3.2, -6.4)
 light_color = Color(1, 0.66, 0.38, 1)
 light_energy = 0.8
 omni_range = 4.5
 
-[node name="GarlandGlowSide" type="OmniLight3D" parent="Cozy" unique_id=515452687]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.4, 3.2, -1.5)
+[node name="GarlandGlowSide" type="OmniLight3D" parent="Cozy" unique_id=776422727]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.3, 5.3, -1.5)
 light_color = Color(1, 0.62, 0.36, 1)
 light_energy = 0.7
 omni_range = 4.5
 
-[node name="TrackWall" type="Node3D" parent="Cozy" unique_id=441225244]
+[node name="TableDecor" type="Node3D" parent="Cozy" unique_id=209200901]
 
-[node name="WallShelf" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1018847414]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.89, 4.42, 10.74)
-mesh = SubResource("WallShelfMesh")
-
-[node name="Bracket1" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1274937006]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.91, 4.3, 7.4)
-mesh = SubResource("BracketMesh")
-
-[node name="Bracket2" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1041791509]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.91, 4.3, 10.74)
-mesh = SubResource("BracketMesh")
-
-[node name="Bracket3" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=83973292]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.91, 4.3, 14.1)
-mesh = SubResource("BracketMesh")
-
-[node name="ShelfJar1" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1624313542]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.54, 7.2)
-mesh = SubResource("JarMesh")
-
-[node name="ShelfJar1Lid" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=385146352]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.65, 7.2)
-mesh = SubResource("JarLidMesh")
-
-[node name="ShelfJar2" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=977902248]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.54, 7.38)
-mesh = SubResource("JarTomatoMesh")
-
-[node name="ShelfJar2Lid" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1068770590]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.65, 7.38)
-mesh = SubResource("JarLidMesh")
-
-[node name="ShelfJar3" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1058545012]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.54, 7.56)
-mesh = SubResource("JarMesh")
-
-[node name="ShelfJar3Lid" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=360193933]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.65, 7.56)
-mesh = SubResource("JarLidMesh")
-
-[node name="Book4" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1786407507]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.9, 4.57, 8.3)
-mesh = SubResource("BookMesh")
-
-[node name="Book5" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1870322593]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.9, 4.56, 8.36)
-mesh = SubResource("BookGreenMesh")
-
-[node name="Book6" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1495956982]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.9, 4.58, 8.42)
-mesh = SubResource("BookBlueMesh")
-
-[node name="Book7" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=2064105601]
-transform = Transform3D(1, 0, 0, 0, 0.990268, -0.139173, 0, 0.139173, 0.990268, -6.9, 4.57, 8.48)
-mesh = SubResource("BookMesh")
-
-[node name="Trophy8" type="Node3D" parent="Cozy/TrackWall" unique_id=1352607868]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.44, 9.4)
-
-[node name="Base" type="MeshInstance3D" parent="Cozy/TrackWall/Trophy8" unique_id=1631657575]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
-mesh = SubResource("TrophyBaseMesh")
-
-[node name="Stem" type="MeshInstance3D" parent="Cozy/TrackWall/Trophy8" unique_id=469031657]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
-mesh = SubResource("TrophyStemMesh")
-
-[node name="Cup" type="MeshInstance3D" parent="Cozy/TrackWall/Trophy8" unique_id=538823365]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24, 0)
-mesh = SubResource("TrophyCupMesh")
-
-[node name="ToyCar9" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1256365100]
-transform = Transform3D(0.978148, 0, 0.207912, 0, 1, 0, -0.207912, 0, 0.978148, -6.86, 4.47, 10.2)
-mesh = SubResource("ToyCarMesh")
-
-[node name="Trophy10" type="Node3D" parent="Cozy/TrackWall" unique_id=523276113]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.44, 11.1)
-
-[node name="Base" type="MeshInstance3D" parent="Cozy/TrackWall/Trophy10" unique_id=1687738209]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
-mesh = SubResource("TrophyBaseMesh")
-
-[node name="Stem" type="MeshInstance3D" parent="Cozy/TrackWall/Trophy10" unique_id=2009859229]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
-mesh = SubResource("TrophyStemMesh")
-
-[node name="Cup" type="MeshInstance3D" parent="Cozy/TrackWall/Trophy10" unique_id=2083564842]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24, 0)
-mesh = SubResource("TrophyCupMesh")
-
-[node name="ToyCar11" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1289553542]
-transform = Transform3D(0.978148, 0, 0.207912, 0, 1, 0, -0.207912, 0, 0.978148, -6.86, 4.47, 11.9)
-mesh = SubResource("ToyCarBlueMesh")
-
-[node name="ShelfBox" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1842785190]
-transform = Transform3D(0.7, 0, 0, 0, 0.7, 0, 0, 0, 0.7, -6.88, 4.57, 12.8)
-mesh = SubResource("BoxSmallMesh")
-
-[node name="ShelfJar13" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=233025274]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.505, 13.6)
-mesh = SubResource("JarJamMesh")
-
-[node name="ShelfJar13Lid" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=585998778]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.58, 13.6)
-mesh = SubResource("JarLidSmallMesh")
-
-[node name="ShelfJar14" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1032717385]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.505, 13.76)
-mesh = SubResource("JarJamMesh")
-
-[node name="ShelfJar14Lid" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1428949908]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.58, 13.76)
-mesh = SubResource("JarLidSmallMesh")
-
-[node name="ShelfPlantPot" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=2074056213]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.88, 4.505, 14.3)
-mesh = SubResource("SmallPotMesh")
-
-[node name="Ivy1" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=644120776]
-transform = Transform3D(0.42, 0, 0, 0, 0.42, 0, 0, 0, 0.42, -6.84, 4.56, 14.3)
-mesh = SubResource("LeafClusterMesh")
-
-[node name="Ivy2" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1086383722]
-transform = Transform3D(0.38, 0, 0, 0, 0.38, 0, 0, 0, 0.38, -6.84, 4.44, 14.342074)
-mesh = SubResource("LeafClusterMesh")
-
-[node name="Ivy3" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=654628328]
-transform = Transform3D(0.34, 0, 0, 0, 0.34, 0, 0, 0, 0.34, -6.84, 4.32, 14.345465)
-mesh = SubResource("LeafClusterMesh")
-
-[node name="Ivy4" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1355040505]
-transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, -6.84, 4.2, 14.307056)
-mesh = SubResource("LeafClusterMesh")
-
-[node name="Ivy5" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1741951116]
-transform = Transform3D(0.26, 0, 0, 0, 0.26, 0, 0, 0, 0.26, -6.84, 4.08, 14.26216)
-mesh = SubResource("LeafClusterMesh")
-
-[node name="TableLamp" type="Node3D" parent="Cozy/TrackWall" unique_id=1931271015]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, 0.99, 5.75)
-
-[node name="Base" type="MeshInstance3D" parent="Cozy/TrackWall/TableLamp" unique_id=1429229474]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
-mesh = SubResource("LampBaseMesh")
-
-[node name="Arm" type="MeshInstance3D" parent="Cozy/TrackWall/TableLamp" unique_id=338936557]
-transform = Transform3D(1, 0, 0, 0, 0.5, 0, 0, 0, 1, 0, 0.26, 0)
-mesh = SubResource("LampArmMesh")
-
-[node name="Shade" type="MeshInstance3D" parent="Cozy/TrackWall/TableLamp" unique_id=501476522]
-transform = Transform3D(0.6, 0, 0, 0, 0.6, 0, 0, 0, 0.6, 0, 0.55, 0)
-mesh = SubResource("PendantShadeMesh")
-
-[node name="Bulb" type="MeshInstance3D" parent="Cozy/TrackWall/TableLamp" unique_id=1630962569]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
-mesh = SubResource("BulbMesh")
+[node name="Map" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=387388486]
+transform = Transform3D(-0.069756, -0.997564, 0, 0, 0, 1, -0.997564, 0.069756, 0, -5.8, 0.956, -2.5)
+mesh = SubResource("PosterMapMesh")
 cast_shadow = 0
 
-[node name="Light" type="OmniLight3D" parent="Cozy/TrackWall/TableLamp" unique_id=1008934422]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
-light_color = Color(1, 0.72, 0.42, 1)
-light_energy = 1.2
-omni_range = 3.5
-
-[node name="TableMug" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1950733131]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4, 1.04, 7.6)
+[node name="TableMug" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=1964131558]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.45, 1.002, -1.25)
 mesh = SubResource("MugMesh")
 
-[node name="Magazine1" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1485187610]
-transform = Transform3D(0.994802, 0, -0.101824, 0, 1, 0, 0.101824, 0, 0.994802, -5.5, 0.996, 11.2)
+[node name="Magazine1" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=1519664234]
+transform = Transform3D(0.999963, 0, 0.008659, 0, 1, 0, -0.008659, 0, 0.999963, -6.05, 0.958, -0.35)
 mesh = SubResource("MagazineMesh")
 
-[node name="Magazine2" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=491714434]
-transform = Transform3D(0.996958, 0, -0.077942, 0, 1, 0, 0.077942, 0, 0.996958, -5.5, 1.009, 11.2)
+[node name="Magazine2" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=1518282792]
+transform = Transform3D(0.99297, 0, -0.118369, 0, 1, 0, 0.118369, 0, 0.99297, -6.05, 0.971, -0.35)
 mesh = SubResource("MagazineRedMesh")
 
-[node name="Magazine3" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1237245198]
-transform = Transform3D(0.988637, 0, 0.150324, 0, 1, 0, -0.150324, 0, 0.988637, -5.5, 1.022, 11.2)
+[node name="Magazine3" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=1468281873]
+transform = Transform3D(0.998519, 0, 0.054398, 0, 1, 0, -0.054398, 0, 0.998519, -6.05, 0.984, -0.35)
 mesh = SubResource("MagazineMesh")
 
-[node name="Magazine4" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1038377220]
-transform = Transform3D(0.990975, 0, 0.134048, 0, 1, 0, -0.134048, 0, 0.990975, -5.5, 1.035, 11.2)
+[node name="Magazine4" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=1426024650]
+transform = Transform3D(0.997874, 0, -0.065165, 0, 1, 0, 0.065165, 0, 0.997874, -6.05, 0.997, -0.35)
 mesh = SubResource("MagazineRedMesh")
 
-[node name="Magazine5" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=860214081]
-transform = Transform3D(0.997803, 0, 0.066256, 0, 1, 0, -0.066256, 0, 0.997803, -5.5, 1.048, 11.2)
+[node name="Magazine5" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=1985021257]
+transform = Transform3D(0.983455, 0, 0.181153, 0, 1, 0, -0.181153, 0, 0.983455, -6.05, 1.01, -0.35)
 mesh = SubResource("MagazineMesh")
 
-[node name="TableBoltJar" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1503305685]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 1.09, 9.4)
+[node name="TableBoltJar" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=400443451]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.25, 1.052, -3.55)
 mesh = SubResource("JarMesh")
 
-[node name="TableBoltJarLid" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=789789362]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 1.2, 9.4)
+[node name="TableBoltJarLid" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=1009607985]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.25, 1.162, -3.55)
 mesh = SubResource("JarLidMesh")
 
-[node name="TableToyCar" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=1109749572]
-transform = Transform3D(0.906308, 0, -0.422618, 0, 1, 0, 0.422618, 0, 0.906308, -5.3, 1.02, 13)
+[node name="TableToyCar" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=1655630486]
+transform = Transform3D(0.906308, 0, -0.422618, 0, 1, 0, 0.422618, 0, 0.906308, -5.45, 0.982, -3.5)
 mesh = SubResource("ToyCarMesh")
 
-[node name="TablePlant" type="Node3D" parent="Cozy/TrackWall" unique_id=1517412604]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, 0.99, 15.8)
+[node name="TableTrophy" type="Node3D" parent="Cozy/TableDecor" unique_id=1824523703]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.3, 0.952, -1.5)
 
-[node name="Pot" type="MeshInstance3D" parent="Cozy/TrackWall/TablePlant" unique_id=1695795737]
+[node name="Base" type="MeshInstance3D" parent="Cozy/TableDecor/TableTrophy" unique_id=201393527]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+mesh = SubResource("TrophyBaseMesh")
+
+[node name="Stem" type="MeshInstance3D" parent="Cozy/TableDecor/TableTrophy" unique_id=279261485]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
+mesh = SubResource("TrophyStemMesh")
+
+[node name="Cup" type="MeshInstance3D" parent="Cozy/TableDecor/TableTrophy" unique_id=1305017519]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24, 0)
+mesh = SubResource("TrophyCupMesh")
+
+[node name="FloorPlant" type="Node3D" parent="Cozy/TableDecor" unique_id=1605975897]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.6, -0.06, 0.75)
+
+[node name="Pot" type="MeshInstance3D" parent="Cozy/TableDecor/FloorPlant" unique_id=1728619731]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
 mesh = SubResource("PotMesh")
 
-[node name="Leaves1" type="MeshInstance3D" parent="Cozy/TrackWall/TablePlant" unique_id=738322319]
+[node name="Leaves1" type="MeshInstance3D" parent="Cozy/TableDecor/FloorPlant" unique_id=1035006558]
 transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0.38, 0)
 mesh = SubResource("LeafClusterMesh")
 
-[node name="Leaves2" type="MeshInstance3D" parent="Cozy/TrackWall/TablePlant" unique_id=1737652694]
+[node name="Leaves2" type="MeshInstance3D" parent="Cozy/TableDecor/FloorPlant" unique_id=1072776583]
 transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 0.08, 0.6, 0.1)
 mesh = SubResource("LeafClusterMesh")
 
-[node name="Leaves3" type="MeshInstance3D" parent="Cozy/TrackWall/TablePlant" unique_id=1510100194]
+[node name="Leaves3" type="MeshInstance3D" parent="Cozy/TableDecor/FloorPlant" unique_id=852470816]
 transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, -0.08, 0.66, -0.08)
 mesh = SubResource("LeafClusterMesh")
 
-[node name="Leaves4" type="MeshInstance3D" parent="Cozy/TrackWall/TablePlant" unique_id=873069519]
+[node name="Leaves4" type="MeshInstance3D" parent="Cozy/TableDecor/FloorPlant" unique_id=1580637621]
 transform = Transform3D(0.7, 0, 0, 0, 0.7, 0, 0, 0, 0.7, 0, 0.85, 0)
 mesh = SubResource("LeafClusterMesh")
 
-[node name="FloorRunner" type="MeshInstance3D" parent="Cozy/TrackWall" unique_id=717756369]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -3.6, -0.052, 10.74)
+[node name="FloorRunner" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=939578242]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -4.4, -0.052, -1.86)
 mesh = SubResource("RunnerMesh")
 cast_shadow = 0
 
@@ -2529,35 +1968,15 @@ transform = Transform3D(0.736443, -0.170954, 0.654543, 0, 0.967544, 0.252703, -0
 current = true
 fov = 30.0
 
-[node name="Table" type="Node3D" parent="." unique_id=1622319923]
-transform = Transform3D(0.00081832794, 0, 0.99999964, 0, 1, 0, -0.99999964, 0, 0.00081832794, 0.08608198, 0, 10.747257)
-
-[node name="Top" type="MeshInstance3D" parent="Table" unique_id=444452143]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -5.7)
-mesh = SubResource("TableTopMesh")
-
-[node name="LegFL" type="MeshInstance3D" parent="Table" unique_id=981062808]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.3, 0.475, -6.3)
-mesh = SubResource("TableLegMesh")
-
-[node name="LegFR" type="MeshInstance3D" parent="Table" unique_id=993958318]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.3, 0.475, -6.3)
-mesh = SubResource("TableLegMesh")
-
-[node name="LegBL" type="MeshInstance3D" parent="Table" unique_id=899112894]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.3, 0.475, -5.1)
-mesh = SubResource("TableLegMesh")
-
-[node name="LegBR" type="MeshInstance3D" parent="Table" unique_id=1666447642]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.3, 0.475, -5.1)
-mesh = SubResource("TableLegMesh")
+[node name="table" parent="." unique_id=507341893 instance=ExtResource("table_prop")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.88155, 0.78974843, -1.857398)
 
 [node name="CanvasFrame" type="MeshInstance3D" parent="." unique_id=1265113136]
-transform = Transform3D(0.00081832794, 0, 0.99999964, 0, 1, 0, -0.99999964, 0, 0.00081832794, -6.9539156, 2.6, 10.741497)
+transform = Transform3D(0.00081832794, 0, 0.99999964, 0, 1, 0, -0.99999964, 0, 0.00081832794, -6.9539156, 3.3790011, -1.5641356)
 mesh = SubResource("CanvasFrameMesh")
 
 [node name="CanvasQuad" type="MeshInstance3D" parent="." unique_id=1197010861]
-transform = Transform3D(0.00081832794, 0, 0.99999964, 0, 1, 0, -0.99999964, 0, 0.00081832794, -6.9339156, 2.6, 10.741513)
+transform = Transform3D(0.00081832794, 0, 0.99999964, 0, 1, 0, -0.99999964, 0, 0.00081832794, -6.9339156, 3.3790011, -1.5641193)
 material_override = SubResource("CanvasMaterial")
 mesh = SubResource("CanvasMesh")
 
