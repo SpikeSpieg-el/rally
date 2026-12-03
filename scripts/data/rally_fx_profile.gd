@@ -242,17 +242,29 @@ extends Resource
 
 @export_group("Пыль из-под задних колёс")
 @export var dust_enabled: bool = true
-@export_range(0, 5000, 1) var dust_amount: int = 160
-@export_range(0.05, 5.0, 0.05) var dust_lifetime: float = 1.55
-@export var dust_emission_extents: Vector3 = Vector3(0.88, 0.1, 0.26)
+## Сколько всего клубов на одно колесо (база; уровни и покрытия масштабируют).
+## Поднято для «сочного» шлейфа: больше перекрывающихся полупрозрачных квадов.
+@export_range(0, 5000, 1) var dust_amount: int = 280
+## Жизнь клубов. С разбросом 0.667 получается случайно от 1 до 5 сек:
+## 3.0 × (1 ± 0.667) = [1.0, 5.0].
+@export_range(0.05, 5.0, 0.05) var dust_lifetime: float = 3.0
+## Разброс жизни клубов: 0.667 × 3.0 сек — пыль гаснет вразнобой от 1 до 5 сек.
+@export_range(0.0, 1.0, 0.01) var dust_lifetime_randomness: float = 0.667
+## Площадь источника выброса: шире — шлейф рождается вдоль всей задней
+## части кузова, а не точечно под колесом.
+@export var dust_emission_extents: Vector3 = Vector3(1.0, 0.12, 0.3)
 @export var dust_direction: Vector3 = Vector3(0.0, 0.42, -1.0)
-@export_range(0.0, 90.0, 1.0) var dust_spread: float = 36.0
+@export_range(0.0, 90.0, 1.0) var dust_spread: float = 40.0
 @export_range(0.0, 20.0, 0.05) var dust_speed_min: float = 1.2
 @export_range(0.0, 40.0, 0.05) var dust_speed_max: float = 3.8
-@export var dust_gravity: Vector3 = Vector3(0.0, -0.65, 0.0)
-@export_range(0.1, 5.0, 0.05) var dust_scale_min: float = 0.75
-@export_range(0.1, 5.0, 0.05) var dust_scale_max: float = 1.45
-@export var dust_color: Color = Color(0.82, 0.78, 0.72, 0.62)
+## Гравитация клубов: лёгкая плавучесть позволяет шлейфу клубиться и мягко оседать.
+## Снижена — пыль дольше держится в воздухе, не так быстро оседает.
+@export var dust_gravity: Vector3 = Vector3(0.0, -0.5, 0.0)
+## Масштаб клубов по жизни: шире — крупные перекрывающиеся клубы.
+@export_range(0.1, 5.0, 0.05) var dust_scale_min: float = 0.9
+@export_range(0.1, 5.0, 0.05) var dust_scale_max: float = 1.75
+## Плотность альфы шлейфа: выше — пыль менее прозрачная и сочнее.
+@export var dust_color: Color = Color(0.82, 0.78, 0.72, 0.72)
 ## Освещается ли шлейф за кормой светом неба, фар и красных фонарей.
 @export var dust_lit: bool = true
 ## Собственное свечение шлейфа за кормой (0 — чистая реакция на освещение).
@@ -266,14 +278,17 @@ extends Resource
 ## Сила влияния завихрений на частицу (доля от скорости).
 @export_range(0.0, 1.0, 0.01) var dust_turbulence_influence: float = 0.28
 ## Разброс жизни облака и его торможение в воздухе.
-@export_range(0.0, 1.0, 0.01) var dust_lifetime_randomness: float = 0.42
-@export_range(0.0, 5.0, 0.05) var dust_damping_min: float = 0.45
-@export_range(0.0, 5.0, 0.05) var dust_damping_max: float = 1.1
+## Замедление: 0 — летят до конца, 3 — быстро повисают в воздухе.
+## Меньше — пыль дольше висит в шлейфе и медленнее рассеивается.
+@export_range(0.0, 5.0, 0.05) var dust_damping_min: float = 0.35
+@export_range(0.0, 5.0, 0.05) var dust_damping_max: float = 0.8
 ## Насколько облако за кормой раздувается за жизнь частицы.
-@export_range(1.0, 6.0, 0.05) var dust_growth: float = 2.55
+## Поднято: клубы растут крупнее, шлейф читается плотнее.
+@export_range(1.0, 6.0, 0.05) var dust_growth: float = 3.0
 ## Завихрения в шлейфе: 0 — ровный поток, 3 — клубящаяся стена пыли.
-@export_range(0.0, 4.0, 0.05) var dust_turbulence: float = 2.1
-@export_range(0.001, 1.0, 0.001) var dust_radius: float = 0.21
+## Сильнее — шлейф более сочный и изломанный.
+@export_range(0.0, 4.0, 0.05) var dust_turbulence: float = 2.6
+@export_range(0.001, 1.0, 0.001) var dust_radius: float = 0.24
 @export_range(0.0, 100.0, 0.5) var dust_min_speed_kmh: float = 8.0
 @export_range(0.0, 3.0, 0.01) var dust_slip_threshold: float = 0.32
 @export_range(0.0, 1.0, 0.01) var dust_handbrake_slip: float = 0.85
