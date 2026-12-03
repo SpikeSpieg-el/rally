@@ -18,7 +18,7 @@ const FIELDS := [
 	{"group":"appearance", "key":"wheel_color", "label":"Тон колёс", "kind":"color", "tip":"Окрашивается вся общая текстура колеса, не только диск."},
 	{"group":"appearance", "key":"headlight_color", "label":"Цвет света фар", "kind":"color", "tip":"Цвет пучка фар в заезде."},
 	{"group":"appearance", "key":"headlight_energy", "label":"Яркость фар", "kind":"number", "min":0.0, "max":12.0, "step":0.25, "unit":"×", "tip":"Яркость освещения дороги фарами в заезде."},
-	{"group":"appearance", "key":"charm", "label":"Брелок на зеркале", "kind":"choice", "options":[], "tip":"Фигурка-брелок на зеркале заднего вида. Виды задаются в инспекторе сцены машины: узел CharmPivot → Брелоки."},
+	{"group":"appearance", "key":"charm", "label":"Брелок на зеркале", "kind":"choice", "options":[], "tip":"Фигурка-брелок на зеркале заднего вида. Виды — в общем каталоге scenes/charms/charm_library.tscn: одна сцена на все машины, сцены машин править не нужно."},
 
 	{"group":"engine", "key":"max_torque", "node":"Torque", "label":"Пиковый момент", "kind":"number", "min":100.0, "max":900.0, "step":5.0, "unit":"Н·м", "tip":"Максимальный крутящий момент двигателя."},
 	{"group":"engine", "key":"max_rpm", "label":"Отсечка", "kind":"number", "min":3000.0, "max":10000.0, "step":100.0, "unit":"об/мин", "tip":"Максимальные обороты двигателя."},

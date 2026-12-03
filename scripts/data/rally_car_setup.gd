@@ -29,8 +29,9 @@ enum TorqueShape { CUSTOM, TURBO_PUNCH, ATMO_LINEAR, HIGH_REV }
 @export var wheel_color: Color = Color.WHITE
 @export var headlight_color: Color = Color(1.0, 0.91, 0.76, 1.0)
 @export_range(0.0, 12.0, 0.25) var headlight_energy: float = 8.0
-## Индекс вида брелока на зеркале из списка CharmPivot сцены машины (0 —
-## штатный); -1 — без брелока. Виды добавляются в инспекторе узла CharmPivot.
+## Индекс вида брелока на зеркале из каталога charm_library узла CharmPivot
+## (0 — штатный); -1 — без брелока. Виды добавляются в общую сцену каталога
+## (scenes/charms/charm_library.tscn) — все машины подключают её одной ссылкой.
 @export_range(-1, 4095, 1) var charm: int = 0
 
 @export_group("Мотор")

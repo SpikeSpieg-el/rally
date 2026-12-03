@@ -1,7 +1,9 @@
 # godot --headless --path . --script res://tests/car_charm.gd
 # Брелок на зеркале заднего вида:
 #   * в настройках внешности выбирается вид брелока (или «без брелока»);
-#   * виды добавляются в инспекторе Godot: CharmPivot → «Виды брелоков»;
+#   * виды берутся из общего каталога scenes/charms/charm_library.tscn
+#     (CharmPivot → «Каталог брелоков»); локальные — CharmPivot → «Виды
+#     брелоков» (charm_variants), без каталога и списка — штатный FigureHook;
 #   * камера гаража «из салона» (у глаз водителя, маркер CamCockpit) смотрит
 #     на брелок, пока мышь над его строкой в настройках;
 #   * витрина копирует брелок из сцены машины, машина заезда получает вид
@@ -15,6 +17,9 @@ const Golf = preload("res://scenes/rally_car2.tscn")
 const Schema = preload("res://scripts/car_customization.gd")
 const Visuals = preload("res://scripts/car_visual_customization.gd")
 const CarModels = preload("res://scripts/car_models.gd")
+
+## Виды общего каталога брелоков: подписи настроек и число пунктов списка.
+const CATALOG := ["Штатный", "Кубик", "Лапка", "Нитро", "Кольцо", "Ёлочка", "Тэру-тэру", "Кунай", "Акула"]
 
 var failures: Array[String] = []
 
@@ -128,12 +133,32 @@ func _run() -> void:
 	await _frames(2)
 	var preview_pivot: RallyCharmPivot = Visuals.charm_pivot(preview)
 	check(preview_pivot != null, "витрина копирует брелок из сцены машины")
-	check(preview_pivot != null and preview_pivot.charm_count() == 4, "на витрине все четыре вида брелока")
+	check(preview_pivot != null and preview_pivot.charm_count() == CATALOG.size(), "на витрине все виды каталога брелоков")
 	check(
-		preview_pivot != null and preview_pivot.charm_labels() == ["Штатный", "Кубик", "Лапка", "Кольцо"],
-		"виды брелоков сцены подписаны для настроек"
+		preview_pivot != null and preview_pivot.charm_labels() == CATALOG,
+		"виды каталога подписаны для настроек"
 	)
 	check(preview.has_meta(CarModels.COCKPIT_META), "витрина помнит позицию глаз водителя (CamCockpit)")
+
+	# 4б. Единый каталог: все три машины ссылаются на одну сцену каталога,
+	# а не держат собственные копии фигурок.
+	for scene_path: String in [
+		"res://scenes/rally_car.tscn",
+		"res://scenes/rally_car2.tscn",
+		"res://scenes/rally_car3.tscn",
+	]:
+		var car_scene := load(scene_path) as PackedScene
+		var library_path := ""
+		if car_scene != null:
+			var car_root: Node = car_scene.instantiate()
+			var car_pivot: RallyCharmPivot = car_root.find_child("CharmPivot", true, false) as RallyCharmPivot
+			if car_pivot != null and car_pivot.charm_library != null:
+				library_path = String(car_pivot.charm_library.resource_path)
+			car_root.free()
+		check(
+			library_path == "res://scenes/charms/charm_library.tscn",
+			"%s подключён к общему каталогу брелоков" % scene_path.get_file()
+		)
 	var setup := RallyCarSetup.new()
 	setup.charm = 2
 	Visuals.apply_charm(preview, setup)
@@ -159,9 +184,9 @@ func _run() -> void:
 	garage.open(game.config, 0, game)
 	garage.select_vehicle("mitsubishi")
 	await _frames(20)
-	check(garage._charm_labels() == ["Штатный", "Кубик", "Лапка", "Кольцо"], "гараж показывает виды брелоков машины")
+	check(garage._charm_labels() == CATALOG, "гараж показывает виды брелоков машины")
 	var charm_choice := garage._controls["charm"] as OptionButton
-	check(charm_choice != null and charm_choice.item_count == 5, "в списке брелока есть «без брелока»")
+	check(charm_choice != null and charm_choice.item_count == CATALOG.size() + 1, "в списке брелока есть «без брелока»")
 	check(charm_choice != null and not charm_choice.disabled, "выбор брелока доступен")
 	garage._create_copy()
 	garage._on_choice_changed(2, "charm")
@@ -171,7 +196,7 @@ func _run() -> void:
 		garage_pivot != null and garage_pivot.visible and garage_pivot._active_charm == 2,
 		"выбранный вид сразу виден на витрине"
 	)
-	garage._on_choice_changed(4, "charm")
+	garage._on_choice_changed(CATALOG.size(), "charm")
 	check(garage.setup.charm == -1, "последний пункт списка — «без брелока»")
 	check(garage_pivot != null and not garage_pivot.visible, "«без брелока» прячет брелок на витрине")
 	garage._on_choice_changed(1, "charm")
@@ -208,7 +233,7 @@ func _run() -> void:
 	root.add_child(golf)
 	await _frames(3)
 	var race_pivot: RallyCharmPivot = Visuals.charm_pivot(golf)
-	check(race_pivot != null and race_pivot.charm_count() == 4, "в машине заезда есть виды брелоков")
+	check(race_pivot != null and race_pivot.charm_count() == CATALOG.size(), "в машине заезда есть виды брелоков")
 	var race_setup := RallyCarSetup.new()
 	race_setup.charm = 3
 	Visuals.apply_charm(golf, race_setup)
