@@ -1,9 +1,9 @@
 """Сегмент выбора трассы не должен терять предпросмотр и выбор.
 
 Выбор трассы — список в левой панели гаража (GarageTrackPanel), а не 3D-доска:
-наведение и фокус показывают карточку и карту, не записывая выбор, а клик и
-Enter пишут трассу в RallyGame и переводят гараж к машине. Все настройки
-заезда живут в том же сегменте и скрыты на экране машины. Поведение
+клик и Enter выбирают трассу (карточка, карта, RallyGame), наведение выбор не
+меняет, а к машине гараж переходит только по кнопке «ДАЛЕЕ» или двойному
+клику. Все настройки заезда живут в том же сегменте и скрыты на экране машины. Поведение
 проверяет `tests/menu_track_focus.gd`.
 """
 from pathlib import Path
@@ -32,28 +32,40 @@ class TrackListFocusTest(unittest.TestCase):
         self.assertNotIn("_track_board", garage)
         self.assertNotIn("_track_strip", garage)
 
-    def test_panel_builds_list_and_previews_without_committing(self):
+    def test_panel_builds_list_and_hover_does_not_select(self):
         panel = read("scripts/garage_track_panel.gd")
         build = function(panel, "func _build_track_list() -> void:")
         self.assertIn("config.track_count()", build)
         self.assertIn("track_buttons.append(button)", build)
-        hover = function(panel, "func _on_track_button_hover(index: int) -> void:")
-        self.assertIn("preview_track(index)", hover)
-        self.assertNotIn("select_track", hover)
-        preview = function(panel, "func preview_track(index: int) -> void:")
-        self.assertNotIn("_sync_track", preview)
-        self.assertNotIn("select_track(", preview)
+        # Наведение и фокус больше не подменяют выбранную трассу.
+        self.assertNotIn("mouse_entered", build)
+        self.assertNotIn("focus_entered", build)
+        self.assertNotIn("func preview_track(", panel)
 
-    def test_only_press_records_choice_and_switches_phase(self):
+    def test_press_selects_but_stays_on_track_phase(self):
         panel = read("scripts/garage_track_panel.gd")
         press = function(panel, "func _on_track_button_pressed(index: int) -> void:")
         self.assertIn("select_track(index)", press)
-        self.assertIn("track_chosen.emit(index)", press)
+        self.assertIn("track_selected.emit(index)", press)
+        self.assertNotIn("track_chosen.emit", press, "клик по трассе не перебрасывает к машине")
+        double = function(panel, "func _on_track_button_gui_input(event: InputEvent, index: int) -> void:")
+        self.assertIn("double_click", double)
+        self.assertIn("track_chosen.emit(index)", double)
         garage = read("scripts/garage_menu.gd")
+        self.assertIn("_track_panel.track_selected.connect(_on_track_selected)", garage)
         self.assertIn("_track_panel.track_chosen.connect(_on_track_chosen)", garage)
-        self.assertIn("_track_panel.track_previewed.connect(_on_track_previewed)", garage)
-        chosen = function(garage, "func _on_track_chosen(_index: int) -> void:")
-        self.assertIn("_enter_car_phase()", chosen)
+        selected = function(garage, "func _on_track_selected(index: int) -> void:")
+        self.assertNotIn("_enter_car_phase", selected)
+
+    def test_next_button_leads_to_car(self):
+        scene = read("scenes/garage_menu.tscn")
+        self.assertIn('node name="NextButton" type="Button" parent="BottomBar"', scene)
+        garage = read("scripts/garage_menu.gd")
+        self.assertIn("_next_button.pressed.connect(_on_next_pressed)", garage)
+        self.assertIn("_enter_car_phase()", function(garage, "func _on_next_pressed() -> void:"))
+        self.assertIn("_enter_car_phase()", function(garage, "func _on_track_chosen(_index: int) -> void:"))
+        self.assertIn("_next_button.visible = true", function(garage, "func _enter_track_phase() -> void:"))
+        self.assertIn("_next_button.visible = false", function(garage, "func _enter_car_phase() -> void:"))
 
     def test_track_settings_live_in_track_segment_only(self):
         garage = read("scripts/garage_menu.gd")

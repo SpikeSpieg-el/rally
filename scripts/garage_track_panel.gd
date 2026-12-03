@@ -8,9 +8,12 @@
 ## Скрипт только заполняет тексты из MenuLayout, цвета и отступы из UiTheme и
 ## строит кнопки-чипы из узла ChipTemplate (число пресетов задаёт конфиг).
 ##
-## Трасса выбирается в списке этой панели, условия — чипами рядом. Каждое
-## изменение сразу пишется в RallyGame (select_*), поэтому гараж, карта на
-## полотне витрины и заезд видят одно и то же.
+## Трасса выбирается в списке этой панели (клик или Enter), условия — чипами
+## ниже. Каждое изменение сразу пишется в RallyGame (select_*), поэтому гараж,
+## карта на полотне витрины и заезд видят одно и то же. К машине гараж
+## переходит только по кнопке «ДАЛЕЕ» (или двойному клику по строке): выбор
+## трассы больше не перебрасывает к машине сам, и условия можно спокойно
+## настроить. Наведение мыши выбор не меняет.
 class_name GarageTrackPanel
 extends PanelContainer
 
@@ -39,10 +42,13 @@ var selected_profile: int = 0
 var selected_time: int = 0
 var selected_transmission: int = 0
 
-## Наведение/фокус на строке списка: показать карточку и карту, не выбирая.
-signal track_previewed(index: int)
 ## Клик или Enter на строке списка: трасса выбрана и записана в RallyGame.
+## Гараж остаётся на выборе трассы — обновляет карту на полотне витрины.
+signal track_selected(index: int)
+## Двойной клик по строке: выбрать и сразу перейти к машине (как «ДАЛЕЕ»).
 signal track_chosen(index: int)
+## Изменилась трасса или условия — гараж обновляет сводку внизу.
+signal selection_changed
 
 var track_buttons: Array[Button] = []
 var weather_buttons: Array[Button] = []
@@ -52,6 +58,8 @@ var transmission_buttons: Array[Button] = []
 
 var _built: bool = false
 var _marathon_stages: int = 0
+## Стиль строки выбранной трассы (создаётся один раз из темы).
+var _selected_style: StyleBoxFlat = null
 
 @onready var _column: VBoxContainer = $PanelScroll/Column
 @onready var _heading: Label = $PanelScroll/Column/TracksHeading
@@ -508,6 +516,7 @@ func _refresh() -> void:
 	_paint_choices(time_buttons, selected_time, t)
 	_paint_choices(transmission_buttons, selected_transmission, t)
 	_refresh_track_buttons()
+	selection_changed.emit()
 
 	var track: TrackConfigType = _current_track()
 	var weather: WeatherType = config.get_weather(selected_weather) as WeatherType
@@ -547,17 +556,6 @@ func _paint_choices(buttons: Array[Button], chosen: int, t: UiThemeType) -> void
 		buttons[i].modulate = t.condition_selected_color if i == chosen else t.condition_idle_color
 
 
-## Наведение или фокус на строке списка: показать карточку и карту трассы,
-## но ещё не записывать выбор в RallyGame — это делает select_track().
-func preview_track(index: int) -> void:
-	if config == null or index < 0 or index >= config.track_count():
-		return
-	if index == selected_track:
-		return
-	selected_track = index
-	_refresh()
-
-
 # ---------------------------------------------------------------------------
 # Список трасс и режимы фаз гаража
 # ---------------------------------------------------------------------------
@@ -584,32 +582,82 @@ func _build_track_list() -> void:
 		button.clip_text = true
 		button.custom_minimum_size = Vector2(0.0, t.chip_height)
 		button.add_theme_font_size_override("font_size", t.font_chip)
-		button.mouse_entered.connect(_on_track_button_hover.bind(i))
-		button.focus_entered.connect(_on_track_button_hover.bind(i))
 		button.pressed.connect(_on_track_button_pressed.bind(i))
+		button.gui_input.connect(_on_track_button_gui_input.bind(i))
 		_tracks_list.add_child(button)
 		track_buttons.append(button)
 
 
-## Наведение или фокус: предпросмотр без записи выбора в RallyGame.
-func _on_track_button_hover(index: int) -> void:
-	preview_track(index)
-	track_previewed.emit(index)
-
-
-## Клик или Enter: выбрать трассу и сообщить гаражу, что пора к машине.
+## Клик или Enter: выбрать трассу (карточка, карта, RallyGame). Гараж остаётся
+## на выборе трассы — дальше пользователь жмёт «ДАЛЕЕ».
 func _on_track_button_pressed(index: int) -> void:
 	if config == null or index < 0 or index >= config.track_count():
 		return
 	select_track(index)
+	track_selected.emit(index)
+
+
+## Двойной клик мышью по строке — короткий путь «выбрать и ДАЛЕЕ».
+func _on_track_button_gui_input(event: InputEvent, index: int) -> void:
+	var mouse := event as InputEventMouseButton
+	if mouse == null or not mouse.pressed or not mouse.double_click or mouse.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if config == null or index < 0 or index >= config.track_count():
+		return
+	select_track(index)
+	track_selected.emit(index)
 	track_chosen.emit(index)
+	accept_event()
 
 
-## Подсветить выбранную строку списка (как чипы условий).
+## Подсветить выбранную строку списка: цвет текста как у чипов условий плюс
+## рамка с акцентной полосой слева — выбор видно и без фокуса клавиатуры.
 func _refresh_track_buttons() -> void:
 	var t := theme_cfg()
 	for i in range(track_buttons.size()):
-		track_buttons[i].modulate = t.condition_selected_color if i == selected_track else t.condition_idle_color
+		var button := track_buttons[i]
+		var chosen := i == selected_track
+		button.modulate = t.condition_selected_color if chosen else t.condition_idle_color
+		if chosen:
+			var style := _selected_row_style(t)
+			for state in ["normal", "hover", "pressed", "focus"]:
+				button.add_theme_stylebox_override(state, style)
+		else:
+			for state in ["normal", "hover", "pressed", "focus"]:
+				button.remove_theme_stylebox_override(state)
+
+
+func _selected_row_style(t: UiThemeType) -> StyleBoxFlat:
+	if _selected_style == null:
+		_selected_style = StyleBoxFlat.new()
+		_selected_style.bg_color = Color(t.accent, 0.16)
+		_selected_style.border_color = t.accent
+		_selected_style.set_border_width_all(1)
+		_selected_style.border_width_left = 4
+		_selected_style.set_corner_radius_all(3)
+		_selected_style.content_margin_left = 10.0
+		_selected_style.content_margin_right = 8.0
+		_selected_style.content_margin_top = 2.0
+		_selected_style.content_margin_bottom = 2.0
+	return _selected_style
+
+
+## Короткая сводка выбора для строки статуса гаража: трасса и условия.
+func selection_summary() -> String:
+	var track: TrackConfigType = _current_track()
+	if config == null or track == null:
+		return ""
+	var weather: WeatherType = config.get_weather(selected_weather) as WeatherType
+	var profile: ProfileType = config.get_profile(selected_profile) as ProfileType
+	var parts: Array[String] = [track.display_name]
+	if weather != null:
+		parts.append(weather.display_name)
+	if profile != null:
+		parts.append(profile.display_name)
+	var times := layout().time_labels
+	if selected_time >= 0 and selected_time < times.size():
+		parts.append(String(times[selected_time]))
+	return "  ·  ".join(parts)
 
 
 ## Фаза трассы: панель выбора видна целиком.

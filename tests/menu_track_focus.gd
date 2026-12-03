@@ -62,24 +62,31 @@ func _run() -> void:
 	check(garage._turntable.visible, "машина не прячется на фазе трассы")
 	check(not garage._reset.visible and not garage._save.visible, "кнопки пресетов скрыты на фазе трассы")
 
-	# Наведение/фокус на другой строке: предпросмотр без записи выбора.
-	panel._on_track_button_hover(2)
-	check(panel.selected_track == 2, "наведение переключает предпросмотр списка")
-	check(int(game.track_index) == 0, "наведение не пишет выбор в RallyGame")
-	await _frames(2)
-	check(garage._canvas_cache.size() > 0 and int(garage._canvas_cache[0]) == 2, "карта на полотне следует за предпросмотром")
+	check(garage._next_button.visible, "на фазе трассы видна кнопка «ДАЛЕЕ»")
 
-	# Фокус списка стоит на выбранной (просматриваемой) трассе.
+	# Наведение мыши выбор не меняет.
+	panel.track_buttons[2].mouse_entered.emit()
+	check(panel.selected_track == 0 and int(game.track_index) == 0, "наведение не меняет выбранную трассу")
+
+	# Фокус списка стоит на выбранной трассе.
 	garage._enter_track_phase()
 	await _frames(1)
 	check(panel.track_buttons[panel.selected_track].has_focus(), "фокус клавиатуры стоит на строке выбранной трассы")
 
-	# Клик или Enter: выбор записывается и гараж переезжает к машине.
+	# Клик или Enter: трасса выбрана, но гараж остаётся на выборе трассы.
 	panel._on_track_button_pressed(2)
 	check(int(game.track_index) == 2, "выбор трассы записан в RallyGame")
-	check(not garage._track_phase, "после выбора камера у машины")
+	check(garage._track_phase and panel.visible, "клик по трассе не перебрасывает к машине")
+	check(garage._status.text.contains("ДАЛЕЕ"), "внизу подсказка нажать «ДАЛЕЕ»")
+	await _frames(2)
+	check(garage._canvas_cache.size() > 0 and int(garage._canvas_cache[0]) == 2, "карта на полотне следует за выбором")
+
+	# «ДАЛЕЕ»: гараж переезжает к машине.
+	garage._next_button.pressed.emit()
+	check(not garage._track_phase, "после «ДАЛЕЕ» камера у машины")
 	check(not panel.visible, "настройки трассы скрыты на экране машины")
-	check(garage._start.visible, "у машины доступен старт заезда")
+	check(garage._start.visible and not garage._next_button.visible, "у машины доступен старт, «ДАЛЕЕ» скрыта")
+	check(int(game.track_index) == 2, "выбранная трасса сохранилась")
 
 	# Обратно к трассе: список снова виден и в фокусе.
 	garage._enter_track_phase()
