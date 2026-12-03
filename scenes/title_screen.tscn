@@ -1,17 +1,10 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene format=3 uid="uid://b4ee0qcgssccv"]
 
-[ext_resource type="Script" path="res://scripts/title_screen.gd" id="script"]
-[ext_resource type="PackedScene" path="res://scenes/menu/menu_stage.tscn" id="stage"]
-[ext_resource type="Shader" path="res://shaders/title_gradient.gdshader" id="gradient"]
-[ext_resource type="Shader" path="res://shaders/speed_fx.gdshader" id="retro"]
-[ext_resource type="Script" path="res://scripts/ui/rally_radio_card.gd" id="radio_card"]
-
-[sub_resource type="ShaderMaterial" id="ShadeMaterial"]
-shader = ExtResource("gradient")
-shader_parameter/solid_until = 0.25
-shader_parameter/fade_until = 0.67
-shader_parameter/left_opacity = 0.96
-shader_parameter/bottom_opacity = 0.16
+[ext_resource type="Shader" uid="uid://bbyrqdeskk1sl" path="res://shaders/title_gradient.gdshader" id="gradient"]
+[ext_resource type="Script" uid="uid://ct3hs3w6eqtf0" path="res://scripts/ui/rally_radio_card.gd" id="radio_card"]
+[ext_resource type="Shader" uid="uid://cjk0afgvjqwx0" path="res://shaders/speed_fx.gdshader" id="retro"]
+[ext_resource type="Script" uid="uid://dytayc7tvffiv" path="res://scripts/title_screen.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://ley3rkyx6w1c" path="res://scenes/menu/menu_stage.tscn" id="stage"]
 
 [sub_resource type="ShaderMaterial" id="RetroMaterial"]
 shader = ExtResource("retro")
@@ -20,12 +13,27 @@ shader_parameter/resolution_y = 360.0
 shader_parameter/color_levels = 31.0
 shader_parameter/dither_strength = 0.65
 shader_parameter/speed_intensity = 0.0
+shader_parameter/blur_strength = 0.012
 shader_parameter/vignette_strength = 0.1
+shader_parameter/camera_mode = 0
+shader_parameter/blur_gain = 2.0
+shader_parameter/cockpit_scale = 0.8
+shader_parameter/speed_stretch = 0.02
+shader_parameter/speed_stretch_gain = 1.0
+shader_parameter/low_power_mode = false
+
+[sub_resource type="ShaderMaterial" id="ShadeMaterial"]
+shader = ExtResource("gradient")
+shader_parameter/shade_color = Color(0.012, 0.02, 0.025, 1)
+shader_parameter/solid_until = 0.25
+shader_parameter/fade_until = 0.67
+shader_parameter/left_opacity = 0.96
+shader_parameter/bottom_opacity = 0.16
 
 [sub_resource type="StyleBoxFlat" id="Secondary"]
 content_margin_left = 26.0
 content_margin_right = 24.0
-bg_color = Color(0.07, 0.10, 0.11, 0.7)
+bg_color = Color(0.07, 0.1, 0.11, 0.7)
 border_width_bottom = 1
 border_color = Color(0.42, 0.48, 0.46, 0.35)
 
@@ -44,7 +52,7 @@ border_width_right = 2
 border_width_bottom = 2
 border_color = Color(1, 0.75, 0.37, 0.9)
 
-[node name="TitleScreen" type="Control"]
+[node name="TitleScreen" type="Control" unique_id=528631564]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -53,23 +61,25 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("script")
 
-[node name="WorldViewport" type="SubViewport" parent="."]
+[node name="WorldViewport" type="SubViewport" parent="." unique_id=929531682]
 own_world_3d = true
 size = Vector2i(960, 540)
 render_target_update_mode = 0
 
-[node name="MenuStage" parent="WorldViewport" instance=ExtResource("stage")]
+[node name="MenuStage" parent="WorldViewport" unique_id=124041281 instance=ExtResource("stage")]
 
-[node name="RetroLook" type="ColorRect" parent="WorldViewport"]
+[node name="RetroLook" type="ColorRect" parent="WorldViewport" unique_id=1363948736]
+visible = false
+material = SubResource("RetroMaterial")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-material = SubResource("RetroMaterial")
 
-[node name="Preview" type="TextureRect" parent="."]
+[node name="Preview" type="TextureRect" parent="." unique_id=944545448]
+texture_filter = 1
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -78,10 +88,9 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
-stretch_mode = 0
-texture_filter = 1
 
-[node name="Shade" type="ColorRect" parent="."]
+[node name="Shade" type="ColorRect" parent="." unique_id=1333685386]
+material = SubResource("ShadeMaterial")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -89,10 +98,10 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-material = SubResource("ShadeMaterial")
 
-[node name="Menu" type="MarginContainer" parent="."]
+[node name="Menu" type="MarginContainer" parent="." unique_id=258188947]
 layout_mode = 1
+anchors_preset = -1
 anchor_right = 0.38
 anchor_bottom = 1.0
 offset_left = 80.0
@@ -100,49 +109,49 @@ offset_top = 64.0
 offset_bottom = -60.0
 mouse_filter = 2
 
-[node name="Column" type="VBoxContainer" parent="Menu"]
+[node name="Column" type="VBoxContainer" parent="Menu" unique_id=728175038]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="TopSpace" type="Control" parent="Menu/Column"]
+[node name="TopSpace" type="Control" parent="Menu/Column" unique_id=1676372]
 layout_mode = 2
 size_flags_vertical = 3
 size_flags_stretch_ratio = 0.7
 mouse_filter = 2
 
-[node name="Title" type="Label" parent="Menu/Column"]
+[node name="Title" type="Label" parent="Menu/Column" unique_id=761160150]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.96, 0.92, 1)
 theme_override_font_sizes/font_size = 104
 text = "RALLY"
 
-[node name="ActionsSpace" type="Control" parent="Menu/Column"]
+[node name="ActionsSpace" type="Control" parent="Menu/Column" unique_id=769226365]
 custom_minimum_size = Vector2(0, 35)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Actions" type="VBoxContainer" parent="Menu/Column"]
+[node name="Actions" type="VBoxContainer" parent="Menu/Column" unique_id=86496360]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="StartButton" type="Button" parent="Menu/Column/Actions"]
+[node name="StartButton" type="Button" parent="Menu/Column/Actions" unique_id=648111554]
 custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
 focus_neighbor_top = NodePath("../QuitButton")
 focus_neighbor_bottom = NodePath("../TestPadButton")
 theme_override_colors/font_color = Color(0.96, 0.96, 0.92, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
 theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("Secondary")
-theme_override_styles/hover = SubResource("SecondaryHover")
 theme_override_styles/pressed = SubResource("SecondaryHover")
+theme_override_styles/hover = SubResource("SecondaryHover")
 theme_override_styles/focus = SubResource("Focus")
 text = "НАЧАТЬ ЗАЕЗД"
 alignment = 0
 
-[node name="TestPadButton" type="Button" parent="Menu/Column/Actions"]
+[node name="TestPadButton" type="Button" parent="Menu/Column/Actions" unique_id=401601699]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 focus_neighbor_top = NodePath("../StartButton")
@@ -150,13 +159,13 @@ focus_neighbor_bottom = NodePath("../SettingsButton")
 theme_override_colors/font_color = Color(0.88, 0.91, 0.88, 1)
 theme_override_font_sizes/font_size = 17
 theme_override_styles/normal = SubResource("Secondary")
-theme_override_styles/hover = SubResource("SecondaryHover")
 theme_override_styles/pressed = SubResource("SecondaryHover")
+theme_override_styles/hover = SubResource("SecondaryHover")
 theme_override_styles/focus = SubResource("Focus")
 text = "ТЕСТ-ПОЛИГОН"
 alignment = 0
 
-[node name="SettingsButton" type="Button" parent="Menu/Column/Actions"]
+[node name="SettingsButton" type="Button" parent="Menu/Column/Actions" unique_id=1240459518]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 focus_neighbor_top = NodePath("../TestPadButton")
@@ -164,13 +173,13 @@ focus_neighbor_bottom = NodePath("../QuitButton")
 theme_override_colors/font_color = Color(0.88, 0.91, 0.88, 1)
 theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("Secondary")
-theme_override_styles/hover = SubResource("SecondaryHover")
 theme_override_styles/pressed = SubResource("SecondaryHover")
+theme_override_styles/hover = SubResource("SecondaryHover")
 theme_override_styles/focus = SubResource("Focus")
 text = "НАСТРОЙКИ"
 alignment = 0
 
-[node name="QuitButton" type="Button" parent="Menu/Column/Actions"]
+[node name="QuitButton" type="Button" parent="Menu/Column/Actions" unique_id=1806719339]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 focus_neighbor_top = NodePath("../SettingsButton")
@@ -178,19 +187,18 @@ focus_neighbor_bottom = NodePath("../StartButton")
 theme_override_colors/font_color = Color(0.88, 0.91, 0.88, 1)
 theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("Secondary")
-theme_override_styles/hover = SubResource("SecondaryHover")
 theme_override_styles/pressed = SubResource("SecondaryHover")
+theme_override_styles/hover = SubResource("SecondaryHover")
 theme_override_styles/focus = SubResource("Focus")
 text = "ВЫХОД"
 alignment = 0
 
-[node name="BottomSpace" type="Control" parent="Menu/Column"]
+[node name="BottomSpace" type="Control" parent="Menu/Column" unique_id=769414525]
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
-
-[node name="RadioCard" type="PanelContainer" parent="."]
+[node name="RadioCard" type="PanelContainer" parent="." unique_id=1134023720]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
@@ -205,7 +213,3 @@ grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
 script = ExtResource("radio_card")
-compact = false
-show_controls = true
-station_override = ""
-
