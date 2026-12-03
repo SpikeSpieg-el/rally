@@ -5,6 +5,7 @@
 [ext_resource type="Curve3D" uid="uid://cnkrnb4gwuihg" path="res://data/tracks/stage_forest_route.tres" id="2_curve"]
 [ext_resource type="Script" uid="uid://b2d0dbu27a666" path="res://scripts/data/rally_route_section.gd" id="3_7uqyg"]
 [ext_resource type="Resource" uid="uid://cbrvilaj3lkrg" path="res://data/stage/dense_forest_scenery.tres" id="3_scenery"]
+[ext_resource type="Script" uid="uid://de4o0lhumtdtw" path="res://scripts/data/rally_terrain_patch.gd" id="6_7uqyg"]
 
 [resource]
 script = ExtResource("1_script")

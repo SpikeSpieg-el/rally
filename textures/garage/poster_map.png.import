@@ -2,17 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdgzj8e3y6df"
+uid="uid://cdg0j8e3y6df"
 path.s3tc="res://.godot/imported/poster_map.png-3d09d515e2a0866515d8ec5af0d1dd96.s3tc.ctex"
+path.etc2="res://.godot/imported/poster_map.png-3d09d515e2a0866515d8ec5af0d1dd96.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/garage/poster_map.png"
-dest_files=["res://.godot/imported/poster_map.png-3d09d515e2a0866515d8ec5af0d1dd96.s3tc.ctex"]
+dest_files=["res://.godot/imported/poster_map.png-3d09d515e2a0866515d8ec5af0d1dd96.s3tc.ctex", "res://.godot/imported/poster_map.png-3d09d515e2a0866515d8ec5af0d1dd96.etc2.ctex"]
 
 [params]
 

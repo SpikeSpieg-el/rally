@@ -2,17 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ewiam02wl9h4"
+uid="uid://ewiam02wmah4"
 path.s3tc="res://.godot/imported/wood_workbench.png-86f1c78b026001d2d061ce2383711734.s3tc.ctex"
+path.etc2="res://.godot/imported/wood_workbench.png-86f1c78b026001d2d061ce2383711734.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/garage/wood_workbench.png"
-dest_files=["res://.godot/imported/wood_workbench.png-86f1c78b026001d2d061ce2383711734.s3tc.ctex"]
+dest_files=["res://.godot/imported/wood_workbench.png-86f1c78b026001d2d061ce2383711734.s3tc.ctex", "res://.godot/imported/wood_workbench.png-86f1c78b026001d2d061ce2383711734.etc2.ctex"]
 
 [params]
 

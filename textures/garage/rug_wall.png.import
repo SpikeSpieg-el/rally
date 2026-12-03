@@ -2,17 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://h7ynd9isl8d"
+uid="uid://h7yneaisl8d"
 path.s3tc="res://.godot/imported/rug_wall.png-06713765cee1decb727d49c659dd6294.s3tc.ctex"
+path.etc2="res://.godot/imported/rug_wall.png-06713765cee1decb727d49c659dd6294.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/garage/rug_wall.png"
-dest_files=["res://.godot/imported/rug_wall.png-06713765cee1decb727d49c659dd6294.s3tc.ctex"]
+dest_files=["res://.godot/imported/rug_wall.png-06713765cee1decb727d49c659dd6294.s3tc.ctex", "res://.godot/imported/rug_wall.png-06713765cee1decb727d49c659dd6294.etc2.ctex"]
 
 [params]
 

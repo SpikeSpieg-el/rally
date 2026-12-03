@@ -2,17 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://g1t9tprp5a03"
+uid="uid://g1uatprp5a03"
 path.s3tc="res://.godot/imported/license_plate.png-c5b9b91bd15f5929a09455dc2fcd22ed.s3tc.ctex"
+path.etc2="res://.godot/imported/license_plate.png-c5b9b91bd15f5929a09455dc2fcd22ed.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/garage/license_plate.png"
-dest_files=["res://.godot/imported/license_plate.png-c5b9b91bd15f5929a09455dc2fcd22ed.s3tc.ctex"]
+dest_files=["res://.godot/imported/license_plate.png-c5b9b91bd15f5929a09455dc2fcd22ed.s3tc.ctex", "res://.godot/imported/license_plate.png-c5b9b91bd15f5929a09455dc2fcd22ed.etc2.ctex"]
 
 [params]
 

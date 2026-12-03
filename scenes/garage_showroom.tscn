@@ -2,26 +2,26 @@
 
 [ext_resource type="PackedScene" uid="uid://bnolykrqylfnv" path="res://low_poly_lance_evo.tscn" id="car_model"]
 [ext_resource type="PackedScene" uid="uid://cpkdunodqqj5p" path="res://scenes/props/generator.tscn" id="generator"]
+[ext_resource type="Material" uid="uid://cj3vkgjqssae" path="res://materials/garage/brick_wall.tres" id="mat_brick_wall"]
+[ext_resource type="Material" uid="uid://fbpsjprw5ajk" path="res://materials/garage/calendar.tres" id="mat_calendar"]
+[ext_resource type="Material" uid="uid://dmem8itms4h0" path="res://materials/garage/cardboard.tres" id="mat_cardboard"]
+[ext_resource type="Material" uid="uid://cly7esevfhb2" path="res://materials/garage/floor_concrete.tres" id="mat_floor_concrete"]
+[ext_resource type="Material" uid="uid://dmq2abdfuaru" path="res://materials/garage/license_plate.tres" id="mat_license_plate"]
+[ext_resource type="Material" uid="uid://fjp6vt05q4h6" path="res://materials/garage/pegboard.tres" id="mat_pegboard"]
+[ext_resource type="Material" uid="uid://xo63airax67" path="res://materials/garage/photo_forest.tres" id="mat_photo_forest"]
+[ext_resource type="Material" uid="uid://d6qgae4hu8qx" path="res://materials/garage/photo_sunset.tres" id="mat_photo_sunset"]
+[ext_resource type="Material" uid="uid://iawire4ggn8x" path="res://materials/garage/poster_map.tres" id="mat_poster_map"]
+[ext_resource type="Material" uid="uid://clbc3m6en2at" path="res://materials/garage/poster_rally.tres" id="mat_poster_rally"]
+[ext_resource type="Material" uid="uid://iw0y5sf23n02" path="res://materials/garage/radio_front.tres" id="mat_radio_front"]
+[ext_resource type="Material" uid="uid://b516cthimyac" path="res://materials/garage/rug_floor.tres" id="mat_rug_floor"]
+[ext_resource type="Material" uid="uid://gwy8xop2dc5p" path="res://materials/garage/rug_wall.tres" id="mat_rug_wall"]
+[ext_resource type="Material" uid="uid://gm4y2075qhxq" path="res://materials/garage/window_view.tres" id="mat_window_view"]
+[ext_resource type="Material" uid="uid://cyubo01waw6c" path="res://materials/garage/wood_paneling.tres" id="mat_wood_paneling"]
+[ext_resource type="Material" uid="uid://efs48a6acrkn" path="res://materials/garage/wood_workbench.tres" id="mat_wood_workbench"]
 [ext_resource type="Script" uid="uid://cri301mtntwul" path="res://scripts/stage_preview.gd" id="stage_preview_script"]
+[ext_resource type="PackedScene" uid="uid://clco44dhyieed" path="res://scenes/props/table.tscn" id="table_prop"]
 [ext_resource type="PackedScene" uid="uid://cybn2n7acr7er" path="res://scenes/props/tire_stack.tscn" id="tire_stack"]
 [ext_resource type="PackedScene" uid="uid://c1mq52mk4elhl" path="res://scenes/props/traffic_cone.tscn" id="traffic_cone"]
-[ext_resource type="PackedScene" uid="uid://clco44dhyieed" path="res://scenes/props/table.tscn" id="table_prop"]
-[ext_resource type="Material" uid="uid://cly7esevfhb2" path="res://materials/garage/floor_concrete.tres" id="mat_floor_concrete"]
-[ext_resource type="Material" uid="uid://cj3vkgjqssae" path="res://materials/garage/brick_wall.tres" id="mat_brick_wall"]
-[ext_resource type="Material" uid="uid://cyubo01v9w6c" path="res://materials/garage/wood_paneling.tres" id="mat_wood_paneling"]
-[ext_resource type="Material" uid="uid://efs48a59crkn" path="res://materials/garage/wood_workbench.tres" id="mat_wood_workbench"]
-[ext_resource type="Material" uid="uid://fjp6vt05q4h6" path="res://materials/garage/pegboard.tres" id="mat_pegboard"]
-[ext_resource type="Material" uid="uid://dmem8itms4h0" path="res://materials/garage/cardboard.tres" id="mat_cardboard"]
-[ext_resource type="Material" uid="uid://b516cthimx9c" path="res://materials/garage/rug_floor.tres" id="mat_rug_floor"]
-[ext_resource type="Material" uid="uid://gwy8xop2dc5p" path="res://materials/garage/rug_wall.tres" id="mat_rug_wall"]
-[ext_resource type="Material" uid="uid://clbc3m6en2at" path="res://materials/garage/poster_rally.tres" id="mat_poster_rally"]
-[ext_resource type="Material" uid="uid://iawire4ggn8x" path="res://materials/garage/poster_map.tres" id="mat_poster_map"]
-[ext_resource type="Material" uid="uid://fbpsjprw5ajk" path="res://materials/garage/calendar.tres" id="mat_calendar"]
-[ext_resource type="Material" uid="uid://xo629irax67" path="res://materials/garage/photo_forest.tres" id="mat_photo_forest"]
-[ext_resource type="Material" uid="uid://d6qgae4hu8qx" path="res://materials/garage/photo_sunset.tres" id="mat_photo_sunset"]
-[ext_resource type="Material" uid="uid://iw0y5sf23n02" path="res://materials/garage/radio_front.tres" id="mat_radio_front"]
-[ext_resource type="Material" uid="uid://dmq19bdft9ru" path="res://materials/garage/license_plate.tres" id="mat_license_plate"]
-[ext_resource type="Material" uid="uid://gm4y2075qhxq" path="res://materials/garage/window_view.tres" id="mat_window_view"]
 
 [sub_resource type="Environment" id="ShowroomEnvironment"]
 background_mode = 1
@@ -45,177 +45,6 @@ fog_density = 0.008
 adjustment_enabled = true
 adjustment_saturation = 1.08
 
-[sub_resource type="StandardMaterial3D" id="ToolboxMaterial"]
-albedo_color = Color(0.62, 0.1, 0.07, 1)
-metallic = 0.35
-roughness = 0.5
-
-[sub_resource type="StandardMaterial3D" id="DrawerMaterial"]
-albedo_color = Color(0.75, 0.77, 0.8, 1)
-metallic = 0.8
-roughness = 0.3
-
-[sub_resource type="StandardMaterial3D" id="WireMaterial"]
-albedo_color = Color(0.04, 0.04, 0.04, 1)
-roughness = 0.6
-
-[sub_resource type="StandardMaterial3D" id="ChromeMaterial"]
-albedo_color = Color(0.78, 0.78, 0.8, 1)
-metallic = 0.9
-roughness = 0.25
-
-[sub_resource type="StandardMaterial3D" id="DarkMetalMaterial"]
-albedo_color = Color(0.12, 0.13, 0.14, 1)
-metallic = 0.6
-roughness = 0.5
-
-[sub_resource type="StandardMaterial3D" id="EnamelWhiteMaterial"]
-albedo_color = Color(0.88, 0.86, 0.8, 1)
-roughness = 0.28
-
-[sub_resource type="StandardMaterial3D" id="ShadeGreenMaterial"]
-albedo_color = Color(0.17, 0.33, 0.25, 1)
-metallic = 0.3
-roughness = 0.4
-cull_mode = 2
-
-[sub_resource type="StandardMaterial3D" id="BulbWarmMaterial"]
-albedo_color = Color(1, 0.85, 0.6, 1)
-emission_enabled = true
-emission = Color(1, 0.7, 0.38, 1)
-emission_energy_multiplier = 7.0
-
-[sub_resource type="StandardMaterial3D" id="GarlandYellowMaterial"]
-albedo_color = Color(1, 0.72, 0.22, 1)
-emission_enabled = true
-emission = Color(1, 0.72, 0.22, 1)
-emission_energy_multiplier = 4.5
-
-[sub_resource type="StandardMaterial3D" id="GarlandRedMaterial"]
-albedo_color = Color(1, 0.22, 0.12, 1)
-emission_enabled = true
-emission = Color(1, 0.22, 0.12, 1)
-emission_energy_multiplier = 4.5
-
-[sub_resource type="StandardMaterial3D" id="GarlandGreenMaterial"]
-albedo_color = Color(0.35, 1, 0.32, 1)
-emission_enabled = true
-emission = Color(0.35, 1, 0.32, 1)
-emission_energy_multiplier = 4.5
-
-[sub_resource type="StandardMaterial3D" id="GarlandBlueMaterial"]
-albedo_color = Color(0.3, 0.5, 1, 1)
-emission_enabled = true
-emission = Color(0.3, 0.5, 1, 1)
-emission_energy_multiplier = 4.5
-
-[sub_resource type="StandardMaterial3D" id="SofaMaterial"]
-albedo_color = Color(0.36, 0.2, 0.12, 1)
-roughness = 1.0
-
-[sub_resource type="StandardMaterial3D" id="SofaCushionMaterial"]
-albedo_color = Color(0.42, 0.25, 0.15, 1)
-roughness = 1.0
-
-[sub_resource type="StandardMaterial3D" id="CurtainMaterial"]
-albedo_color = Color(0.86, 0.74, 0.52, 1)
-roughness = 1.0
-cull_mode = 2
-
-[sub_resource type="StandardMaterial3D" id="JarGlassMaterial"]
-albedo_color = Color(0.36, 0.46, 0.2, 1)
-metallic = 0.1
-roughness = 0.08
-
-[sub_resource type="StandardMaterial3D" id="JarTomatoMaterial"]
-albedo_color = Color(0.62, 0.16, 0.08, 1)
-metallic = 0.1
-roughness = 0.08
-
-[sub_resource type="StandardMaterial3D" id="JarJamMaterial"]
-albedo_color = Color(0.38, 0.06, 0.12, 1)
-metallic = 0.1
-roughness = 0.08
-
-[sub_resource type="StandardMaterial3D" id="JarLidMaterial"]
-albedo_color = Color(0.85, 0.66, 0.2, 1)
-metallic = 0.85
-roughness = 0.3
-
-[sub_resource type="StandardMaterial3D" id="PaintBlueMaterial"]
-albedo_color = Color(0.16, 0.32, 0.62, 1)
-metallic = 0.4
-roughness = 0.45
-
-[sub_resource type="StandardMaterial3D" id="PaintCanMaterial"]
-albedo_color = Color(0.68, 0.68, 0.7, 1)
-metallic = 0.75
-roughness = 0.35
-
-[sub_resource type="StandardMaterial3D" id="LeafMaterial"]
-albedo_color = Color(0.17, 0.4, 0.15, 1)
-roughness = 0.75
-
-[sub_resource type="StandardMaterial3D" id="PotMaterial"]
-albedo_color = Color(0.62, 0.3, 0.18, 1)
-roughness = 0.85
-
-[sub_resource type="StandardMaterial3D" id="CatMaterial"]
-albedo_color = Color(0.85, 0.48, 0.18, 1)
-roughness = 1.0
-
-[sub_resource type="StandardMaterial3D" id="CatWhiteMaterial"]
-albedo_color = Color(0.92, 0.88, 0.8, 1)
-roughness = 1.0
-
-[sub_resource type="StandardMaterial3D" id="GoldMaterial"]
-albedo_color = Color(0.88, 0.66, 0.24, 1)
-metallic = 1.0
-roughness = 0.28
-
-[sub_resource type="StandardMaterial3D" id="MugMaterial"]
-albedo_color = Color(0.7, 0.12, 0.1, 1)
-roughness = 0.25
-
-[sub_resource type="StandardMaterial3D" id="BookRedMaterial"]
-albedo_color = Color(0.5, 0.1, 0.08, 1)
-roughness = 0.9
-
-[sub_resource type="StandardMaterial3D" id="BookBlueMaterial"]
-albedo_color = Color(0.12, 0.18, 0.4, 1)
-roughness = 0.9
-
-[sub_resource type="StandardMaterial3D" id="ToyCarMaterial"]
-albedo_color = Color(0.85, 0.12, 0.1, 1)
-metallic = 0.5
-roughness = 0.3
-
-[sub_resource type="StandardMaterial3D" id="ClockFaceMaterial"]
-albedo_color = Color(0.95, 0.93, 0.86, 1)
-roughness = 0.5
-
-[sub_resource type="StandardMaterial3D" id="HandleRedMaterial"]
-albedo_color = Color(0.8, 0.12, 0.08, 1)
-roughness = 0.4
-
-[sub_resource type="StandardMaterial3D" id="HandleYellowMaterial"]
-albedo_color = Color(0.92, 0.68, 0.1, 1)
-roughness = 0.4
-
-[sub_resource type="StandardMaterial3D" id="WoodHandleMaterial"]
-albedo_color = Color(0.55, 0.36, 0.18, 1)
-roughness = 0.7
-
-[sub_resource type="StandardMaterial3D" id="PlatformRingMaterial"]
-albedo_color = Color(0.35, 0.2, 0.08, 1)
-emission_enabled = true
-emission = Color(1, 0.6, 0.26, 1)
-emission_energy_multiplier = 0.9
-
-[sub_resource type="StandardMaterial3D" id="CanvasMaterial"]
-shading_mode = 0
-disable_fog = true
-
 [sub_resource type="PlaneMesh" id="FloorMesh"]
 material = ExtResource("mat_floor_concrete")
 size = Vector2(48.505, 84.01)
@@ -238,7 +67,7 @@ size = Vector3(0.3, 6, 38.25305)
 
 [sub_resource type="BoxMesh" id="WainscotBackMesh"]
 material = ExtResource("mat_wood_paneling")
-size = Vector3(26, 1.1, 0.34)
+size = Vector3(26.033081, 1.1, 0.34)
 
 [sub_resource type="BoxMesh" id="WainscotSideMesh"]
 material = ExtResource("mat_wood_paneling")
@@ -246,81 +75,32 @@ size = Vector3(0.34, 1.1, 38.01355)
 
 [sub_resource type="BoxMesh" id="WainscotCapBackMesh"]
 material = ExtResource("mat_wood_workbench")
-size = Vector3(26, 0.05, 0.4)
+size = Vector3(26.02832, 0.05, 0.4)
 
 [sub_resource type="BoxMesh" id="WainscotCapSideMesh"]
 material = ExtResource("mat_wood_workbench")
 size = Vector3(0.4, 0.05, 38.01355)
 
+[sub_resource type="StandardMaterial3D" id="ToolboxMaterial"]
+albedo_color = Color(0.62, 0.1, 0.07, 1)
+metallic = 0.35
+roughness = 0.5
+
 [sub_resource type="BoxMesh" id="ToolboxMesh"]
 material = SubResource("ToolboxMaterial")
 size = Vector3(1.4, 1, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="DrawerMaterial"]
+albedo_color = Color(0.75, 0.77, 0.8, 1)
+metallic = 0.8
+roughness = 0.3
 
 [sub_resource type="BoxMesh" id="DrawerMesh"]
 material = SubResource("DrawerMaterial")
 size = Vector3(1.2, 0.025, 0.02)
 
-[sub_resource type="BoxMesh" id="PegboardMesh"]
-material = ExtResource("mat_pegboard")
-size = Vector3(1.4, 1.3, 0.03)
-
-[sub_resource type="CylinderMesh" id="PlatformMesh"]
-material = ExtResource("mat_wood_workbench")
-top_radius = 3.1
-bottom_radius = 3.15
-height = 0.06
-radial_segments = 96
-
-[sub_resource type="TorusMesh" id="RingMesh"]
-material = SubResource("PlatformRingMaterial")
-inner_radius = 3.08
-outer_radius = 3.14
-rings = 96
-ring_segments = 6
-
-[sub_resource type="QuadMesh" id="CanvasFrameMesh"]
-material = ExtResource("mat_wood_workbench")
-size = Vector2(9.24, 4.24)
-
-[sub_resource type="QuadMesh" id="CanvasMesh"]
-material = SubResource("CanvasMaterial")
-size = Vector2(9, 4)
-
-[sub_resource type="SphereMesh" id="GarlandBulbMeshYellow"]
-material = SubResource("GarlandYellowMaterial")
-radius = 0.045
-height = 0.09
-radial_segments = 8
-rings = 4
-
-[sub_resource type="SphereMesh" id="GarlandBulbMeshRed"]
-material = SubResource("GarlandRedMaterial")
-radius = 0.045
-height = 0.09
-radial_segments = 8
-rings = 4
-
-[sub_resource type="SphereMesh" id="GarlandBulbMeshGreen"]
-material = SubResource("GarlandGreenMaterial")
-radius = 0.045
-height = 0.09
-radial_segments = 8
-rings = 4
-
-[sub_resource type="SphereMesh" id="GarlandBulbMeshBlue"]
-material = SubResource("GarlandBlueMaterial")
-radius = 0.045
-height = 0.09
-radial_segments = 8
-rings = 4
-
-[sub_resource type="CylinderMesh" id="WireMesh"]
-material = SubResource("WireMaterial")
-top_radius = 0.006
-bottom_radius = 0.006
-height = 1
-radial_segments = 4
-rings = 1
+[sub_resource type="StandardMaterial3D" id="SofaMaterial"]
+albedo_color = Color(0.36, 0.2, 0.12, 1)
 
 [sub_resource type="BoxMesh" id="SofaBaseMesh"]
 material = SubResource("SofaMaterial")
@@ -334,6 +114,9 @@ size = Vector3(2.1, 0.62, 0.24)
 material = SubResource("SofaMaterial")
 size = Vector3(0.22, 0.62, 0.9)
 
+[sub_resource type="StandardMaterial3D" id="SofaCushionMaterial"]
+albedo_color = Color(0.42, 0.25, 0.15, 1)
+
 [sub_resource type="BoxMesh" id="SofaCushionMesh"]
 material = SubResource("SofaCushionMaterial")
 size = Vector3(0.82, 0.14, 0.66)
@@ -342,46 +125,13 @@ size = Vector3(0.82, 0.14, 0.66)
 material = ExtResource("mat_rug_floor")
 size = Vector3(0.46, 0.38, 0.14)
 
-[sub_resource type="BoxMesh" id="PlaidMesh"]
-material = ExtResource("mat_rug_floor")
-size = Vector3(1.1, 0.03, 0.7)
+[sub_resource type="StandardMaterial3D" id="WireMaterial"]
+albedo_color = Color(0.04, 0.04, 0.04, 1)
+roughness = 0.6
 
 [sub_resource type="BoxMesh" id="SofaFootMesh"]
 material = SubResource("WireMaterial")
 size = Vector3(0.06, 0.08, 0.06)
-
-[sub_resource type="SphereMesh" id="CatBodyMesh"]
-material = SubResource("CatMaterial")
-radius = 0.2
-height = 0.26
-radial_segments = 16
-rings = 8
-
-[sub_resource type="SphereMesh" id="CatHeadMesh"]
-material = SubResource("CatMaterial")
-radius = 0.1
-height = 0.2
-radial_segments = 16
-rings = 8
-
-[sub_resource type="SphereMesh" id="CatChestMesh"]
-material = SubResource("CatWhiteMaterial")
-radius = 0.075
-height = 0.15
-radial_segments = 16
-rings = 8
-
-[sub_resource type="PrismMesh" id="CatEarMesh"]
-material = SubResource("CatMaterial")
-size = Vector3(0.06, 0.06, 0.03)
-
-[sub_resource type="CylinderMesh" id="CatTailMesh"]
-material = SubResource("CatMaterial")
-top_radius = 0.035
-bottom_radius = 0.03
-height = 0.42
-radial_segments = 8
-rings = 1
 
 [sub_resource type="QuadMesh" id="WallRugMesh"]
 material = ExtResource("mat_rug_wall")
@@ -411,13 +161,26 @@ size = Vector3(0.05, 1.1, 0.06)
 material = ExtResource("mat_wood_workbench")
 size = Vector3(2.1, 0.06, 0.28)
 
-[sub_resource type="BoxMesh" id="CurtainMesh"]
-material = SubResource("CurtainMaterial")
-size = Vector3(0.5, 1.25, 0.03)
+[sub_resource type="StandardMaterial3D" id="ChromeMaterial"]
+albedo_color = Color(0.78, 0.78, 0.8, 1)
+metallic = 0.9
+roughness = 0.25
 
 [sub_resource type="BoxMesh" id="CurtainRodMesh"]
 material = SubResource("ChromeMaterial")
 size = Vector3(2.3, 0.025, 0.025)
+
+[sub_resource type="StandardMaterial3D" id="CurtainMaterial"]
+cull_mode = 2
+albedo_color = Color(0.86, 0.74, 0.52, 1)
+
+[sub_resource type="BoxMesh" id="CurtainMesh"]
+material = SubResource("CurtainMaterial")
+size = Vector3(0.5, 1.25, 0.03)
+
+[sub_resource type="StandardMaterial3D" id="PotMaterial"]
+albedo_color = Color(0.62, 0.3, 0.18, 1)
+roughness = 0.85
 
 [sub_resource type="CylinderMesh" id="SmallPotMesh"]
 material = SubResource("PotMaterial")
@@ -427,6 +190,10 @@ height = 0.13
 radial_segments = 10
 rings = 1
 
+[sub_resource type="StandardMaterial3D" id="LeafMaterial"]
+albedo_color = Color(0.17, 0.4, 0.15, 1)
+roughness = 0.75
+
 [sub_resource type="CylinderMesh" id="CactusMesh"]
 material = SubResource("LeafMaterial")
 top_radius = 0.045
@@ -434,6 +201,10 @@ bottom_radius = 0.05
 height = 0.2
 radial_segments = 8
 rings = 1
+
+[sub_resource type="StandardMaterial3D" id="EnamelWhiteMaterial"]
+albedo_color = Color(0.88, 0.86, 0.8, 1)
+roughness = 0.28
 
 [sub_resource type="BoxMesh" id="FridgeBodyMesh"]
 material = SubResource("EnamelWhiteMaterial")
@@ -446,6 +217,11 @@ size = Vector3(0.04, 0.32, 0.05)
 [sub_resource type="BoxMesh" id="FridgeBadgeMesh"]
 material = SubResource("ChromeMaterial")
 size = Vector3(0.22, 0.05, 0.01)
+
+[sub_resource type="StandardMaterial3D" id="DarkMetalMaterial"]
+albedo_color = Color(0.12, 0.13, 0.14, 1)
+metallic = 0.6
+roughness = 0.5
 
 [sub_resource type="BoxMesh" id="FridgeSeamMesh"]
 material = SubResource("DarkMetalMaterial")
@@ -474,19 +250,23 @@ height = 0.32
 radial_segments = 10
 rings = 5
 
-[sub_resource type="CylinderMesh" id="ClockMesh"]
-material = SubResource("ClockFaceMaterial")
-top_radius = 0.22
-bottom_radius = 0.22
-height = 0.05
-radial_segments = 24
-rings = 1
-
 [sub_resource type="CylinderMesh" id="ClockRimMesh"]
 material = SubResource("DarkMetalMaterial")
 top_radius = 0.24
 bottom_radius = 0.24
 height = 0.04
+radial_segments = 24
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="ClockFaceMaterial"]
+albedo_color = Color(0.95, 0.93, 0.86, 1)
+roughness = 0.5
+
+[sub_resource type="CylinderMesh" id="ClockMesh"]
+material = SubResource("ClockFaceMaterial")
+top_radius = 0.22
+bottom_radius = 0.22
+height = 0.05
 radial_segments = 24
 rings = 1
 
@@ -501,6 +281,10 @@ size = Vector3(0.52, 0.32, 0.24)
 [sub_resource type="QuadMesh" id="RadioFrontMesh"]
 material = ExtResource("mat_radio_front")
 size = Vector2(0.5, 0.31)
+
+[sub_resource type="StandardMaterial3D" id="MugMaterial"]
+albedo_color = Color(0.7, 0.12, 0.1, 1)
+roughness = 0.25
 
 [sub_resource type="CylinderMesh" id="MugMesh"]
 material = SubResource("MugMaterial")
@@ -526,45 +310,10 @@ size = Vector3(0.04, 2.6, 0.04)
 material = ExtResource("mat_wood_workbench")
 size = Vector3(0.42, 0.03, 1.2)
 
-[sub_resource type="CylinderMesh" id="JarMesh"]
-material = SubResource("JarGlassMaterial")
-top_radius = 0.065
-bottom_radius = 0.065
-height = 0.2
-radial_segments = 12
-rings = 1
-
-[sub_resource type="CylinderMesh" id="JarTomatoMesh"]
-material = SubResource("JarTomatoMaterial")
-top_radius = 0.065
-bottom_radius = 0.065
-height = 0.2
-radial_segments = 12
-rings = 1
-
-[sub_resource type="CylinderMesh" id="JarJamMesh"]
-material = SubResource("JarJamMaterial")
-top_radius = 0.05
-bottom_radius = 0.05
-height = 0.13
-radial_segments = 12
-rings = 1
-
-[sub_resource type="CylinderMesh" id="JarLidMesh"]
-material = SubResource("JarLidMaterial")
-top_radius = 0.068
-bottom_radius = 0.068
-height = 0.02
-radial_segments = 12
-rings = 1
-
-[sub_resource type="CylinderMesh" id="JarLidSmallMesh"]
-material = SubResource("JarLidMaterial")
-top_radius = 0.053
-bottom_radius = 0.053
-height = 0.018
-radial_segments = 12
-rings = 1
+[sub_resource type="StandardMaterial3D" id="PaintCanMaterial"]
+albedo_color = Color(0.68, 0.68, 0.7, 1)
+metallic = 0.75
+roughness = 0.35
 
 [sub_resource type="CylinderMesh" id="PaintCanMesh"]
 material = SubResource("PaintCanMaterial")
@@ -573,6 +322,11 @@ bottom_radius = 0.1
 height = 0.2
 radial_segments = 14
 rings = 1
+
+[sub_resource type="StandardMaterial3D" id="PaintBlueMaterial"]
+albedo_color = Color(0.16, 0.32, 0.62, 1)
+metallic = 0.4
+roughness = 0.45
 
 [sub_resource type="CylinderMesh" id="PaintBandMesh"]
 material = SubResource("PaintBlueMaterial")
@@ -586,6 +340,66 @@ rings = 1
 material = ExtResource("mat_cardboard")
 size = Vector3(0.36, 0.26, 0.42)
 
+[sub_resource type="StandardMaterial3D" id="JarGlassMaterial"]
+albedo_color = Color(0.36, 0.46, 0.2, 1)
+metallic = 0.1
+roughness = 0.08
+
+[sub_resource type="CylinderMesh" id="JarMesh"]
+material = SubResource("JarGlassMaterial")
+top_radius = 0.065
+bottom_radius = 0.065
+height = 0.2
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="JarLidMaterial"]
+albedo_color = Color(0.85, 0.66, 0.2, 1)
+metallic = 0.85
+roughness = 0.3
+
+[sub_resource type="CylinderMesh" id="JarLidMesh"]
+material = SubResource("JarLidMaterial")
+top_radius = 0.068
+bottom_radius = 0.068
+height = 0.02
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="JarTomatoMaterial"]
+albedo_color = Color(0.62, 0.16, 0.08, 1)
+metallic = 0.1
+roughness = 0.08
+
+[sub_resource type="CylinderMesh" id="JarTomatoMesh"]
+material = SubResource("JarTomatoMaterial")
+top_radius = 0.065
+bottom_radius = 0.065
+height = 0.2
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="JarJamMaterial"]
+albedo_color = Color(0.38, 0.06, 0.12, 1)
+metallic = 0.1
+roughness = 0.08
+
+[sub_resource type="CylinderMesh" id="JarJamMesh"]
+material = SubResource("JarJamMaterial")
+top_radius = 0.05
+bottom_radius = 0.05
+height = 0.13
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="JarLidSmallMesh"]
+material = SubResource("JarLidMaterial")
+top_radius = 0.053
+bottom_radius = 0.053
+height = 0.018
+radial_segments = 12
+rings = 1
+
 [sub_resource type="BoxMesh" id="BoxBigMesh"]
 material = ExtResource("mat_cardboard")
 size = Vector3(0.4, 0.38, 0.6)
@@ -594,36 +408,36 @@ size = Vector3(0.4, 0.38, 0.6)
 material = ExtResource("mat_poster_rally")
 size = Vector2(0.8, 1.125)
 
-[sub_resource type="QuadMesh" id="PosterMapMesh"]
-material = ExtResource("mat_poster_map")
-size = Vector2(1, 0.71)
+[sub_resource type="BoxMesh" id="PegboardMesh"]
+material = ExtResource("mat_pegboard")
+size = Vector3(1.4, 1.3, 0.03)
 
 [sub_resource type="BoxMesh" id="WrenchMesh"]
 material = SubResource("ChromeMaterial")
 size = Vector3(0.012, 1, 0.035)
 
-[sub_resource type="BoxMesh" id="HammerHeadMesh"]
-material = SubResource("DarkMetalMaterial")
-size = Vector3(0.04, 0.05, 0.16)
+[sub_resource type="StandardMaterial3D" id="WoodHandleMaterial"]
+albedo_color = Color(0.55, 0.36, 0.18, 1)
+roughness = 0.7
 
 [sub_resource type="CylinderMesh" id="HandleMesh"]
 material = SubResource("WoodHandleMaterial")
 top_radius = 0.016
 bottom_radius = 0.016
-height = 1
+height = 1.0
 radial_segments = 8
 rings = 1
+
+[sub_resource type="BoxMesh" id="HammerHeadMesh"]
+material = SubResource("DarkMetalMaterial")
+size = Vector3(0.04, 0.05, 0.16)
+
+[sub_resource type="StandardMaterial3D" id="HandleRedMaterial"]
+albedo_color = Color(0.8, 0.12, 0.08, 1)
+roughness = 0.4
 
 [sub_resource type="CylinderMesh" id="ScrewdriverRedMesh"]
 material = SubResource("HandleRedMaterial")
-top_radius = 0.018
-bottom_radius = 0.018
-height = 0.1
-radial_segments = 8
-rings = 1
-
-[sub_resource type="CylinderMesh" id="ScrewdriverYellowMesh"]
-material = SubResource("HandleYellowMaterial")
 top_radius = 0.018
 bottom_radius = 0.018
 height = 0.1
@@ -638,6 +452,18 @@ height = 0.14
 radial_segments = 6
 rings = 1
 
+[sub_resource type="StandardMaterial3D" id="HandleYellowMaterial"]
+albedo_color = Color(0.92, 0.68, 0.1, 1)
+roughness = 0.4
+
+[sub_resource type="CylinderMesh" id="ScrewdriverYellowMesh"]
+material = SubResource("HandleYellowMaterial")
+top_radius = 0.018
+bottom_radius = 0.018
+height = 0.1
+radial_segments = 8
+rings = 1
+
 [sub_resource type="TorusMesh" id="CoilMesh"]
 material = SubResource("HandleRedMaterial")
 inner_radius = 0.1
@@ -649,13 +475,14 @@ ring_segments = 8
 material = SubResource("ChromeMaterial")
 size = Vector3(0.008, 0.12, 0.42)
 
-[sub_resource type="CylinderMesh" id="TrophyCupMesh"]
-material = SubResource("GoldMaterial")
-top_radius = 0.09
-bottom_radius = 0.04
-height = 0.16
-radial_segments = 12
-rings = 1
+[sub_resource type="BoxMesh" id="TrophyBaseMesh"]
+material = SubResource("WoodHandleMaterial")
+size = Vector3(0.12, 0.06, 0.12)
+
+[sub_resource type="StandardMaterial3D" id="GoldMaterial"]
+albedo_color = Color(0.88, 0.66, 0.24, 1)
+metallic = 1.0
+roughness = 0.28
 
 [sub_resource type="CylinderMesh" id="TrophyStemMesh"]
 material = SubResource("GoldMaterial")
@@ -665,17 +492,27 @@ height = 0.1
 radial_segments = 8
 rings = 1
 
-[sub_resource type="BoxMesh" id="TrophyBaseMesh"]
-material = SubResource("WoodHandleMaterial")
-size = Vector3(0.12, 0.06, 0.12)
+[sub_resource type="CylinderMesh" id="TrophyCupMesh"]
+material = SubResource("GoldMaterial")
+top_radius = 0.09
+bottom_radius = 0.04
+height = 0.16
+radial_segments = 12
+rings = 1
 
 [sub_resource type="CylinderMesh" id="CordMesh"]
 material = SubResource("WireMaterial")
 top_radius = 0.008
 bottom_radius = 0.008
-height = 1
+height = 1.0
 radial_segments = 4
 rings = 1
+
+[sub_resource type="StandardMaterial3D" id="ShadeGreenMaterial"]
+cull_mode = 2
+albedo_color = Color(0.17, 0.33, 0.25, 1)
+metallic = 0.3
+roughness = 0.4
 
 [sub_resource type="CylinderMesh" id="PendantShadeMesh"]
 material = SubResource("ShadeGreenMaterial")
@@ -685,6 +522,12 @@ height = 0.26
 radial_segments = 20
 rings = 1
 
+[sub_resource type="StandardMaterial3D" id="BulbWarmMaterial"]
+albedo_color = Color(1, 0.85, 0.6, 1)
+emission_enabled = true
+emission = Color(1, 0.7, 0.38, 1)
+emission_energy_multiplier = 7.0
+
 [sub_resource type="SphereMesh" id="PendantBulbMesh"]
 material = SubResource("BulbWarmMaterial")
 radius = 0.075
@@ -692,17 +535,90 @@ height = 0.15
 radial_segments = 12
 rings = 6
 
+[sub_resource type="CylinderMesh" id="WireMesh"]
+material = SubResource("WireMaterial")
+top_radius = 0.006
+bottom_radius = 0.006
+height = 1.0
+radial_segments = 4
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="GarlandYellowMaterial"]
+albedo_color = Color(1, 0.72, 0.22, 1)
+emission_enabled = true
+emission = Color(1, 0.72, 0.22, 1)
+emission_energy_multiplier = 4.5
+
+[sub_resource type="SphereMesh" id="GarlandBulbMeshYellow"]
+material = SubResource("GarlandYellowMaterial")
+radius = 0.045
+height = 0.09
+radial_segments = 8
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="GarlandRedMaterial"]
+albedo_color = Color(1, 0.22, 0.12, 1)
+emission_enabled = true
+emission = Color(1, 0.22, 0.12, 1)
+emission_energy_multiplier = 4.5
+
+[sub_resource type="SphereMesh" id="GarlandBulbMeshRed"]
+material = SubResource("GarlandRedMaterial")
+radius = 0.045
+height = 0.09
+radial_segments = 8
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="GarlandGreenMaterial"]
+albedo_color = Color(0.35, 1, 0.32, 1)
+emission_enabled = true
+emission = Color(0.35, 1, 0.32, 1)
+emission_energy_multiplier = 4.5
+
+[sub_resource type="SphereMesh" id="GarlandBulbMeshGreen"]
+material = SubResource("GarlandGreenMaterial")
+radius = 0.045
+height = 0.09
+radial_segments = 8
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="GarlandBlueMaterial"]
+albedo_color = Color(0.3, 0.5, 1, 1)
+emission_enabled = true
+emission = Color(0.3, 0.5, 1, 1)
+emission_energy_multiplier = 4.5
+
+[sub_resource type="SphereMesh" id="GarlandBulbMeshBlue"]
+material = SubResource("GarlandBlueMaterial")
+radius = 0.045
+height = 0.09
+radial_segments = 8
+rings = 4
+
 [sub_resource type="QuadMesh" id="PosterMapMesh"]
 material = ExtResource("mat_poster_map")
 size = Vector2(1, 0.71)
+
+[sub_resource type="StandardMaterial3D" id="BookBlueMaterial"]
+albedo_color = Color(0.12, 0.18, 0.4, 1)
+roughness = 0.9
 
 [sub_resource type="BoxMesh" id="MagazineMesh"]
 material = SubResource("BookBlueMaterial")
 size = Vector3(0.3, 0.012, 0.22)
 
+[sub_resource type="StandardMaterial3D" id="BookRedMaterial"]
+albedo_color = Color(0.5, 0.1, 0.08, 1)
+roughness = 0.9
+
 [sub_resource type="BoxMesh" id="MagazineRedMesh"]
 material = SubResource("BookRedMaterial")
 size = Vector3(0.3, 0.012, 0.22)
+
+[sub_resource type="StandardMaterial3D" id="ToyCarMaterial"]
+albedo_color = Color(0.85, 0.12, 0.1, 1)
+metallic = 0.5
+roughness = 0.3
 
 [sub_resource type="BoxMesh" id="ToyCarMesh"]
 material = SubResource("ToyCarMaterial")
@@ -711,6 +627,38 @@ size = Vector3(0.11, 0.06, 0.24)
 [sub_resource type="QuadMesh" id="RunnerMesh"]
 material = ExtResource("mat_rug_floor")
 size = Vector2(1.2, 4.4)
+
+[sub_resource type="CylinderMesh" id="PlatformMesh"]
+material = ExtResource("mat_wood_workbench")
+top_radius = 3.1
+bottom_radius = 3.15
+height = 0.06
+radial_segments = 96
+
+[sub_resource type="StandardMaterial3D" id="PlatformRingMaterial"]
+albedo_color = Color(0.35, 0.2, 0.08, 1)
+emission_enabled = true
+emission = Color(1, 0.6, 0.26, 1)
+emission_energy_multiplier = 0.9
+
+[sub_resource type="TorusMesh" id="RingMesh"]
+material = SubResource("PlatformRingMaterial")
+inner_radius = 3.08
+outer_radius = 3.14
+rings = 96
+ring_segments = 6
+
+[sub_resource type="QuadMesh" id="CanvasFrameMesh"]
+material = ExtResource("mat_wood_workbench")
+size = Vector2(9.24, 4.24)
+
+[sub_resource type="StandardMaterial3D" id="CanvasMaterial"]
+shading_mode = 0
+disable_fog = true
+
+[sub_resource type="QuadMesh" id="CanvasMesh"]
+material = SubResource("CanvasMaterial")
+size = Vector2(9, 4)
 
 [node name="Showroom" type="Node3D" unique_id=614954019]
 
@@ -761,63 +709,63 @@ mesh = SubResource("FloorMesh")
 
 [node name="Ceiling" type="MeshInstance3D" parent="Room" unique_id=2095641269]
 transform = Transform3D(1, 0, 0, 0, -1, 0, 0, 0, -1, 2.8, 6, 15.5)
-mesh = SubResource("CeilingMesh")
 cast_shadow = 0
+mesh = SubResource("CeilingMesh")
 
 [node name="Beam1" type="MeshInstance3D" parent="Room" unique_id=1021038126]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, -3)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="Beam2" type="MeshInstance3D" parent="Room" unique_id=903079518]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 1)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="Beam3" type="MeshInstance3D" parent="Room" unique_id=1898526352]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 5)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="Beam4" type="MeshInstance3D" parent="Room" unique_id=1459339111]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 9)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="Beam5" type="MeshInstance3D" parent="Room" unique_id=1865538081]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 13)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="Beam6" type="MeshInstance3D" parent="Room" unique_id=477215444]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 17)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="Beam7" type="MeshInstance3D" parent="Room" unique_id=1976302737]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 21)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="Beam8" type="MeshInstance3D" parent="Room" unique_id=2023010463]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 25)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="Beam9" type="MeshInstance3D" parent="Room" unique_id=142193978]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 29)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="Beam10" type="MeshInstance3D" parent="Room" unique_id=930831466]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 33)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="Beam11" type="MeshInstance3D" parent="Room" unique_id=670943332]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 5.89, 37)
-mesh = SubResource("BeamMesh")
 cast_shadow = 0
+mesh = SubResource("BeamMesh")
 
 [node name="WallBack" type="MeshInstance3D" parent="Room" unique_id=630667174]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.94, -7.2)
@@ -831,12 +779,36 @@ mesh = SubResource("WallSideMesh")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.49, -7.2)
 mesh = SubResource("WainscotBackMesh")
 
+[node name="WallBack2" type="MeshInstance3D" parent="Room" unique_id=1714656813]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 12.723389, 2.94, -7.2)
+mesh = SubResource("WallBackMesh")
+
+[node name="WainscotBack2" type="MeshInstance3D" parent="Room" unique_id=850766206]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 12.723389, 0.49, -7.1834593)
+mesh = SubResource("WainscotBackMesh")
+
+[node name="WallBack3" type="MeshInstance3D" parent="Room" unique_id=970128539]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.7406554, 2.94, 10.661017)
+mesh = SubResource("WallBackMesh")
+
+[node name="WainscotBack3" type="MeshInstance3D" parent="Room" unique_id=1606503243]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.7406554, 0.49, 10.661017)
+mesh = SubResource("WainscotBackMesh")
+
 [node name="WainscotSide" type="MeshInstance3D" parent="Room" unique_id=775495697]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 0.49, 6.006775)
 mesh = SubResource("WainscotSideMesh")
 
 [node name="WainscotCapBack" type="MeshInstance3D" parent="Room" unique_id=29139447]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.06, -7.2)
+mesh = SubResource("WainscotCapBackMesh")
+
+[node name="WainscotCapBack2" type="MeshInstance3D" parent="Room" unique_id=591538374]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 12.736419, 1.06, -7.1858397)
+mesh = SubResource("WainscotCapBackMesh")
+
+[node name="WainscotCapBack3" type="MeshInstance3D" parent="Room" unique_id=1159412410]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 5.898408, 1.06, 10.657049)
 mesh = SubResource("WainscotCapBackMesh")
 
 [node name="WainscotCapSide" type="MeshInstance3D" parent="Room" unique_id=1505662770]
@@ -911,10 +883,6 @@ mesh = SubResource("SofaCushionMesh")
 transform = Transform3D(0.990268, -0.139173, 0, 0.135039, 0.960853, 0.241922, -0.033669, -0.239568, 0.970296, -0.6, 0.82, -0.12)
 mesh = SubResource("SofaPillowMesh")
 
-[node name="Plaid" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=1501133855]
-transform = Transform3D(0.997564, 0.06555, -0.023858, 0, 0.34202, 0.939693, 0.069756, -0.937404, 0.341187, 0.38, 0.9, -0.18)
-mesh = SubResource("PlaidMesh")
-
 [node name="Foot1" type="MeshInstance3D" parent="Cozy/Sofa" unique_id=472194443]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 0.04, -0.38)
 mesh = SubResource("SofaFootMesh")
@@ -931,50 +899,23 @@ mesh = SubResource("SofaFootMesh")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 0.04, 0.38)
 mesh = SubResource("SofaFootMesh")
 
-[node name="Cat" type="Node3D" parent="Cozy/Sofa" unique_id=17038627]
-transform = Transform3D(0.866025, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866025, 0.36, 0.76, 0.06)
-
-[node name="Body" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=1271869877]
-transform = Transform3D(1.25, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-mesh = SubResource("CatBodyMesh")
-
-[node name="Head" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=1786494453]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 0.02, 0.1)
-mesh = SubResource("CatHeadMesh")
-
-[node name="Chest" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=179376939]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, -0.04, 0.13)
-mesh = SubResource("CatChestMesh")
-
-[node name="EarL" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=165850259]
-transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 0.25, 0.11, 0.06)
-mesh = SubResource("CatEarMesh")
-
-[node name="EarR" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=942649248]
-transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 0.2, 0.11, 0.15)
-mesh = SubResource("CatEarMesh")
-
-[node name="Tail" type="MeshInstance3D" parent="Cozy/Sofa/Cat" unique_id=298521182]
-transform = Transform3D(0.34202, 0.939693, 0, 0, 0, -1, -0.939693, 0.34202, 0, 0.02, -0.08, 0.2)
-mesh = SubResource("CatTailMesh")
-
 [node name="WallRug" type="MeshInstance3D" parent="Cozy" unique_id=1882074528]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, -4.5, 2.4, -7.035)
-mesh = SubResource("WallRugMesh")
 cast_shadow = 0
+mesh = SubResource("WallRugMesh")
 
 [node name="FloorRug" type="MeshInstance3D" parent="Cozy" unique_id=1701209333]
 transform = Transform3D(0.997564, -0.069756, 0, 0, 0, 1, -0.069756, -0.997564, 0, -4.4, -0.052, -5.2)
-mesh = SubResource("FloorRugMesh")
 cast_shadow = 0
+mesh = SubResource("FloorRugMesh")
 
 [node name="Window" type="Node3D" parent="Cozy" unique_id=1777751192]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 2.45, -7.04)
 
 [node name="View" type="MeshInstance3D" parent="Cozy/Window" unique_id=372317761]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.005)
-mesh = SubResource("WindowViewMesh")
 cast_shadow = 0
+mesh = SubResource("WindowViewMesh")
 
 [node name="FrameTop" type="MeshInstance3D" parent="Cozy/Window" unique_id=858382477]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0.05)
@@ -1047,13 +988,13 @@ mesh = SubResource("FridgeSeamMesh")
 
 [node name="PhotoA" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=1777065845]
 transform = Transform3D(0.994522, -0.104528, 0, 0.104528, 0.994522, 0, 0, 0, 1, -0.15, 1, 0.316)
-mesh = SubResource("PhotoForestMesh")
 cast_shadow = 0
+mesh = SubResource("PhotoForestMesh")
 
 [node name="PhotoB" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=726165213]
 transform = Transform3D(0.996195, 0.087156, 0, -0.087156, 0.996195, 0, 0, 0, 1, 0.06, 0.78, 0.316)
-mesh = SubResource("PhotoSunsetMesh")
 cast_shadow = 0
+mesh = SubResource("PhotoSunsetMesh")
 
 [node name="PlantPot" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=304236148]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.81, 0.02)
@@ -1103,8 +1044,8 @@ mesh = SubResource("RadioBodyMesh")
 
 [node name="Front" type="MeshInstance3D" parent="Cozy/Radio" unique_id=146110293]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0.121)
-mesh = SubResource("RadioFrontMesh")
 cast_shadow = 0
+mesh = SubResource("RadioFrontMesh")
 
 [node name="Mug" type="MeshInstance3D" parent="Cozy/Radio" unique_id=876945594]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, 0.05, 0.05)
@@ -1112,13 +1053,13 @@ mesh = SubResource("MugMesh")
 
 [node name="Calendar" type="MeshInstance3D" parent="Cozy" unique_id=1491826125]
 transform = Transform3D(0.999657, -0.026177, 0, 0.026177, 0.999657, 0, 0, 0, 1, -1.05, 2.3, -7.035)
-mesh = SubResource("CalendarMesh")
 cast_shadow = 0
+mesh = SubResource("CalendarMesh")
 
 [node name="LicensePlate" type="MeshInstance3D" parent="Cozy" unique_id=1208694012]
 transform = Transform3D(0.99863, 0.052336, 0, -0.052336, 0.99863, 0, 0, 0, 1, -2.4, 3.1, -7.03)
-mesh = SubResource("PlateMesh")
 cast_shadow = 0
+mesh = SubResource("PlateMesh")
 
 [node name="Shelf" type="Node3D" parent="Cozy" unique_id=1216371187]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.98, 0, -6.82)
@@ -1289,8 +1230,8 @@ mesh = SubResource("BoxSmallMesh")
 
 [node name="PosterRally" type="MeshInstance3D" parent="Cozy" unique_id=595608627]
 transform = Transform3D(0.999657, 0.026177, 0, -0.026177, 0.999657, 0, 0, 0, 1, -6.45, 2.5, -7.035)
-mesh = SubResource("PosterRallyMesh")
 cast_shadow = 0
+mesh = SubResource("PosterRallyMesh")
 
 [node name="Pegboard" type="Node3D" parent="Cozy" unique_id=1866575959]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0, -7.03)
@@ -1406,8 +1347,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 3.8, -6.2)
 
 [node name="Cord" type="MeshInstance3D" parent="Cozy/Pendant1" unique_id=658297907]
 transform = Transform3D(1, 0, 0, 0, 2.07, 0, 0, 0, 1, 0, 1.165, 0)
-mesh = SubResource("CordMesh")
 cast_shadow = 0
+mesh = SubResource("CordMesh")
 
 [node name="Shade" type="MeshInstance3D" parent="Cozy/Pendant1" unique_id=1194571415]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
@@ -1415,8 +1356,8 @@ mesh = SubResource("PendantShadeMesh")
 
 [node name="Bulb" type="MeshInstance3D" parent="Cozy/Pendant1" unique_id=1199807566]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)
-mesh = SubResource("PendantBulbMesh")
 cast_shadow = 0
+mesh = SubResource("PendantBulbMesh")
 
 [node name="Light" type="OmniLight3D" parent="Cozy/Pendant1" unique_id=1852730297]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
@@ -1430,8 +1371,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 3.75, -5.95)
 
 [node name="Cord" type="MeshInstance3D" parent="Cozy/Pendant2" unique_id=1688511115]
 transform = Transform3D(1, 0, 0, 0, 2.12, 0, 0, 0, 1, 0, 1.19, 0)
-mesh = SubResource("CordMesh")
 cast_shadow = 0
+mesh = SubResource("CordMesh")
 
 [node name="Shade" type="MeshInstance3D" parent="Cozy/Pendant2" unique_id=1250546058]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
@@ -1439,8 +1380,8 @@ mesh = SubResource("PendantShadeMesh")
 
 [node name="Bulb" type="MeshInstance3D" parent="Cozy/Pendant2" unique_id=810465314]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)
-mesh = SubResource("PendantBulbMesh")
 cast_shadow = 0
+mesh = SubResource("PendantBulbMesh")
 
 [node name="Light" type="OmniLight3D" parent="Cozy/Pendant2" unique_id=899564040]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
@@ -1453,400 +1394,400 @@ omni_attenuation = 1.4
 
 [node name="Wire1" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=535523491]
 transform = Transform3D(-0.320544, 0.5, 0, -0.947234, -0.1692, 0, 0, 0, 1, -6.75, 3.4654, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire2" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=693991609]
 transform = Transform3D(-0.15722, 0.5, 0, -0.987564, -0.0796, 0, 0, 0, 1, -6.25, 3.341, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire3" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1093535591]
 transform = Transform3D(0.019996, 0.5, 0, -0.9998, 0.01, 0, 0, 0, 1, -5.75, 3.3062, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire4" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=664447960]
 transform = Transform3D(0.195362, 0.5, 0, -0.980731, 0.0996, 0, 0, 0, 1, -5.25, 3.361, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire5" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1358765811]
 transform = Transform3D(0.35391, 0.5, 0, -0.93528, 0.1892, 0, 0, 0, 1, -4.75, 3.5054, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire6" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=272129886]
 transform = Transform3D(-0.342209, 0.45, 0, -0.939624, -0.163889, 0, 0, 0, 1, -4.275, 3.518056, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire7" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=37793911]
 transform = Transform3D(-0.220372, 0.45, 0, -0.975416, -0.101667, 0, 0, 0, 1, -3.825, 3.385278, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire8" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=466725519]
 transform = Transform3D(-0.08732, 0.45, 0, -0.99618, -0.039444, 0, 0, 0, 1, -3.375, 3.314722, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire9" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=942714852]
 transform = Transform3D(0.050553, 0.45, 0, -0.998721, 0.022778, 0, 0, 0, 1, -2.925, 3.306389, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire10" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=947577072]
 transform = Transform3D(0.185607, 0.45, 0, -0.982624, 0.085, 0, 0, 0, 1, -2.475, 3.360278, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire11" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=753598319]
 transform = Transform3D(0.310943, 0.45, 0, -0.950429, 0.147222, 0, 0, 0, 1, -2.025, 3.476389, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire12" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1785353765]
 transform = Transform3D(-0.41243, 0.44, 0, -0.910989, -0.1992, 0, 0, 0, 1, -1.58, 3.4504, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire13" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=969770551]
 transform = Transform3D(-0.241705, 0.44, 0, -0.97035, -0.1096, 0, 0, 0, 1, -1.14, 3.296, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire14" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=120355251]
 transform = Transform3D(-0.045408, 0.44, 0, -0.998969, -0.02, 0, 0, 0, 1, -0.7, 3.2312, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire15" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=2079324000]
 transform = Transform3D(0.156239, 0.44, 0, -0.987719, 0.0696, 0, 0, 0, 1, -0.26, 3.256, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire16" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1995404905]
 transform = Transform3D(0.340233, 0.44, 0, -0.940341, 0.1592, 0, 0, 0, 1, 0.18, 3.3704, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire17" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1574443310]
 transform = Transform3D(-0.303392, 0.5, 0, -0.952866, -0.1592, 0, 0, 0, 1, 0.65, 3.3704, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire18" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=2042890350]
 transform = Transform3D(-0.137871, 0.5, 0, -0.99045, -0.0696, 0, 0, 0, 1, 1.15, 3.256, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire19" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=20285101]
 transform = Transform3D(0.039968, 0.5, 0, -0.999201, 0.02, 0, 0, 0, 1, 1.65, 3.2312, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire20" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=521423984]
 transform = Transform3D(0.214116, 0.5, 0, -0.976808, 0.1096, 0, 0, 0, 1, 2.15, 3.296, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire21" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=216099800]
 transform = Transform3D(0.370109, 0.5, 0, -0.928988, 0.1992, 0, 0, 0, 1, 2.65, 3.4504, -6.98)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Bulb1" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1620976663]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 3.3308, -6.98)
-mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshYellow")
 
 [node name="Bulb2" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=686594343]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 3.2512, -6.98)
-mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshRed")
 
 [node name="Bulb3" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=975963093]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 3.2612, -6.98)
-mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshGreen")
 
 [node name="Bulb4" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=2013702812]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 3.3608, -6.98)
-mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshBlue")
 
 [node name="Bulb6" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1117632891]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.05, 3.386111, -6.98)
-mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshYellow")
 
 [node name="Bulb7" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=987135525]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 3.284444, -6.98)
-mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshRed")
 
 [node name="Bulb8" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=803523197]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.15, 3.245, -6.98)
-mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshGreen")
 
 [node name="Bulb9" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1474104513]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.7, 3.267778, -6.98)
-mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshBlue")
 
 [node name="Bulb10" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=637095098]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.25, 3.352778, -6.98)
-mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshYellow")
 
 [node name="Bulb12" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1822749929]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.36, 3.3008, -6.98)
-mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshRed")
 
 [node name="Bulb13" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1108214494]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.92, 3.1912, -6.98)
-mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshGreen")
 
 [node name="Bulb14" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1261487538]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.48, 3.1712, -6.98)
-mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshBlue")
 
 [node name="Bulb15" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1378120518]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.04, 3.2408, -6.98)
-mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshYellow")
 
 [node name="Bulb17" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=833924143]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 3.2408, -6.98)
-mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshRed")
 
 [node name="Bulb18" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=355202008]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 3.1712, -6.98)
-mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshGreen")
 
 [node name="Bulb19" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=1415191213]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 3.1912, -6.98)
-mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshBlue")
 
 [node name="Bulb20" type="MeshInstance3D" parent="Cozy/GarlandBack" unique_id=599546055]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 3.3008, -6.98)
-mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshYellow")
 
 [node name="GarlandSide" type="Node3D" parent="Cozy" unique_id=844111453]
 
 [node name="Wire1" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1583865847]
 transform = Transform3D(0, 0, 1, 0.993039, -0.055918, 0, 0.117789, 0.471429, 0, -6.98, 5.692041, -6.664286)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire2" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=730231800]
 transform = Transform3D(0, 0, 1, 0.997044, -0.036327, 0, 0.076829, 0.471429, 0, -6.98, 5.645918, -6.192857)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire3" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=310568919]
 transform = Transform3D(0, 0, 1, 0.999371, -0.016735, 0, 0.035475, 0.471429, 0, -6.98, 5.619388, -5.721429)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire4" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1217598020]
 transform = Transform3D(0, 0, 1, 0.999982, 0.002857, 0, -0.00606, 0.471429, 0, -6.98, 5.612449, -5.25)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire5" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1296586220]
 transform = Transform3D(0, 0, 1, 0.998868, 0.022449, 0, -0.047565, 0.471429, 0, -6.98, 5.625102, -4.778571)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire6" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=844084675]
 transform = Transform3D(0, 0, 1, 0.996047, 0.042041, 0, -0.088825, 0.471429, 0, -6.98, 5.657347, -4.307143)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire7" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=953507533]
 transform = Transform3D(0, 0, 1, 0.991562, 0.061633, 0, -0.129633, 0.471429, 0, -6.98, 5.709184, -3.835714)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire8" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=141856415]
 transform = Transform3D(0, 0, 1, 0.991562, -0.061633, 0, 0.129633, 0.471429, 0, -6.98, 5.709184, -3.364286)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire9" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=466133933]
 transform = Transform3D(0, 0, 1, 0.996047, -0.042041, 0, 0.088825, 0.471429, 0, -6.98, 5.657347, -2.892857)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire10" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1264013272]
 transform = Transform3D(0, 0, 1, 0.998868, -0.022449, 0, 0.047565, 0.471429, 0, -6.98, 5.625102, -2.421429)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire11" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1932752984]
 transform = Transform3D(0, 0, 1, 0.999982, -0.002857, 0, 0.00606, 0.471429, 0, -6.98, 5.612449, -1.95)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire12" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1566448331]
 transform = Transform3D(0, 0, 1, 0.999371, 0.016735, 0, -0.035475, 0.471429, 0, -6.98, 5.619388, -1.478571)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire13" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1787898261]
 transform = Transform3D(0, 0, 1, 0.997044, 0.036327, 0, -0.076829, 0.471429, 0, -6.98, 5.645918, -1.007143)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire14" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1559899586]
 transform = Transform3D(0, 0, 1, 0.993039, 0.055918, 0, -0.117789, 0.471429, 0, -6.98, 5.692041, -0.535714)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire15" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1532982004]
 transform = Transform3D(0, 0, 1, 0.993533, -0.05, 0, 0.113547, 0.4375, 0, -6.98, 5.695, -0.08125)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire16" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1670987434]
 transform = Transform3D(0, 0, 1, 0.996815, -0.035, 0, 0.079745, 0.4375, 0, -6.98, 5.6525, 0.35625)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire17" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1950530473]
 transform = Transform3D(0, 0, 1, 0.998957, -0.02, 0, 0.045667, 0.4375, 0, -6.98, 5.625, 0.79375)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire18" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=2040486310]
 transform = Transform3D(0, 0, 1, 0.999935, -0.005, 0, 0.011428, 0.4375, 0, -6.98, 5.6125, 1.23125)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire19" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1157179289]
 transform = Transform3D(0, 0, 1, 0.999739, 0.01, 0, -0.022851, 0.4375, 0, -6.98, 5.615, 1.66875)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire20" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1742738379]
 transform = Transform3D(0, 0, 1, 0.998371, 0.025, 0, -0.05705, 0.4375, 0, -6.98, 5.6325, 2.10625)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire21" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1077263416]
 transform = Transform3D(0, 0, 1, 0.995846, 0.04, 0, -0.091049, 0.4375, 0, -6.98, 5.665, 2.54375)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Wire22" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=192005496]
 transform = Transform3D(0, 0, 1, 0.99219, 0.055, 0, -0.124733, 0.4375, 0, -6.98, 5.7125, 2.98125)
-mesh = SubResource("WireMesh")
 cast_shadow = 0
+mesh = SubResource("WireMesh")
 
 [node name="Bulb1" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=344007247]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.614082, -6.428571)
-mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshYellow")
 
 [node name="Bulb2" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=629732353]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.577755, -5.957143)
-mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshRed")
 
 [node name="Bulb3" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=2013186599]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.56102, -5.485714)
-mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshGreen")
 
 [node name="Bulb4" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1133403035]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.563878, -5.014286)
-mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshBlue")
 
 [node name="Bulb5" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=284446814]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.586327, -4.542857)
-mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshYellow")
 
 [node name="Bulb6" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1356874840]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.628367, -4.071429)
-mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshRed")
 
 [node name="Bulb8" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1060058753]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.628367, -3.128571)
-mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshGreen")
 
 [node name="Bulb9" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1107111247]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.586327, -2.657143)
-mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshBlue")
 
 [node name="Bulb10" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1157114232]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.563878, -2.185714)
-mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshYellow")
 
 [node name="Bulb11" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1417760150]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.56102, -1.714286)
-mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshRed")
 
 [node name="Bulb12" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=943237756]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.577755, -1.242857)
-mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshGreen")
 
 [node name="Bulb13" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1744681179]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.614082, -0.771429)
-mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshBlue")
 
 [node name="Bulb15" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=2018002033]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.62, 0.1375)
-mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshYellow")
 
 [node name="Bulb16" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=38299747]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.585, 0.575)
-mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshRed")
 
 [node name="Bulb17" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1580680560]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.565, 1.0125)
-mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshGreen")
 
 [node name="Bulb18" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=1623397641]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.56, 1.45)
-mesh = SubResource("GarlandBulbMeshBlue")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshBlue")
 
 [node name="Bulb19" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=638689951]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.57, 1.8875)
-mesh = SubResource("GarlandBulbMeshYellow")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshYellow")
 
 [node name="Bulb20" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=865142429]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.595, 2.325)
-mesh = SubResource("GarlandBulbMeshRed")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshRed")
 
 [node name="Bulb21" type="MeshInstance3D" parent="Cozy/GarlandSide" unique_id=898261697]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.98, 5.635, 2.7625)
-mesh = SubResource("GarlandBulbMeshGreen")
 cast_shadow = 0
+mesh = SubResource("GarlandBulbMeshGreen")
 
 [node name="GarlandGlowBack" type="OmniLight3D" parent="Cozy" unique_id=1730572286]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 3.2, -6.4)
@@ -1864,8 +1805,8 @@ omni_range = 4.5
 
 [node name="Map" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=387388486]
 transform = Transform3D(-0.069756, -0.997564, 0, 0, 0, 1, -0.997564, 0.069756, 0, -5.8, 0.956, -2.5)
-mesh = SubResource("PosterMapMesh")
 cast_shadow = 0
+mesh = SubResource("PosterMapMesh")
 
 [node name="TableMug" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=1964131558]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.45, 1.002, -1.25)
@@ -1943,8 +1884,8 @@ mesh = SubResource("LeafClusterMesh")
 
 [node name="FloorRunner" type="MeshInstance3D" parent="Cozy/TableDecor" unique_id=939578242]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -4.4, -0.052, -1.86)
-mesh = SubResource("RunnerMesh")
 cast_shadow = 0
+mesh = SubResource("RunnerMesh")
 
 [node name="Platform" type="MeshInstance3D" parent="." unique_id=717548330]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.03, 0)

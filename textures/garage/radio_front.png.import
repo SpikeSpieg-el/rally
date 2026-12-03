@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://caw7y78y0rg4"
 path.s3tc="res://.godot/imported/radio_front.png-3af8108d82d24910217d5a2e79681099.s3tc.ctex"
+path.etc2="res://.godot/imported/radio_front.png-3af8108d82d24910217d5a2e79681099.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/garage/radio_front.png"
-dest_files=["res://.godot/imported/radio_front.png-3af8108d82d24910217d5a2e79681099.s3tc.ctex"]
+dest_files=["res://.godot/imported/radio_front.png-3af8108d82d24910217d5a2e79681099.s3tc.ctex", "res://.godot/imported/radio_front.png-3af8108d82d24910217d5a2e79681099.etc2.ctex"]
 
 [params]
 

@@ -2,17 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://eza70bwo8yr4"
+uid="uid://e0a70bwo8yr4"
 path.s3tc="res://.godot/imported/window_view.png-89386ea2052cb950404f6171e68260a2.s3tc.ctex"
+path.etc2="res://.godot/imported/window_view.png-89386ea2052cb950404f6171e68260a2.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/garage/window_view.png"
-dest_files=["res://.godot/imported/window_view.png-89386ea2052cb950404f6171e68260a2.s3tc.ctex"]
+dest_files=["res://.godot/imported/window_view.png-89386ea2052cb950404f6171e68260a2.s3tc.ctex", "res://.godot/imported/window_view.png-89386ea2052cb950404f6171e68260a2.etc2.ctex"]
 
 [params]
 
