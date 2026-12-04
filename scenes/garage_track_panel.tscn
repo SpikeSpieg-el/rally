@@ -111,6 +111,20 @@ layout_mode = 2
 [node name="TransmissionFlow" type="HFlowContainer" parent="PanelScroll/Column/ConditionsBox"]
 layout_mode = 2
 
+[node name="AiTitle" type="Label" parent="PanelScroll/Column/ConditionsBox"]
+layout_mode = 2
+text = "ИИ-СОПЕРНИКИ"
+
+[node name="AiChoice" type="OptionButton" parent="PanelScroll/Column/ConditionsBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+tooltip_text = "10 постоянных характеров, общий мозг и локальный опыт между заездами. Без столкновений и резиновой ленты. В свободной езде отключены."
+
+[node name="AiHint" type="Label" parent="PanelScroll/Column/ConditionsBox"]
+layout_mode = 2
+text = "Опыт сохраняется после финиша. Соперники бесконтактные."
+autowrap_mode = 2
+
 [node name="ChipTemplate" type="Button" parent="."]
 visible = false
 layout_mode = 2
