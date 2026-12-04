@@ -85,6 +85,8 @@ var _selected_style: StyleBoxFlat = null
 @onready var _time_flow: HFlowContainer = $PanelScroll/Column/ConditionsBox/TimeFlow
 @onready var _transmission_title: Label = $PanelScroll/Column/ConditionsBox/TransmissionTitle
 @onready var _transmission_flow: HFlowContainer = $PanelScroll/Column/ConditionsBox/TransmissionFlow
+@onready var _ai_title: Label = $PanelScroll/Column/ConditionsBox/AiTitle
+@onready var _ai_choice: OptionButton = $PanelScroll/Column/ConditionsBox/AiChoice
 @onready var _chip_template: Button = $ChipTemplate
 
 
@@ -100,6 +102,10 @@ func _ready() -> void:
 	_marathon_choice.tooltip_text = "Марафон на суммарное время: каждый этап — новый случайный сид. Выбранная машина, погода и покрытие сохраняются."
 	_marathon_choice.item_selected.connect(_on_marathon_selected)
 	_chip_template.visible = false
+	_ai_choice.add_item("БЕЗ СОПЕРНИКОВ · НА ВРЕМЯ", 0)
+	for count in range(1, 11):
+		_ai_choice.add_item("СОПЕРНИКИ: %d" % count, count)
+	_ai_choice.item_selected.connect(_on_ai_selected)
 
 
 ## Подключить панель к данным. Гараж вызывает это при каждом открытии.
@@ -182,6 +188,8 @@ func _restore_selection() -> void:
 	selected_transmission = 0
 	var game_node: Node = _get_game()
 	if game_node != null:
+		var ai_count := int(game_node.call("get_ai_rival_count")) if bool(game_node.call("get_ai_race_enabled")) else 0
+		_ai_choice.select(clampi(ai_count, 0, 10))
 		selected_track = clampi(int(game_node.get("track_index")), 0, maxi(0, config.track_count() - 1))
 		selected_weather = clampi(int(game_node.get("weather_index")), 0, maxi(0, config.weather_count() - 1))
 		selected_profile = clampi(int(game_node.get("profile_index")), 0, maxi(0, config.profile_count() - 1))
@@ -227,7 +235,7 @@ func _apply_static_texts() -> void:
 	_profile_title.text = cfg.profile_heading
 	_time_title.text = cfg.time_heading
 	_transmission_title.text = cfg.transmission_heading
-	for title in [_weather_title, _profile_title, _time_title, _transmission_title]:
+	for title in [_weather_title, _profile_title, _time_title, _transmission_title, _ai_title]:
 		_style_group_title(title)
 	for flow in [_weather_flow, _profile_flow, _time_flow, _transmission_flow]:
 		flow.add_theme_constant_override("h_separation", t.chip_separation)
@@ -296,6 +304,16 @@ func _build_chips() -> void:
 		transmission_buttons.append(_make_choice_button(
 			_transmission_flow, cfg.transmission_labels[i], tip, _on_transmission_pressed.bind(i)
 		))
+
+
+func _on_ai_selected(index: int) -> void:
+	var game_node := _get_game()
+	if game_node == null:
+		return
+	var count := _ai_choice.get_item_id(index)
+	game_node.call("set_ai_rival_count", count)
+	game_node.call("set_ai_race_enabled", count > 0)
+	selection_changed.emit()
 
 
 func _on_marathon_selected(index: int) -> void:

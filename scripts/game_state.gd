@@ -57,6 +57,11 @@ var _race_uses_selected_setup: bool = false
 var _records := ConfigFile.new()
 var _conditions := ConfigFile.new()
 
+## Режим гонки с ИИ-соперниками (общие обучающиеся гонщики, см. scripts/ai/).
+## false — классический тайм-триал без соперников (как раньше).
+var ai_race_enabled: bool = true
+var ai_rival_count: int = 5
+
 # Марафон живёт только в текущей сессии; выбранный в меню сид не меняется.
 var marathon_seeds: Array[int] = []
 var marathon_times: Array[float] = []
@@ -160,6 +165,8 @@ func _restore_saved_selection() -> void:
 			int(_conditions.get_value("selection", "transmission_index", transmission_index)),
 			0, TRANSMISSION_CHOICE_COUNT - 1
 		)
+	ai_race_enabled = _conditions.get_value("ai", "enabled", true)
+	ai_rival_count = clampi(int(_conditions.get_value("ai", "count", 5)), 0, 10)
 	current_track = get_track(track_index)
 	current_setup = get_custom_setup(setup_index)
 	current_weather = get_weather(weather_index)
@@ -177,6 +184,29 @@ func _save_selection() -> void:
 	_conditions.set_value("selection", "profile_index", profile_index)
 	_conditions.set_value("selection", "time_index", time_index)
 	_conditions.set_value("selection", "transmission_index", transmission_index)
+	_conditions.set_value("ai", "enabled", ai_race_enabled)
+	_conditions.set_value("ai", "count", ai_rival_count)
+	save_conditions()
+
+
+## Настройки бесконтактной ИИ-гонки.
+func get_ai_race_enabled() -> bool:
+	return ai_race_enabled
+
+
+func get_ai_rival_count() -> int:
+	return ai_rival_count
+
+
+func set_ai_race_enabled(value: bool) -> void:
+	ai_race_enabled = value
+	_conditions.set_value("ai", "enabled", ai_race_enabled)
+	save_conditions()
+
+
+func set_ai_rival_count(value: int) -> void:
+	ai_rival_count = clampi(value, 0, 10)
+	_conditions.set_value("ai", "count", ai_rival_count)
 	save_conditions()
 
 

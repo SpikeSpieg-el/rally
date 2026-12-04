@@ -166,6 +166,11 @@ extends Resource
 @export_range(0.0, 40.0, 1.0) var corner_fence_before: float = 12.0
 @export_range(0.0, 160.0, 1.0) var corner_fence_after: float = 55.0
 
+@export_group("ИИ-соперники")
+## Локально отключить бесконтактных соперников на этом этапе.
+## Общий режим и число машин выбираются в меню трассы.
+@export var ai_rivals: bool = true
+
 @export_group("Машина")
 ## Точка появления: расстояние от начала кривой, м (для F6/первого кадра).
 @export_range(0.0, 200.0, 0.5) var car_spawn_distance: float = 14.0
