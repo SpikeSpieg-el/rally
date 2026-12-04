@@ -75,6 +75,7 @@ const FxProfileType = preload("res://scripts/data/rally_fx_profile.gd")
 const SceneryType = preload("res://scripts/data/rally_scenery_config.gd")
 const PropLibraryType = preload("res://scripts/data/rally_prop_library.gd")
 const RouteAnalysis = preload("res://scripts/track/route_analysis.gd")
+const AiRaceManagerType = preload("res://scripts/ai/ai_race_manager.gd")
 const PlanPreview = preload("res://scripts/track/stage_plan_preview.gd")
 const StageDressing = preload("res://scripts/track/stage_dressing.gd")
 const SpectatorCrowd = preload("res://scripts/track/spectator_crowd.gd")
@@ -563,6 +564,7 @@ func _ready() -> void:
 	if car != null:
 		car.tire_marks = marks
 	_setup_precipitation()
+	_maybe_start_ai_race()
 	if car_node != null:
 		car_node.freeze = false
 	_setup_hud()
@@ -571,6 +573,39 @@ func _ready() -> void:
 	var game: Node = get_node_or_null("/root/RallyGame")
 	if game != null and game.has_method("finish_loading"):
 		game.call("finish_loading")
+
+
+## Optional, contactless AI race. Sample the SAME full road network as the stage.
+func _maybe_start_ai_race() -> void:
+	var old := get_node_or_null("AiRace")
+	if old != null:
+		remove_child(old)
+		old.queue_free()
+	var game: Node = get_node_or_null("/root/RallyGame")
+	if game == null or not bool(game.call("get_ai_race_enabled")):
+		return
+	if track == null or track.free_roam or network == null or car == null:
+		return
+	var count := int(game.call("get_ai_rival_count"))
+	if count <= 0 or not s_spawn().ai_rivals:
+		return
+	var length: float = network.total_length
+	if length <= 2.0:
+		return
+	var sample_count := clampi(ceili(length / 2.0) + 1, 8, 16000)
+	var sample_step := length / float(sample_count - 1)
+	var points := PackedVector3Array()
+	var distances := PackedFloat32Array()
+	for i in range(sample_count):
+		var distance := float(i) * sample_step
+		points.append(network.point_at(distance))
+		distances.append(distance)
+	var manager := AiRaceManagerType.new()
+	manager.name = "AiRace"
+	manager.rival_count = count
+	add_child(manager)
+	manager.setup({"points": points, "distances": distances, "length": length, "step": sample_step},
+		_record_key(), car, track, s_spawn().car_spawn_distance, length, surface_height_at)
 
 
 func _exit_tree() -> void:
@@ -5772,6 +5807,10 @@ func _process(delta: float) -> void:
 		if timer_running:
 			stage_time += delta
 		_check_checkpoints()
+	var ai_race := get_node_or_null("AiRace") as AiRaceManager
+	if ai_race != null:
+		ai_race.tick(delta, stage_time, timer_running)
+	if not stage_finished and not free_roam:
 		_check_finish()
 	if _ghost_look != null and car != null and network != null and not stage_finished and not free_roam:
 		_last_ghost_state = _ghost_look.update_runtime(delta, stage_time, timer_running, false)
@@ -5911,6 +5950,9 @@ func _finish_stage() -> void:
 	if stage_finished:
 		return
 	stage_finished = true
+	var ai_race := get_node_or_null("AiRace") as AiRaceManager
+	if ai_race != null:
+		ai_race.finish_player(stage_time)
 	if car != null:
 		car.driving_feedback_active = false
 	var feedback_controller := _controller_manager()
@@ -6084,6 +6126,9 @@ func _apply_instant_restart(spawn_xform: Transform3D) -> void:
 	stage_time = 0.0
 	timer_running = false
 	stage_finished = false
+	var ai_race := get_node_or_null("AiRace") as AiRaceManager
+	if ai_race != null:
+		ai_race.restart()
 	is_new_record = false
 	last_cp_index = -1
 	for i in range(cp_triggered.size()):
