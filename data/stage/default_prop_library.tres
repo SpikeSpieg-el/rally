@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://c8ffg0dkntls" path="res://scripts/data/rally_prop_library.gd" id="1_lib"]
 [ext_resource type="Script" uid="uid://ccx3jftkun8b1" path="res://scripts/data/rally_prop.gd" id="2_prop"]
+[ext_resource type="PackedScene" uid="uid://7x2c8mv457nu" path="res://scenes/props/twisted_old_oak.tscn" id="61_makuy"]
 [ext_resource type="PackedScene" uid="uid://drna5vq65dq2v" path="res://scenes/props/birch_tree.tscn" id="scene_birch_tree"]
 [ext_resource type="PackedScene" path="res://scenes/props/boulder.tscn" id="scene_boulder"]
 [ext_resource type="PackedScene" uid="uid://cburgi83sw2ky" path="res://scenes/props/braking_marker.tscn" id="scene_braking_marker"]
@@ -828,6 +829,26 @@ biome_ids = Array[String](["village"])
 collider_max_offset = 60.0
 collider_shape = 1
 
+[sub_resource type="Resource" id="Resource_xcumx"]
+script = ExtResource("2_prop")
+id = "old_oak"
+display_name = "Скрученный дуб"
+scene = ExtResource("61_makuy")
+weight = 0.1
+size = Vector2(1.0, 1.4)
+width_jitter = Vector2(0.95, 1.05)
+height_jitter = Vector2(0.9, 1.1)
+random_yaw = true
+category = 0
+placement_radius = 2.8
+undergrowth_chance = 0.7
+collider_max_offset = 28.0
+collider_shape = 0
+collider_radius = 0.4
+collider_height = 6.5
+biome_ids = Array[String]([""])
+metadata/_custom_type_script = "uid://ccx3jftkun8b1"
+
 [resource]
 script = ExtResource("1_lib")
-props = Array[ExtResource("2_prop")]([SubResource("RallyProp_fir_tree"), SubResource("RallyProp_pine_tree"), SubResource("RallyProp_birch_tree"), SubResource("RallyProp_dead_tree"), SubResource("RallyProp_bush"), SubResource("RallyProp_fern"), SubResource("RallyProp_grass"), SubResource("RallyProp_grass2"), SubResource("RallyProp_grass3"), SubResource("RallyProp_boulder"), SubResource("RallyProp_rock_cluster"), SubResource("RallyProp_dirt_mound"), SubResource("RallyProp_stump"), SubResource("RallyProp_log"), SubResource("RallyProp_hay_bale"), SubResource("RallyProp_tire_stack"), SubResource("RallyProp_wooden_fence"), SubResource("RallyProp_sandbag_barrier"), SubResource("RallyProp_sponsor_banner"), SubResource("RallyProp_juniper"), SubResource("RallyProp_dry_shrub"), SubResource("RallyProp_moss_rock"), SubResource("RallyProp_mushroom_cluster"), SubResource("RallyProp_wildflowers"), SubResource("RallyProp_metal_guardrail"), SubResource("RallyProp_braking_marker"), SubResource("RallyProp_safety_net"), SubResource("RallyProp_marshal_tent"), SubResource("RallyProp_light_tower"), SubResource("RallyProp_generator"), SubResource("RallyProp_parked_car"), SubResource("RallyProp_service_car"), SubResource("RallyProp_broken_car"), SubResource("RallyProp_traffic_cone"), SubResource("RallyProp_finish_warning_sign"), SubResource("RallyProp_stop_sign"), SubResource("RallyProp_warning_triangle"), SubResource("RallyProp_forester_house"), SubResource("RallyProp_gate_sign"), SubResource("RallyProp_bunting_post"), SubResource("RallyProp_bunting_tape"), SubResource("RallyProp_power_pole"), SubResource("RallyProp_mud_patch"), SubResource("RallyProp_fog_patch"), SubResource("RallyProp_spectator_person"), SubResource("RallyProp_camera_flash"), SubResource("RallyProp_camper"), SubResource("RallyProp_camper_tent"), SubResource("RallyProp_campfire"), SubResource("RallyProp_spectator_crowd"), SubResource("RallyProp_helicopter"), SubResource("RallyProp_bridge_small"), SubResource("RallyProp_bridge_large"), SubResource("RallyProp_river_bank_rock"), SubResource("RallyProp_dry_stone_wall"), SubResource("RallyProp_uk_cottage"), SubResource("RallyProp_uk_barn"), SubResource("RallyProp_ru_house"), SubResource("RallyProp_ru_barn")])
+props = Array[ExtResource("2_prop")]([SubResource("RallyProp_fir_tree"), SubResource("RallyProp_pine_tree"), SubResource("RallyProp_birch_tree"), SubResource("RallyProp_dead_tree"), SubResource("RallyProp_bush"), SubResource("RallyProp_fern"), SubResource("RallyProp_grass"), SubResource("RallyProp_grass2"), SubResource("RallyProp_grass3"), SubResource("RallyProp_boulder"), SubResource("RallyProp_rock_cluster"), SubResource("RallyProp_dirt_mound"), SubResource("RallyProp_stump"), SubResource("RallyProp_log"), SubResource("RallyProp_hay_bale"), SubResource("RallyProp_tire_stack"), SubResource("RallyProp_wooden_fence"), SubResource("RallyProp_sandbag_barrier"), SubResource("RallyProp_sponsor_banner"), SubResource("RallyProp_juniper"), SubResource("RallyProp_dry_shrub"), SubResource("RallyProp_moss_rock"), SubResource("RallyProp_mushroom_cluster"), SubResource("RallyProp_wildflowers"), SubResource("RallyProp_metal_guardrail"), SubResource("RallyProp_braking_marker"), SubResource("RallyProp_safety_net"), SubResource("RallyProp_marshal_tent"), SubResource("RallyProp_light_tower"), SubResource("RallyProp_generator"), SubResource("RallyProp_parked_car"), SubResource("RallyProp_service_car"), SubResource("RallyProp_broken_car"), SubResource("RallyProp_traffic_cone"), SubResource("RallyProp_finish_warning_sign"), SubResource("RallyProp_stop_sign"), SubResource("RallyProp_warning_triangle"), SubResource("RallyProp_forester_house"), SubResource("RallyProp_gate_sign"), SubResource("RallyProp_bunting_post"), SubResource("RallyProp_bunting_tape"), SubResource("RallyProp_power_pole"), SubResource("RallyProp_mud_patch"), SubResource("RallyProp_fog_patch"), SubResource("RallyProp_spectator_person"), SubResource("RallyProp_camera_flash"), SubResource("RallyProp_camper"), SubResource("RallyProp_camper_tent"), SubResource("RallyProp_campfire"), SubResource("RallyProp_spectator_crowd"), SubResource("RallyProp_helicopter"), SubResource("RallyProp_bridge_small"), SubResource("RallyProp_bridge_large"), SubResource("RallyProp_river_bank_rock"), SubResource("RallyProp_dry_stone_wall"), SubResource("RallyProp_uk_cottage"), SubResource("RallyProp_uk_barn"), SubResource("RallyProp_ru_house"), SubResource("RallyProp_ru_barn"), SubResource("Resource_xcumx")])

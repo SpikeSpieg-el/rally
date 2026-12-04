@@ -1,0 +1,88 @@
+[gd_scene format=3 uid="uid://7x2c8mv457nu"]
+
+[ext_resource type="Texture2D" uid="uid://k6hgv5lyih0o" path="res://textures/environment/bark.png" id="tex_bark"]
+[ext_resource type="Texture2D" uid="uid://drgeqmkphpdv7" path="res://textures/environment/mushroom_cap.png" id="tex_cap"]
+[ext_resource type="Texture2D" uid="uid://cwm02jvl0sy5" path="res://textures/environment/leaves.png" id="tex_leaves"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_bark"]
+specular_mode = 2
+albedo_color = Color(0.8, 0.68, 0.54, 1)
+albedo_texture = ExtResource("tex_bark")
+metallic_specular = 0.28
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="Mesh_trunk"]
+material = SubResource("Mat_bark")
+top_radius = 0.18
+bottom_radius = 0.38
+height = 4.2779784
+radial_segments = 7
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_branch"]
+material = SubResource("Mat_bark")
+top_radius = 0.05
+bottom_radius = 0.13
+radial_segments = 6
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="Mat_leaves"]
+specular_mode = 2
+albedo_color = Color(0.55, 0.78, 0.45, 1)
+albedo_texture = ExtResource("tex_leaves")
+metallic_specular = 1.0
+roughness = 0.98
+
+[sub_resource type="SphereMesh" id="Mesh_crown_a"]
+material = SubResource("Mat_leaves")
+radius = 1.4
+height = 2.0
+radial_segments = 8
+rings = 3
+
+[sub_resource type="SphereMesh" id="Mesh_crown_b"]
+material = SubResource("Mat_leaves")
+radius = 1.0
+height = 1.6
+radial_segments = 7
+rings = 3
+
+[sub_resource type="StandardMaterial3D" id="MatCap"]
+specular_mode = 2
+albedo_texture = ExtResource("tex_cap")
+metallic_specular = 0.28
+roughness = 0.9
+
+[sub_resource type="SphereMesh" id="Mesh_cap"]
+material = SubResource("MatCap")
+radius = 0.18
+height = 0.15
+radial_segments = 8
+rings = 3
+
+[node name="TwistedOak" type="Node3D" unique_id=1048529826]
+transform = Transform3D(1, 0, 0, 0, 0.9903417, -0.13864784, 0, 0.13864784, 0.9903417, 0, 0, 0)
+
+[node name="Trunk" type="MeshInstance3D" parent="." unique_id=153016075]
+transform = Transform3D(0.95, 0, 0, 0.10000054, 1.0000101, 1.4901161e-08, 1.6763806e-08, -0.1000009, 1.0000032, -0.2, 2.0363033, -0.003630221)
+mesh = SubResource("Mesh_trunk")
+
+[node name="Branch" type="MeshInstance3D" parent="." unique_id=1334656049]
+transform = Transform3D(0.76923436, 0.4907082, 0.35495532, -0.42522046, 0.8711374, -0.16138592, -0.3904693, 0.018040821, 0.9095941, 0.2674603, 3.5274632, -0.16211921)
+mesh = SubResource("Mesh_branch")
+
+[node name="CrownA" type="MeshInstance3D" parent="." unique_id=1600774724]
+transform = Transform3D(1.1, 0, 0, 0, 0.9, 0, 0, 0, 1, 0.1, 4.6, 0.1)
+mesh = SubResource("Mesh_crown_a")
+
+[node name="CrownB" type="MeshInstance3D" parent="." unique_id=244643311]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 5.4, -0.3)
+mesh = SubResource("Mesh_crown_b")
+
+[node name="Mushroom1" type="MeshInstance3D" parent="." unique_id=1838544333]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.15, 0.5)
+mesh = SubResource("Mesh_cap")
+
+[node name="Mushroom2" type="MeshInstance3D" parent="." unique_id=45109062]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0.12, -0.55)
+mesh = SubResource("Mesh_cap")
