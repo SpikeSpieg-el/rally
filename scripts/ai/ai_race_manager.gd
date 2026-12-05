@@ -6,6 +6,8 @@ extends Node
 signal standings_updated(standings: Array)
 signal rival_finished(profile: AiRivalProfile, time: float, rank: int)
 signal race_finished(results: Array)
+## Emitted at the real player finish, even when the HUD is disabled.
+signal tactics_learned(report: Array)
 
 const Profile = preload("res://scripts/ai/ai_rival_profile.gd")
 const Rival = preload("res://scripts/ai/ai_rival.gd")
@@ -26,6 +28,8 @@ var turns := PackedFloat32Array()
 var widths := PackedFloat32Array()
 var buckets: Array[String] = []
 
+var last_tactical_report: Array = []
+
 ## Tests/replays can set a fixed seed. Production gets fresh decisions per start.
 var seed_override: int = -1
 var race_seed: int = 0
@@ -43,6 +47,7 @@ var _player_speed: float = 0.0
 var _race_time: float = 0.0
 var _player_finished := false
 var _training_saved := false
+var _experience_saved := false
 var _complete := false
 var _player_finish_time: float = 0.0
 var _player_observations: Dictionary = {}
@@ -51,6 +56,8 @@ var _hud: CanvasLayer
 var _title: Label
 var _rows: Array[Label] = []
 var _hud_timer: float = 0.0
+var _tactics_label: Label
+var _player_valid: bool = false
 var _race_rng := RandomNumberGenerator.new()
 var _demo_elapsed: float = 0.0
 var _demo_advance: float = 0.0
@@ -89,7 +96,10 @@ func setup(
 		var temp := pool[i]
 		pool[i] = pool[j]
 		pool[j] = temp
-	for i in range(clampi(rival_count, 0, mini(10, pool.size()))):
+	var rear_slots := maxi(0, floori((_start_s - 1.0) / 8.0))
+	var front_slots := maxi(0, floori((_finish_s - 4.0 - _start_s) / 8.0))
+	var capacity := mini(10, mini(pool.size(), rear_slots + front_slots))
+	for i in range(clampi(rival_count, 0, capacity)):
 		var rival := Rival.new()
 		rival.profile = pool[i]
 		rival.name = "Rival_" + rival.profile.id
@@ -101,11 +111,34 @@ func setup(
 		rival.buckets = buckets
 		rival.visuals_enabled = visuals_enabled
 		rival.surface_height = _height_fn
+		rival.road_owner = get_parent() as Node3D
+		rival.track_config = _track
+		rival.project_motion = project_player
+		rival.rescue_clear = _rescue_clear.bind(rival)
 		add_child(rival)
 		rivals.append(rival)
 	if show_standings:
 		_build_hud()
 	restart()
+
+
+func _rescue_clear(world_point: Vector3, requester: AiRival) -> bool:
+	if is_instance_valid(_player) and world_point.distance_to(_player.global_position) < 7.0:
+		return false
+	for rival in rivals:
+		if rival != requester and is_instance_valid(rival.driver.car):
+			if world_point.distance_to(rival.driver.car.global_position) < 7.0:
+				return false
+	return true
+
+
+## Streamer retains physical road/terrain around every real car, no offscreen ghosts.
+func physics_focuses() -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	for rival in rivals:
+		if is_instance_valid(rival.driver.car):
+			result.append((get_parent() as Node3D).to_local(rival.driver.car.global_position))
+	return result
 
 
 func _build_route() -> void:
@@ -192,6 +225,8 @@ func restart() -> void:
 	_demo_advance = 0.0
 	_demo_clean = true
 	_demo_pending.clear()
+	_player_valid = false
+	last_tactical_report.clear()
 	_race_time = 0.0
 	_player_s = _start_s
 	_player_lateral = 0.0
@@ -199,6 +234,7 @@ func restart() -> void:
 	_player_speed = 0.0
 	_player_finished = false
 	_training_saved = false
+	_experience_saved = false
 	_complete = false
 	_player_finish_time = 0.0
 	_player_observations.clear()
@@ -211,11 +247,18 @@ func restart() -> void:
 				rival.policies[key] = memory.policy(rival.profile.id, key)
 		# Single-file stagger ON the route, not ten cars spread off the road.
 		# On short start aprons, stagger ahead instead of extrapolating into terrain.
-		var grid_s := _start_s - float(i + 1) * 7.0
-		if grid_s < 0.0:
-			grid_s = minf(_start_s + float(i + 1) * 7.0, _finish_s - 1.0)
-		var offset := -0.65 if i % 2 == 0 else 0.65
+		# One unique slot per car: rear slots then forward slots, never mirror
+		# into another car when the start is near the beginning of the route.
+		var rear_slots := maxi(0, floori((_start_s - 1.0) / 8.0))
+		var grid_s := (
+			_start_s - float(i + 1) * 8.0
+			if i < rear_slots
+			else _start_s + float(i - rear_slots + 1) * 8.0
+		)
+		var idx := clampi(int(grid_s / _step), 0, widths.size() - 1)
+		var offset := minf(0.65, maxf(0.0, widths[idx] - 1.2)) * (-1.0 if i % 2 == 0 else 1.0)
 		rival.reset(grid_s, offset, race_seed)
+		rival.tactics.reset(rival.profile, memory.tactical_record(rival.profile.id), race_seed)
 	_update_hud()
 
 
@@ -223,6 +266,9 @@ func restart() -> void:
 func tick(delta: float, race_time: float, running: bool) -> void:
 	if samples.is_empty() or not is_instance_valid(_player) or _complete:
 		return
+	for rival in rivals:
+		rival.driver.active = running or _player_finished
+		rival.observe_motion(delta)
 	if not running and not _player_finished:
 		return
 	var old_s := _player_s
@@ -236,15 +282,25 @@ func tick(delta: float, race_time: float, running: bool) -> void:
 		_player_lateral_speed = clampf(
 			(_player_lateral - old_lateral) / maxf(delta, 0.0001), -5.0, 5.0
 		)
-		_player_speed = maxf(0.0, (_player_s - old_s) / maxf(delta, 0.0001))
+		var advance := _player_s - old_s
+		_player_speed = maxf(0.0, advance / maxf(delta, 0.0001))
+		var idx := clampi(int(_player_s / _step), 0, widths.size() - 1)
+		_player_valid = (
+			race_time >= 1.0
+			and delta > 0.0
+			and delta <= 0.25
+			and advance >= -0.2
+			and advance <= BASE_VMAX * 1.25 * delta
+			and float(near["gap"]) <= widths[idx] - 1.0
+		)
 		_collect_demonstration(delta, near, _player_s - old_s)
 	# After the player finishes, keep rivals running to get actual final results.
 	_race_time = race_time if not _player_finished else _race_time + delta
 	var traffic: Array = [
 		{
 			"id": "player",
-			"s": _player_s,
-			"lateral": _player_lateral,
+			"s": float(near["distance"]),
+			"lateral": float(near["offset"]),
 			"lateral_speed": _player_lateral_speed,
 			"speed": _player_speed,
 			"finished": _player_finished
@@ -261,9 +317,14 @@ func tick(delta: float, race_time: float, running: bool) -> void:
 				"finished": rival.finished
 			}
 		)
-	var ctx := {"race_time": _race_time, "finish_s": _finish_s, "traffic": traffic}
+	var player_snapshot := _tactical_player_snapshot()
+	var ctx := {
+		"race_time": _race_time,
+		"finish_s": _finish_s,
+		"traffic": traffic,
+		"player": player_snapshot if learn_from_player else {}
+	}
 	for rival in rivals:
-		rival.visible = absf(rival.s - _player_s) < 450.0
 		rival.update(delta, ctx)
 	for rival in rivals:
 		if rival.finished and not rival.recorded:
@@ -285,6 +346,31 @@ func tick(delta: float, race_time: float, running: bool) -> void:
 		race_finished.emit(compute_standings())
 
 
+## Context depends on road geometry, not track ID. No raw input enters tactics.
+func _tactical_player_snapshot() -> Dictionary:
+	var idx := clampi(int(_player_s / _step), 0, buckets.size() - 1)
+	var window := maxi(1, int(25.0 / _step))
+	var before := safe_speed[maxi(0, idx - window)]
+	var after := safe_speed[mini(safe_speed.size() - 1, idx + window)]
+	var phase := "steady"
+	if after < safe_speed[idx] * 0.95:
+		phase = "entry"
+	elif before < safe_speed[idx] * 0.95:
+		phase = "exit"
+	return {
+		"valid": _player_valid,
+		"finished": _player_finished,
+		"context": buckets[idx] + "/" + phase,
+		"s": _player_s,
+		"lateral": _player_lateral,
+		"lateral_speed": _player_lateral_speed,
+		"speed": _player_speed,
+		"turn": turns[idx],
+		"limit": maxf(0.1, widths[idx] - 1.15),
+		"safe_speed": safe_speed[idx]
+	}
+
+
 ## Continuous segment projection (nearest sample alone quantizes speed).
 ## Local progress window avoids switching to the next leg of a hairpin.
 func project_player(local_pos: Vector3, previous_s: float) -> Dictionary:
@@ -298,6 +384,14 @@ func project_player(local_pos: Vector3, previous_s: float) -> Dictionary:
 	# imitation by the distance-per-frame guard in _collect_demonstration.
 	if float(result["gap"]) > 25.0:
 		result = _project_segments(local_pos, 0, points.size() - 2)
+	# Finishers remain solid obstacles. Project their physical run-out beyond
+	# the final sample rather than leaving every stopped car at the finish line.
+	var end := points[points.size() - 1]
+	var tangent := (end - points[points.size() - 2]).normalized()
+	var extension := (local_pos - end).dot(tangent)
+	if float(result["distance"]) >= float(samples["length"]) - 0.1 and extension > 0.0:
+		result["distance"] = float(samples["length"]) + extension
+		result["gap"] = absf(float(result["offset"]))
 	return result
 
 
@@ -452,7 +546,22 @@ func finish_player(seconds: float) -> void:
 			# Own mistakes are applied AFTER imitation and cannot be cancelled
 			# by copying a confident player. Never train twice from one sample.
 			memory.learn(_stage_id, rival.profile, rival.telemetry, rival.finish_time, {})
-		memory.save()
+			if learn_from_player:
+				memory.save_tactics(rival.profile.id, rival.tactics.records)
+				last_tactical_report.append(
+					{
+						"name": rival.profile.display_name,
+						"observations": rival.tactics.observations,
+						"attempts": rival.tactics.attempts,
+						"successes": rival.tactics.successes,
+						"failures": rival.tactics.failures
+					}
+				)
+			rival.tactics.lose_sight()
+		_experience_saved = memory.save() == OK
+		for entry: Dictionary in last_tactical_report:
+			entry["saved"] = _experience_saved
+		tactics_learned.emit(last_tactical_report.duplicate(true))
 		_training_saved = true
 	_update_hud()
 
@@ -515,9 +624,14 @@ func _build_hud() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(box)
 	_title = Label.new()
-	_title.text = "СОПЕРНИКИ · БЕЗ КОНТАКТА"
+	_title.text = "СОПЕРНИКИ · ГОНКА"
 	_title.add_theme_font_size_override("font_size", 16)
 	box.add_child(_title)
+	_tactics_label = Label.new()
+	_tactics_label.add_theme_font_size_override("font_size", 14)
+	_tactics_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tactics_label.custom_minimum_size.x = 250.0
+	box.add_child(_tactics_label)
 	for i in range(rivals.size() + 1):
 		var row := Label.new()
 		row.add_theme_font_size_override("font_size", 16)
@@ -530,7 +644,28 @@ func _update_hud() -> void:
 	standings_updated.emit(standings)
 	if _hud == null:
 		return
-	_title.text = "ИТОГИ · ИИ" if _complete else "СОПЕРНИКИ · БЕЗ КОНТАКТА"
+	_title.text = "ИТОГИ · ИИ" if _complete else "СОПЕРНИКИ · ГОНКА"
+	var seen := 0
+	var tried := 0
+	var won := 0
+	for rival in rivals:
+		seen += rival.tactics.observations
+		tried += rival.tactics.attempts
+		won += rival.tactics.successes
+	_tactics_label.text = (
+		"Наблюдения: %d · Атаки: %d · Успех: %d%s"
+		% [
+			seen,
+			tried,
+			won,
+			(
+				(" · Опыт сохранён" if _experience_saved else " · Ошибка сохранения")
+				if _training_saved
+				else ""
+			)
+		]
+	)
+	_tactics_label.visible = learn_from_player
 	for i in range(standings.size()):
 		var entry: Dictionary = standings[i]
 		var suffix := ""

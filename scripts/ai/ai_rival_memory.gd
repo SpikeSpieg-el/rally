@@ -4,6 +4,8 @@
 class_name AiRivalMemory
 extends RefCounted
 
+const PlayerTactics = preload("res://scripts/ai/ai_player_tactics.gd")
+
 const SAVE_PATH := "user://ai_rivals_save.cfg"
 const VERSION := 2
 var save_path: String = SAVE_PATH
@@ -113,6 +115,56 @@ func learn_player(profile: AiRivalProfile, demos: Dictionary, race_seed: int) ->
 					key + "/" + channel,
 					lerpf(float(old_policy[channel]), goal, alpha)
 				)
+
+
+## Per-rival opponent hypotheses/outcomes. Additive v2 extension: old saves work.
+func tactical_record(profile_id: String) -> Dictionary:
+	_ensure()
+	var section := "tactics/" + profile_id
+	var result: Dictionary = {}
+	if not _cfg.has_section(section):
+		return result
+	for key in _cfg.get_section_keys(section):
+		if result.size() >= PlayerTactics.MAX_CONTEXTS:
+			break
+		var raw: Variant = _cfg.get_value(section, key)
+		if raw is Dictionary:
+			result[key] = _clean_tactical_record(raw)
+	return result
+
+
+func save_tactics(profile_id: String, records: Dictionary) -> void:
+	_ensure()
+	var section := "tactics/" + profile_id
+	var count := 0
+	for key: String in records:
+		if count >= PlayerTactics.MAX_CONTEXTS:
+			break
+		if records[key] is Dictionary:
+			_cfg.set_value(section, key, _clean_tactical_record(records[key]))
+			count += 1
+
+
+func _clean_tactical_record(raw: Dictionary) -> Dictionary:
+	var result := PlayerTactics.empty_record()
+	for field: String in result:
+		var value: Variant = raw.get(field, result[field])
+		if not (value is float or value is int) or not is_finite(float(value)):
+			continue
+		var low := 0.0
+		var high := 32.0
+		match field:
+			"line", "drift":
+				low = -1.0
+				high = 1.0
+			"pace":
+				high = 1.2
+			"slowing":
+				high = 1.0
+			"seconds":
+				high = 120.0
+		result[field] = clampf(float(value), low, high)
+	return result
 
 
 func get_record(stage_id: String, profile_id: String) -> Dictionary:

@@ -54,6 +54,11 @@ const BASE_MOTOR_BRAKE: float = 5.0
 ## Опорное ускорение для перегрузок: замена «g» без магических чисел.
 const FEEL_GRAVITY: float = 9.81
 
+@export_group("Внешнее управление")
+## ИИ управляет педалями/рулём; физика и повреждения остаются обычными.
+## Клавиатура, камера и отдача геймпада принадлежат только игроку.
+@export var external_control: bool = false
+
 @export_group("Кинематограф / запись")
 ## Для отдельной сцены меню: входные действия берутся у указанного узла,
 ## физика подвески и двигателя остаётся той же, что в настоящем заезде.
@@ -278,6 +283,8 @@ var _damage_cooldown := 0.0
 var precipitation_rain: float = 0.0
 var precipitation_snow: float = 0.0
 var reset_provider: Callable = Callable()
+## Поставщик педалей/руля для external_control; null никогда не читает Input.
+var input_provider: Node = null
 
 ## Нижняя граница падения в мировых координатах. Сцена заезда может
 ## переопределить её через провайдер ниже: на сгенерированной трассе дорога
@@ -291,11 +298,17 @@ var fall_limit_provider: Callable = Callable()
 var _interior_root: Node3D = null
 
 
+func _enter_tree() -> void:
+	if external_control:
+		for node in find_children("*", "Camera3D", true, false):
+			(node as Camera3D).current = false
+
+
 func _ready() -> void:
 	add_to_group("rally_car")
 	# Машина — игровая сцена: кузов, колёса и физика уже в ней.
 	var game: Node = get_node_or_null("/root/RallyGame")
-	if not cinematic_mode and game != null and game.has_method("get_race_vehicle_id"):
+	if not cinematic_mode and not external_control and game != null and game.has_method("get_race_vehicle_id"):
 		vehicle_id = String(game.call("get_race_vehicle_id"))
 	if spawn_transform == Transform3D.IDENTITY:
 		spawn_transform = global_transform
@@ -348,14 +361,14 @@ func _ready() -> void:
 	camera_mode = clampi(initial_camera_mode, CameraMode.CHASE_3RD, CameraMode.COCKPIT_1ST)
 	if active_camera != null:
 		active_camera.top_level = (camera_mode == CameraMode.CHASE_3RD)
-		if not cinematic_mode:
+		if not cinematic_mode and not external_control:
 			active_camera.make_current()
 		_reset_action_camera()
 		_apply_initial_camera_fov()
 		if camera_mode != CameraMode.CHASE_3RD:
 			_update_cameras(0.0)
 
-	if mouse_look_enabled and not cinematic_mode:
+	if mouse_look_enabled and not cinematic_mode and not external_control:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -581,7 +594,7 @@ func _update_damage_visual(state: PhysicsDirectBodyState3D) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if cinematic_mode:
+	if cinematic_mode or external_control:
 		return
 	if not mouse_look_enabled:
 		return
@@ -837,6 +850,8 @@ func _resolve_setup() -> void:
 	if setup_override != null:
 		active_setup = setup_override
 		return
+	if external_control:
+		return
 	var game: Node = get_node_or_null("/root/RallyGame")
 	if game == null:
 		return
@@ -940,7 +955,7 @@ func apply_track_grip(grip_scale: float, rolling_scale: float, offroad_grip: flo
 
 ## Единый запрос контакта: накат/колея + существующие локальные скользкие зоны.
 func surface_contact(point: Vector3, grass: bool, load_ratio: float, slip: float, surface_speed_mps: float, delta: float) -> Dictionary:
-	var stage := get_parent()
+	var stage := _surface_owner()
 	if stage != null and stage.has_method("surface_contact"):
 		return stage.call("surface_contact", point, grass, load_ratio, slip, surface_speed_mps, delta)
 	return {"grip": 1.0, "rolling": 1.0, "depth": 0.0}
@@ -948,10 +963,19 @@ func surface_contact(point: Vector3, grass: bool, load_ratio: float, slip: float
 
 ## Вызывается колесом только при контакте с полотном, не с землёй/препятствиями.
 func live_surface_grip(point: Vector3) -> float:
-	var stage := get_parent()
+	var stage := _surface_owner()
 	if stage != null and stage.has_method("live_surface_grip"):
 		return float(stage.call("live_surface_grip", point))
 	return 1.0
+
+
+func _surface_owner() -> Node:
+	var ancestor := get_parent()
+	while ancestor != null:
+		if ancestor.has_method("surface_contact"):
+			return ancestor
+		ancestor = ancestor.get_parent()
+	return null
 
 
 func _get_surface_cof(surface_name: String) -> float:
@@ -1159,10 +1183,10 @@ func _apply_brake_light_energy() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not cinematic_mode and Input.is_action_just_pressed("reset_car"):
+	if not cinematic_mode and not external_control and Input.is_action_just_pressed("reset_car"):
 		reset_to_spawn()
 		return
-	if not cinematic_mode and Input.is_action_just_pressed("camera_switch"):
+	if not cinematic_mode and not external_control and Input.is_action_just_pressed("camera_switch"):
 		camera_mode = (camera_mode + 1) % 3
 		mouse_yaw = 0.0
 		mouse_pitch = 0.0
@@ -1173,9 +1197,9 @@ func _physics_process(delta: float) -> void:
 		_apply_initial_camera_fov()
 		if camera_mode == CameraMode.CHASE_3RD:
 			_reset_action_camera()
-	if not cinematic_mode and Input.is_action_just_pressed("camera_recenter"):
+	if not cinematic_mode and not external_control and Input.is_action_just_pressed("camera_recenter"):
 		recenter_look()
-	if not cinematic_mode and Input.is_action_just_pressed("drivetrain_switch"):
+	if not cinematic_mode and not external_control and Input.is_action_just_pressed("drivetrain_switch"):
 		set_drivetrain_mode((drivetrain_mode + 1) % 3)
 
 	shift_notice_time = maxf(0.0, shift_notice_time - delta)
@@ -1183,16 +1207,18 @@ func _physics_process(delta: float) -> void:
 	# W — всегда газ, S — всегда тормоз, в том числе на задней передаче.
 	# На геймпаде триггеры и стик дополнительно проходят через мёртвую зону
 	# и кривую отклика из ControllerManager (клавиатура остаётся как была).
-	var controller: Node = _controller_manager() if not cinematic_mode else null
-	if cinematic_mode and not cinematic_input_path.is_empty():
+	var controller: Node = _controller_manager() if not cinematic_mode and not external_control else null
+	if external_control:
+		controller = input_provider if is_instance_valid(input_provider) else null
+	elif cinematic_mode and not cinematic_input_path.is_empty():
 		controller = get_node_or_null(cinematic_input_path)
 	if controller != null and controller.has_method("get_throttle_input"):
 		throttle_input = float(controller.call("get_throttle_input"))
 		brake_input = float(controller.call("get_brake_input"))
 		steer_input = float(controller.call("get_steering_input"))
 		handbrake_input = float(controller.call("get_handbrake_input"))
-		clutch_input = float(controller.call("get_clutch_input")) if controller.has_method("get_clutch_input") else (0.0 if cinematic_mode else Input.get_action_strength("clutch"))
-	elif cinematic_mode:
+		clutch_input = float(controller.call("get_clutch_input")) if controller.has_method("get_clutch_input") else (0.0 if cinematic_mode or external_control else Input.get_action_strength("clutch"))
+	elif cinematic_mode or external_control:
 		# Отсутствующий источник не должен передавать ввод меню в машину.
 		throttle_input = 0.0
 		brake_input = 0.0
@@ -1209,13 +1235,13 @@ func _physics_process(delta: float) -> void:
 		clutch_input = 0.0
 	# Сначала считываем педаль: одновременное нажатие сцепления и передачи
 	# должно сработать даже в одном и том же физическом кадре.
-	if not cinematic_mode:
+	if not cinematic_mode and not external_control:
 		_handle_gear_input()
 	var limit_end: float = maxf(steering_limit_full_kmh, steering_limit_start_kmh + 1.0)
 	var steering_speed_blend: float = smoothstep(steering_limit_start_kmh, limit_end, speed_kmh)
 	steering_input = steer_input * lerpf(1.0, high_speed_steering_scale, steering_speed_blend)
 
-	if not cinematic_mode:
+	if not cinematic_mode and not external_control:
 		_apply_gamepad_look(delta)
 	super._physics_process(delta)
 	_update_handbrake_grip(delta)
@@ -1229,7 +1255,7 @@ func _physics_process(delta: float) -> void:
 	# Шероховатость считается до отдачи геймпада: вибрация и звук должны
 	# получать покрытие этого кадра, а не предыдущего.
 	_surface_roughness_value = _surface_roughness()
-	if not cinematic_mode:
+	if not cinematic_mode and not external_control:
 		_update_driving_feedback(controller)
 	manual_mode = not automatic_transmission
 	_update_gravel_particles()
@@ -1240,7 +1266,7 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(blood_fx):
 		blood_fx.update(self)
 
-	if not cinematic_mode:
+	if not cinematic_mode and not external_control:
 		_update_cameras(delta)
 
 	var fall_limit: float = fall_limit_y
@@ -1270,6 +1296,8 @@ func _update_driving_feedback(controller: Node) -> void:
 
 
 func _exit_tree() -> void:
+	if external_control:
+		return
 	var controller := _controller_manager()
 	if controller != null and controller.has_method("stop_driving_feedback"):
 		controller.call("stop_driving_feedback")
@@ -1315,6 +1343,8 @@ func _select_gear(target_gear: int) -> void:
 ## Коробка игрока из RallyGame (автозагрузка, выбор из главного меню или сохранённый).
 ## Fallback — коробка сетапа, если автозагрузки нет.
 func _player_transmission_mode(fallback: int) -> int:
+	if external_control:
+		return CarSetupType.Transmission.AUTOMATIC
 	var game: Node = get_node_or_null("/root/RallyGame")
 	if game != null and game.get("transmission_index") != null:
 		return int(game.get("transmission_index"))
@@ -1634,6 +1664,8 @@ func _resolve_wipers() -> Node3D:
 
 
 func _update_cameras(delta: float) -> void:
+	if external_control:
+		return
 	if active_camera == null:
 		return
 	if impact_fx != null:
@@ -2193,7 +2225,7 @@ func _controller_manager() -> Node:
 
 
 func _rumble(weak: float, strong: float, duration: float = 0.12) -> void:
-	if cinematic_mode or not gamepad_rumble_enabled:
+	if cinematic_mode or external_control or not gamepad_rumble_enabled:
 		return
 	var controller := _controller_manager()
 	if controller != null and controller.has_method("rumble"):
@@ -2397,7 +2429,7 @@ func restart_at_spawn() -> void:
 		impact_fx.clear()
 	# Снесённые заборы и таблички встают на место, обломки убираются
 	# (если это разрешено в настройке разрушения этапа).
-	if is_inside_tree():
+	if is_inside_tree() and not external_control:
 		get_tree().call_group("rally_breakable_props", "restore_all")
 	if wipers != null and wipers.has_method("reset_wipers"):
 		wipers.call("reset_wipers")

@@ -1,8 +1,9 @@
 # godot --headless --path . --script res://tests/ai_rivals.gd
-## Real-GDScript contracts. All simulations disable meshes, use isolated saves,
-## and drive the exact production brain (not a Python copy of the algorithm).
+## Policy contracts plus an actual physics scene: isolated saves, real RallyCar.
+## Direct pose changes below are test fixtures only, never a production executor.
 extends SceneTree
 
+const PlayerTactics = preload("res://scripts/ai/ai_player_tactics.gd")
 const Profile = preload("res://scripts/ai/ai_rival_profile.gd")
 const Memory = preload("res://scripts/ai/ai_rival_memory.gd")
 const Manager = preload("res://scripts/ai/ai_race_manager.gd")
@@ -39,6 +40,10 @@ func _manager(count: int = 1, surface: String = "Гравий") -> AiRaceManager
 	var stage := Node3D.new()
 	root.add_child(stage)
 	_stages.append(stage)
+	var camera := Camera3D.new()
+	camera.name = "TestCamera"
+	stage.add_child(camera)
+	camera.make_current()
 	var player := Node3D.new()
 	stage.add_child(player)
 	var curve := Curve3D.new()
@@ -71,13 +76,20 @@ func _run() -> void:
 	_test_braking_and_risk()
 	_test_projection_and_lifecycle()
 	_test_tactics()
-	_test_framerate()
 	_test_settings()
 	_test_selective_imitation()
 	_test_race_variation()
 	_test_observation_quarantine()
+	_test_opponent_observation()
+	_test_exploit_feedback()
+	_test_tactical_persistence()
+	_test_online_counter_adaptation()
+	_test_tactical_race_lifecycle()
+	_test_tactical_safety()
 	for stage in _stages:
 		stage.free()
+	_stages.clear()
+	await _test_physical_executor()
 	for path in _paths:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
@@ -97,6 +109,16 @@ func _test_roster() -> void:
 	var manager := _manager(10)
 	_check(manager.rivals.size() == 10, "all ten can spawn")
 	for rival in manager.rivals:
+		var car := rival.driver.car
+		_check(
+			car is RallyCar and car.wheel_array.size() == 4,
+			"all profiles use real four-wheel physics"
+		)
+		_check(
+			car.external_control and not car.cinematic_mode, "AI does not suppress physical damage"
+		)
+		_check(car.automatic_transmission, "AI gearbox is independent of player preferences")
+		_check(is_equal_approx(car.mass, car.vehicle_mass), "no hidden mass bonus")
 		var idx := clampi(int(rival.s / rival.step), 0, rival.widths.size() - 1)
 		_check(rival.s >= 0.0 and rival.s < 300.0, "grid remains inside route")
 		_check(absf(rival.lateral) + 1.0 <= rival.widths[idx], "grid within road width")
@@ -190,8 +212,8 @@ func _test_braking_and_risk() -> void:
 	rival.safe_speed = manager.safe_speed
 	rival.turns[55] = 0.2
 	rival.update(0.1, {"finish_s": 300.0, "race_time": 1.0, "traffic": []})
-	_check(rival.state == "Исправляет ошибку", "overspeed triggers recovery")
-	_check(rival.speed < 50.0, "mistake costs actual speed")
+	_check(rival.speed == 50.0, "brain cannot write measured body speed")
+	_check(rival.driver.desired_speed < 50.0, "overspeed requests braking, not a speed override")
 
 
 func _test_projection_and_lifecycle() -> void:
@@ -203,7 +225,10 @@ func _test_projection_and_lifecycle() -> void:
 	manager.tick(1.0, 0.0, false)
 	_check(rival.s == start_s, "no launch during loading/idle")
 	manager.tick(0.1, 0.1, true)
-	_check(rival.s > start_s, "starts from authoritative race clock")
+	_check(
+		rival.driver.active and rival.s == start_s,
+		"clock enables physical driver, not rail advance"
+	)
 	manager.restart()
 	_check(
 		rival.speed == 0.0 and rival.s == start_s and rival.telemetry.is_empty(),
@@ -220,11 +245,18 @@ func _test_projection_and_lifecycle() -> void:
 		"no double training on finish"
 	)
 	_check(runs == 1, "visited experience saved even if rival has not finished")
-	for i in range(1000):
-		manager.tick(0.1, 5.0, false)
-		if rival.finished:
-			break
-	_check(rival.finished, "rivals continue to actual finish after player")
+	manager.tick(0.1, 5.0, false)
+	_check(rival.driver.active and not rival.finished, "real physical race continues after player")
+	rival.driver.car.global_position = Vector3(0.0, 0.5, 300.0)
+	manager.tick(0.1, 5.0, false)
+	manager.tick(0.1, 5.0, false)
+	_check(not rival.finished, "teleport to the finish cannot earn a result, even on the next tick")
+	# Unit fixture: place the body one metre before the finish, then across it.
+	rival.driver.car.global_position = Vector3(0.0, 0.5, 299.0)
+	manager.tick(0.1, 5.0, false)
+	rival.driver.car.global_position.z = 300.0
+	manager.tick(0.1, 5.0, false)
+	_check(rival.finished, "actual body projection, not elapsed time, determines finish")
 	_check(
 		int(manager.memory.get_record("unit_track", rival.profile.id)["runs"]) == 1,
 		"late finish does not train twice"
@@ -247,7 +279,9 @@ func _test_tactics() -> void:
 	rival.lateral = 0.0
 	var leader := {"id": "leader", "s": 39.0, "lateral": 0.0, "speed": 10.0}
 	rival.update(0.1, {"finish_s": 300.0, "race_time": 1.0, "traffic": [leader]})
-	_check(rival.state == "Обгоняет" and absf(rival.lateral) > 0.0, "free lane: initiates pass")
+	_check(
+		rival.state == "Обгоняет" and absf(rival.line_command) > 0.0, "free lane: initiates pass"
+	)
 	rival.lateral = 0.0
 	for i in range(rival.widths.size()):
 		rival.widths[i] = 2.0
@@ -267,22 +301,80 @@ func _test_tactics() -> void:
 	)
 
 
-func _drive_to_finish(dt: float) -> float:
+func _test_physical_executor() -> void:
 	var manager := _manager()
+	var stage := manager.get_parent() as Node3D
+	var ground := StaticBody3D.new()
+	ground.add_to_group("Dirt")
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(200.0, 1.0, 600.0)
+	shape.shape = box
+	shape.position = Vector3(0.0, -0.5, 200.0)
+	ground.add_child(shape)
+	stage.add_child(ground)
+	var wall := StaticBody3D.new()
+	var wall_shape := CollisionShape3D.new()
+	var wall_box := BoxShape3D.new()
+	wall_box.size = Vector3(100.0, 5.0, 1.0)
+	wall_shape.shape = wall_box
+	wall.add_child(wall_shape)
+	wall.position = Vector3(0.0, 2.0, 30.0)
+	stage.add_child(wall)
 	var rival := manager.rivals[0]
-	rival.profile.consistency = 0.0
-	var elapsed := 0.0
-	while not rival.finished and elapsed < 90.0:
-		elapsed += dt
-		rival.update(dt, {"finish_s": 300.0, "race_time": elapsed, "traffic": []})
-	return rival.finish_time
-
-
-func _test_framerate() -> void:
-	var fine := _drive_to_finish(1.0 / 120.0)
-	var coarse := _drive_to_finish(1.0 / 30.0)
-	_check(fine > 0.0 and coarse > 0.0, "both frame rates reach finish")
-	_check(absf(fine - coarse) < 0.12, "race times stable between 30 and 120 FPS")
+	var car := rival.driver.car
+	_check(
+		car is RallyCar and car.external_control and not car.cinematic_mode,
+		"rival is a real RallyCar, not cinematic/ghost physics"
+	)
+	_check(
+		car.collision_layer != 0 and car.collision_mask != 0,
+		"rival has real contact with cars and the world"
+	)
+	_check(stage.get_node("TestCamera").is_current(), "rivals never take the player camera")
+	car.contact_monitor = true
+	car.max_contacts_reported = maxi(car.max_contacts_reported, 8)
+	car.global_position.y += 1.5
+	var original := car.global_position
+	Input.action_press("throttle")
+	Input.action_press("steer_left")
+	for i in range(6):
+		manager.tick(1.0 / 60.0, 0.0, false)
+		await physics_frame
+	Input.action_release("throttle")
+	Input.action_release("steer_left")
+	_check(
+		car.throttle_input == 0.0 and car.steer_input == 0.0,
+		"player inputs never leak into the rival"
+	)
+	_check(car.global_position.distance_to(original) < 0.01, "grid stays parked before start")
+	var maximum_s := rival.s
+	var touched_wall := false
+	for i in range(600):
+		manager.tick(1.0 / 60.0, float(i + 1) / 60.0, true)
+		await physics_frame
+		maximum_s = maxf(maximum_s, rival.s)
+		touched_wall = touched_wall or wall in car.get_colliding_bodies()
+	_check(maximum_s > original.z + 2.0, "engine torque physically drives the car")
+	_check(
+		car.global_position.y < original.y - 0.5 and car.global_position.y > -1.0,
+		"gravity and wheel suspension keep the car on the ground"
+	)
+	_check(touched_wall, "wall test actually reaches a physical body contact")
+	_check(maximum_s < 31.0, "solid wall stops the body instead of rail motion through it")
+	var parked := car.global_position
+	paused = true
+	for i in range(3):
+		await process_frame
+	paused = false
+	_check(car.global_position.distance_to(parked) < 0.01, "pause stops rival body simulation")
+	manager.restart()
+	_check(
+		rival.driver.car == car and car.freeze and car.linear_velocity == Vector3.ZERO,
+		"restart reuses and resets the actual rigid body"
+	)
+	_stages.erase(stage)
+	stage.free()
 
 
 func _test_settings() -> void:
@@ -396,10 +488,12 @@ func _test_race_variation() -> void:
 	rival.policies = {rival.buckets[20]: {"line": 1.0, "throttle": -1.0}}
 	rival.turns[20] = 0.2
 	rival.update(0.1, {"race_time": 0.1, "finish_s": 300.0, "traffic": []})
-	_check(rival.lateral > 0.0, "learned apex policy reaches steering")
+	_check(rival.line_command > 0.0, "learned apex policy reaches steering target")
 	_check(
-		absf(rival.speed - rival.profile.accel * 0.75 * 0.1) < 0.001,
-		"learned throttle policy reaches acceleration"
+		is_equal_approx(
+			rival.driver.throttle_scale, clampf(rival.profile.accel / 10.0 * 0.75, 0.3, 1.0)
+		),
+		"learned throttle policy reaches physical pedal limit"
 	)
 
 
@@ -422,3 +516,291 @@ func _test_observation_quarantine() -> void:
 		manager.demonstration_summary().is_empty() and manager._demo_pending.is_empty(),
 		"restart discards partial observations, no stale learning"
 	)
+
+
+func _tactical_player(along: float = 30.0) -> Dictionary:
+	return {
+		"valid": true,
+		"finished": false,
+		"context": "gravel/sweep/entry",
+		"s": along,
+		"lateral": -2.0,
+		"lateral_speed": 0.0,
+		"speed": 10.0,
+		"limit": 3.0,
+		"turn": 0.1,
+		"safe_speed": 20.0
+	}
+
+
+func _tactical_own(player_s: float = 30.0) -> Dictionary:
+	return {
+		"s": player_s - 15.0,
+		"lateral": 0.0,
+		"limit": 3.0,
+		"turn": 0.1,
+		"desired": 18.0,
+		"recovery": 0.0
+	}
+
+
+func _trained_tactician() -> AiPlayerTactics:
+	var agent := PlayerTactics.new()
+	var profile := Profile.new()
+	profile.aggression = 0.8
+	profile.caution = 0.2
+	profile.exploration = 0.0
+	agent.reset(profile, {}, 20)
+	for i in range(100):
+		var player := _tactical_player(30.0 + float(i))
+		agent.tick(0.1, _tactical_own(float(player["s"])), player)
+	agent._decision_clock = 0.0
+	agent.tick(0.1, _tactical_own(130.0), _tactical_player(130.0))
+	return agent
+
+
+func _test_opponent_observation() -> void:
+	var agent := PlayerTactics.new()
+	var profile := Profile.new()
+	agent.reset(profile, {}, 20)
+	var player := _tactical_player()
+	var own := _tactical_own()
+	for i in range(20):
+		player["valid"] = false
+		agent.tick(0.1, own, player)
+	_check(agent.records.is_empty(), "invalid/offroad observations not learned")
+	player["valid"] = true
+	player["s"] = 200.0
+	for i in range(20):
+		agent.tick(0.1, own, player)
+	_check(agent.records.is_empty(), "distant player not observed telepathically")
+	player["s"] = 30.0
+	agent.tick(0.1, own, player)
+	_check(agent.proposal().is_empty(), "one glimpse not enough to infer a weakness")
+	var trained := _trained_tactician()
+	var records := trained.records
+	_check(records.has("gravel/sweep/entry"), "nearby behaviour learned online before finish")
+	_check(float(records["gravel/sweep/entry"]["line"]) < -0.5, "repeated outside habit detected")
+	_check(
+		trained.proposal().get("action", "") == "inside",
+		"selects the side player keeps leaving open"
+	)
+	_check(
+		trained.observations > 0 and trained.attempts == 0, "proposal is NOT an attempted overtake"
+	)
+	# Mirrored road: normalized inside/outside memory transfers, physical lane flips.
+	trained.lose_sight()
+	player = _tactical_player()
+	player["turn"] = -0.1
+	player["lateral"] = 2.0
+	trained._decision_clock = 0.0
+	trained.tick(0.2, own, player)
+	_check(
+		float(trained.proposal().get("lane_sign", 0.0)) < 0.0,
+		"mirrored corner uses mirrored open lane"
+	)
+	own["limit"] = 1.5
+	trained._decision_clock = 0.0
+	trained.tick(0.2, own, player)
+	_check(trained.proposal().is_empty(), "no tactical attack on too narrow a road")
+
+
+func _test_exploit_feedback() -> void:
+	var agent := _trained_tactician()
+	var plan := agent.proposal()
+	agent.accept(plan)
+	agent.accept(plan)
+	_check(agent.attempts == 1, "committed attempt counted once")
+	for i in range(12):
+		var player := _tactical_player(130.0 + float(i))
+		var own := _tactical_own(float(player["s"]))
+		own["s"] = float(player["s"]) + 8.0
+		own["lateral"] = 3.0
+		agent.tick(0.1, own, player)
+	_check(agent.successes == 1, "sustained separated pass yields positive feedback")
+	_check(
+		float(agent.records["gravel/sweep/entry"]["inside_wins"]) > 0.0,
+		"only the attempted action receives success evidence"
+	)
+	var failed := _trained_tactician()
+	failed.accept(failed.proposal())
+	for i in range(90):
+		var player := _tactical_player(130.0 + float(i))
+		failed.tick(0.1, _tactical_own(float(player["s"])), player)
+	_check(
+		failed.failures == 1 and failed.successes == 0,
+		"unsuccessful eight-second attempt is penalized"
+	)
+	_check(
+		float(failed.records["gravel/sweep/entry"]["inside_losses"]) > 0.0,
+		"failed tactic devalued online"
+	)
+	var outcomes := PlayerTactics.empty_record()
+	outcomes["seconds"] = 30.0
+	outcomes["inside_losses"] = 20.0
+	outcomes["outside_wins"] = 5.0
+	var informed := PlayerTactics.new()
+	var neutral := Profile.new()
+	neutral.exploration = 0.0
+	informed.reset(neutral, {"gravel/sweep/entry": outcomes}, 20)
+	informed.tick(0.1, _tactical_own(), _tactical_player())
+	_check(
+		informed.proposal().get("action", "") == "outside",
+		"measured outcomes change action choice even before a fresh line sample"
+	)
+
+	var lost := _trained_tactician()
+	lost.accept(lost.proposal())
+	var unseen := _tactical_player(130.0)
+	unseen["valid"] = false
+	lost.tick(0.1, _tactical_own(130.0), unseen)
+	_check(
+		lost.successes == 0 and lost.failures == 0, "teleport/loss of sight not rewarded or blamed"
+	)
+	lost.cancel_attempt()
+	_check(lost.failures == 0, "third-party blockage not attributed to player weakness")
+
+
+func _test_tactical_persistence() -> void:
+	var memory := Memory.new()
+	memory.save_path = _path()
+	var agent := _trained_tactician()
+	memory.save_tactics("observer", agent.records)
+	memory.save()
+	var loaded := Memory.new()
+	loaded.save_path = memory.save_path
+	var records := loaded.tactical_record("observer")
+	_check(not records.is_empty(), "opponent model survives application restart")
+	_check(loaded.tactical_record("another_driver").is_empty(), "no instant sharing between rivals")
+	var restored := PlayerTactics.new()
+	restored.reset(Profile.new(), records, 20)
+	restored.records["gravel/sweep/entry"]["line"] = 0.8
+	_check(
+		float(records["gravel/sweep/entry"]["line"]) < 0.0,
+		"live model is a deep copy; aborted race cannot mutate save"
+	)
+	memory.save_tactics("bad", {"test": {"line": "broken", "seconds": INF, "inside_wins": 1e8}})
+	var clean: Dictionary = memory.tactical_record("bad")["test"]
+	_check(
+		float(clean["line"]) == 0.0 and float(clean["seconds"]) == 0.0, "corrupt evidence rejected"
+	)
+	_check(float(clean["inside_wins"]) == 32.0, "outcome confidence is bounded")
+	memory.reset_all()
+	_check(
+		memory.tactical_record("observer").is_empty(),
+		"reset clears tactical as well as imitation memory"
+	)
+
+
+func _test_online_counter_adaptation() -> void:
+	var agent := _trained_tactician()
+	_check(agent.proposal().get("action", "") == "inside", "original habit invites inside pass")
+	for i in range(450):
+		var player := _tactical_player(130.0 + float(i))
+		player["lateral"] = 2.0
+		agent.tick(0.1, _tactical_own(float(player["s"])), player)
+	agent._decision_clock = 0.0
+	var defended := _tactical_player(580.0)
+	defended["lateral"] = 2.0
+	agent.tick(0.1, _tactical_own(580.0), defended)
+	_check(
+		float(agent.records["gravel/sweep/entry"]["line"]) > 0.3,
+		"new defence replaces stale habit online"
+	)
+	_check(
+		agent.proposal().get("action", "") == "outside",
+		"changed player behaviour changes chosen attack"
+	)
+	# Identical evidence doesn't imply identical willingness to attack.
+	var example := PlayerTactics.empty_record()
+	example["seconds"] = 4.0
+	example["line"] = -0.9
+	var brave := Profile.new()
+	brave.caution = 0.1
+	brave.aggression = 0.9
+	brave.exploration = 0.0
+	var cautious := Profile.new()
+	cautious.caution = 0.95
+	cautious.aggression = 0.1
+	cautious.exploration = 0.0
+	var attacker := PlayerTactics.new()
+	var waiter := PlayerTactics.new()
+	attacker.reset(brave, {"gravel/sweep/entry": example}, 20)
+	waiter.reset(cautious, {"gravel/sweep/entry": example}, 20)
+	attacker.tick(0.1, _tactical_own(), _tactical_player())
+	waiter.tick(0.1, _tactical_own(), _tactical_player())
+	_check(
+		not attacker.proposal().is_empty() and waiter.proposal().is_empty(),
+		"aggressive rival exploits earlier; cautious rival waits for more evidence"
+	)
+
+
+func _test_tactical_race_lifecycle() -> void:
+	var manager := _manager()
+	var rival := manager.rivals[0]
+	rival.tactics.records = _trained_tactician().records.duplicate(true)
+	manager.restart()
+	_check(
+		rival.tactics.records.is_empty(), "unfinished race tactical learning discarded on restart"
+	)
+	rival.tactics.records = _trained_tactician().records.duplicate(true)
+	rival.tactics.observations = 50
+	manager.finish_player(10.0)
+	var saved := manager.memory.tactical_record(rival.profile.id)
+	_check(not saved.is_empty(), "real player finish persists online opponent learning")
+	_check(
+		int(manager.last_tactical_report[0]["observations"]) == 50,
+		"results expose actual observed samples"
+	)
+	manager.finish_player(10.0)
+	_check(
+		manager.last_tactical_report.size() == 1, "duplicate finish not counted as extra learning"
+	)
+	manager.restart()
+	_check(
+		not rival.tactics.records.is_empty() and rival.tactics.attempts == 0,
+		"completed experience retained, pending attempts cleared"
+	)
+	manager.learn_from_player = false
+	rival.tactics.records.clear()
+	manager.finish_player(10.0)
+	_check(
+		manager.memory.tactical_record(rival.profile.id) == saved,
+		"disabled learning doesn't overwrite tactical save"
+	)
+
+
+func _test_tactical_safety() -> void:
+	var manager := _manager()
+	var rival := manager.rivals[0]
+	rival.profile.consistency = 0.0
+	rival.profile.exploration = 0.0
+	var known := _trained_tactician().records
+	rival.reset(30.0, 0.0, 20, known)
+	var player := _tactical_player(45.0)
+	var traffic: Array = [
+		{"id": "player", "s": 45.0, "lateral": -2.0, "speed": 10.0, "finished": false}
+	]
+	var ctx := {"race_time": 1.0, "finish_s": 300.0, "traffic": traffic, "player": player}
+	var speed_before := rival.speed
+	rival.update(0.1, ctx)
+	_check(
+		rival.tactics.attempts == 1 and rival.line_command > 0.0,
+		"actual driver executes a safe learned opening"
+	)
+	_check(
+		rival.speed == speed_before and rival.driver.throttle_scale <= 1.0,
+		"tactical insight only changes pedal/steering requests, never speed"
+	)
+	rival.reset(30.0, 0.0, 20, known)
+	traffic.append({"id": "blocker_left", "s": 30.0, "lateral": -3.0, "speed": 0.0})
+	traffic.append({"id": "blocker_right", "s": 30.0, "lateral": 3.0, "speed": 0.0})
+	ctx["traffic"] = traffic
+	rival.update(0.1, ctx)
+	_check(rival.tactics.attempts == 0, "predicted occupied lanes veto tactical hypothesis")
+	rival.reset(30.0, 0.0, 20, known)
+	for i in range(rival.widths.size()):
+		rival.widths[i] = 2.0
+	ctx["traffic"] = [traffic[0]]
+	rival.update(0.1, ctx)
+	_check(rival.tactics.attempts == 0, "narrow road vetoes a learned opening")
