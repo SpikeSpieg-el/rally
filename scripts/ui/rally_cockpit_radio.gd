@@ -22,6 +22,11 @@ var _cover_tween: Tween = null
 
 
 func _ready() -> void:
+	_car = _find_car()
+	if _car != null and bool(_car.get("external_control")):
+		visible = false
+		set_process(false)
+		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_car = _find_car()
 	_build_head_unit()

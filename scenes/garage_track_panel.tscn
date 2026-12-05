@@ -122,7 +122,7 @@ tooltip_text = "10 постоянных характеров, общий моз�
 
 [node name="AiHint" type="Label" parent="PanelScroll/Column/ConditionsBox"]
 layout_mode = 2
-text = "Опыт сохраняется после финиша. Соперники бесконтактные."
+text = "Общая физика и столкновения. Опыт сохраняется после финиша."
 autowrap_mode = 2
 
 [node name="ChipTemplate" type="Button" parent="."]

@@ -74,14 +74,64 @@ class AiRivalsContracts(unittest.TestCase):
         for node in ["AiTitle", "AiChoice", "AiHint"]:
             self.assertIn(f'name="{node}"', scene)
 
-    def test_contactless_visuals_are_existing_real_car_rigs(self):
+    def test_rivals_use_real_car_physics_without_rail_motion(self):
         rival = read("scripts/ai/ai_rival.gd")
-        self.assertIn("ghost_car_rig.gd", rival)
-        self.assertIn("_rig.build_for_vehicle(profile.vehicle_id", rival)
-        self.assertIn("Basis.looking_at(forward, Vector3.UP, true)", rival)
-        self.assertNotIn("RigidBody3D.new", rival)
-        self.assertNotIn("CollisionShape3D.new", rival)
-        self.assertIn("БЕЗ КОНТАКТА", read("scripts/ai/ai_race_manager.gd"))
+        driver = read("scripts/ai/ai_vehicle_driver.gd")
+        self.assertNotIn("ghost_car_rig", rival)
+        self.assertIn("scene.instantiate() as RallyCar", driver)
+        self.assertIn("car.external_control = true", driver)
+        self.assertNotIn("cinematic_mode = true", driver)
+        self.assertIn("car.input_provider = self", driver)
+        update = function(rival, "update")
+        self.assertNotIn("speed = move_toward", update)
+        self.assertNotIn("s +=", update)
+        self.assertNotIn("global_transform =", update)
+        self.assertNotIn("lateral = clampf", update)
+        self.assertIn("driver.target_point", update)
+        observe = function(rival, "observe_motion")
+        self.assertIn("driver.car.global_position", observe)
+        self.assertIn("driver.car.linear_velocity", observe)
+        self.assertNotIn("БЕЗ КОНТАКТА", read("scripts/ai/ai_race_manager.gd"))
+
+    def test_external_control_is_not_cinematic_damage_exemption(self):
+        car = read("scripts/rally_car.gd")
+        self.assertIn("input_provider", function(car, "_physics_process"))
+        self.assertIn("super._physics_process(delta)", function(car, "_physics_process"))
+        self.assertNotIn("external_control", function(car, "_install_damage_visual"))
+        self.assertIn("external_control", function(car, "_rumble"))
+        self.assertIn("external_control", function(car, "_unhandled_input"))
+        self.assertIn("external_control", function(car, "_exit_tree"))
+        self.assertIn("_surface_owner()", function(car, "surface_contact"))
+        self.assertIn("ancestor = ancestor.get_parent()", function(car, "_surface_owner"))
+
+    def test_streamer_preserves_all_physical_cars_ground(self):
+        streamer = read("scripts/world_streamer.gd")
+        self.assertIn('race.call("physics_focuses")', function(streamer, "_request"))
+        driver = read("scripts/ai/ai_vehicle_driver.gd")
+        physics = function(driver, "_physics_process")
+        self.assertIn('"is_area_ready"', physics)
+        self.assertIn("car.freeze = true", physics)
+        self.assertIn("Engine.get_physics_frames() + 2", physics)
+        self.assertIn("_saved_velocity = car.linear_velocity", physics)
+        self.assertIn("rescue_clear.call", physics)
+        self.assertNotIn("apply_force", driver)
+        self.assertNotIn("apply_central", driver)
+        manager = read("scripts/ai/ai_race_manager.gd")
+        tick = function(manager, "tick")
+        self.assertLess(tick.index("rival.observe_motion(delta)"), tick.index('var traffic:'))
+
+    def test_finish_is_measured_and_solid_finishers_clear_the_line(self):
+        rival = read("scripts/ai/ai_rival.gd")
+        update = function(rival, "update")
+        self.assertIn("_previous_s", update)
+        self.assertIn("advance > 0.0", update)
+        self.assertIn("driver.has_finished = true", update)
+        self.assertNotIn('other.get("finished"', function(rival, "_passing_lane"))
+        driver = read("scripts/ai/ai_vehicle_driver.gd")
+        physics = function(driver, "_physics_process")
+        self.assertIn("if has_finished:", physics)
+        self.assertIn("finish_forward", physics)
+        self.assertIn("beyond", physics)
 
     def test_experience_is_local_shared_by_skill_and_bounded(self):
         memory = read("scripts/ai/ai_rival_memory.gd")
@@ -112,7 +162,7 @@ class AiRivalsContracts(unittest.TestCase):
         self.assertIn("project_player(local_pos, _player_s)", manager)
         self.assertIn("_project_segments", manager)
         headless = read("tests/ai_rivals.gd")
-        for contract in ["_test_framerate", "_test_tactics", "_test_learning", "_test_projection_and_lifecycle"]:
+        for contract in ["_test_physical_executor", "_test_tactics", "_test_learning", "_test_projection_and_lifecycle"]:
             self.assertIn(contract, headless)
 
     def test_learning_has_independent_personality_attention(self):
@@ -170,6 +220,75 @@ class AiRivalsContracts(unittest.TestCase):
         self.assertIn("_test_selective_imitation", headless)
         self.assertIn("_test_race_variation", headless)
         self.assertIn("_test_observation_quarantine", headless)
+
+    def test_opponent_model_is_independent_and_observation_only(self):
+        rival = read("scripts/ai/ai_rival.gd")
+        self.assertIn("var tactics := PlayerTactics.new()", rival)
+        tactics = read("scripts/ai/ai_player_tactics.gd")
+        tick = function(tactics, "tick")
+        self.assertIn("PERCEPTION_M", tick)
+        self.assertIn('player.get("valid", false)', tick)
+        self.assertIn("_previous_s", tick)
+        self.assertIn("_observe(", tick)
+        self.assertIn("_resolve_attempt(", tick)
+        self.assertNotIn("Input.", tactics)
+        self.assertNotIn("brake_input", tactics)
+        self.assertNotIn("throttle_input", tactics)
+        self.assertNotIn("/root/RallyGame", tactics)
+        observe = function(tactics, "_observe")
+        for field in ['"line"', '"drift"', '"pace"', '"slowing"']:
+            self.assertIn(field, observe)
+        snapshot = function(read("scripts/ai/ai_race_manager.gd"), "_tactical_player_snapshot")
+        for phase in ['"entry"', '"exit"', '"steady"']:
+            self.assertIn(phase, snapshot)
+
+    def test_outcomes_not_proposals_train_the_tactical_policy(self):
+        tactics = read("scripts/ai/ai_player_tactics.gd")
+        propose = function(tactics, "_choose_plan")
+        self.assertIn('rec[action + "_wins"]', propose)
+        self.assertIn('rec[action + "_losses"]', propose)
+        self.assertIn("_profile.caution", propose)
+        self.assertIn("_profile.aggression", propose)
+        resolve = function(tactics, "_resolve_attempt")
+        self.assertIn('"ahead_seconds"', resolve)
+        self.assertIn('float(_pending["lane_sign"])', resolve)
+        self.assertIn("_feedback(true)", resolve)
+        self.assertIn("_feedback(false)", resolve)
+        self.assertNotIn("_feedback", function(tactics, "lose_sight"))
+        self.assertNotIn("_feedback", function(tactics, "cancel_attempt"))
+        self.assertNotIn("_feedback", function(tactics, "proposal"))
+
+    def test_tactical_proposals_cannot_skip_occupancy_or_add_speed(self):
+        update = function(read("scripts/ai/ai_rival.gd"), "update")
+        plan = update.split("var candidate :=", 1)[1].split("# Failure is measured", 1)[0]
+        self.assertIn("_passing_lane(", plan)
+        self.assertIn("is_equal_approx(safe_lane, candidate)", plan)
+        self.assertLess(plan.index("is_equal_approx"), plan.index("tactics.accept(plan)"))
+        self.assertNotIn("desired =", plan)
+        self.assertNotIn("speed =", plan)
+        self.assertIn("tactics.cancel_attempt()", plan)
+        self.assertIn("limit >= 2.2", update)
+
+    def test_tactical_experience_is_committed_at_finish_not_during_ticks(self):
+        manager = read("scripts/ai/ai_race_manager.gd")
+        finish = function(manager, "finish_player")
+        self.assertIn("memory.save_tactics(rival.profile.id, rival.tactics.records)", finish)
+        self.assertIn("if learn_from_player:", finish)
+        self.assertIn("tactics_learned.emit", finish)
+        self.assertIn("_experience_saved = memory.save() == OK", finish)
+        self.assertNotIn("save_tactics", function(manager, "tick"))
+        restart = function(manager, "restart")
+        self.assertIn("memory.tactical_record(rival.profile.id)", restart)
+        self.assertIn("last_tactical_report.clear()", restart)
+        memory = read("scripts/ai/ai_rival_memory.gd")
+        self.assertIn('"tactics/" + profile_id', function(memory, "tactical_record"))
+        self.assertIn("is_finite", function(memory, "_clean_tactical_record"))
+        self.assertIn("MAX_CONTEXTS", function(memory, "save_tactics"))
+        self.assertIn('const VERSION := 2', memory)
+        hud = function(manager, "_update_hud")
+        self.assertIn("rival.tactics.observations", hud)
+        self.assertIn("rival.tactics.attempts", hud)
+        self.assertIn("rival.tactics.successes", hud)
 
 
 if __name__ == "__main__":

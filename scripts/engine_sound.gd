@@ -264,6 +264,8 @@ func _engine_id_from_context() -> String:
 	# Звук — дочерний узел машины, поэтому его _ready() выполняется РАНЬШЕ
 	# _ready() самой машины: local-поле vehicle_id ещё не выставлено. Сначала
 	# спрашиваем RallyGame, иначе Subaru один кадр звучал бы мотором Lancer.
+	if car != null and car.external_control:
+		return car.vehicle_id
 	var game: Node = get_node_or_null("/root/RallyGame")
 	if game != null and game.has_method("get_race_vehicle_id"):
 		var race_id := String(game.call("get_race_vehicle_id"))
