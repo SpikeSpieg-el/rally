@@ -102,6 +102,10 @@ func _process(delta : float) -> void:
 		wheel_node.rotation.x = wrapf(wheel_node.rotation.x + spin * delta * forward_sign, -PI, PI)
 		
 func initialize() -> void:
+	# process_forces() explicitly updates the ray after steering. Automatic
+	# RayCast processing would cast again (24 extra casts/tick with five AI).
+	# force_raycast_update() works with enabled=false; contact physics is intact.
+	enabled = false
 	if wheel_node != null:
 		wheel_node.rotation_order = EULER_ORDER_ZXY
 	wheel_moment = 0.5 * wheel_mass * pow(tire_radius, 2)

@@ -184,7 +184,12 @@ func _sparse_sample(x: float, z: float) -> Vector2:
 			for dx in range(-ring, ring + 1):
 				if ring > 0 and absi(dx) != ring and absi(dz) != ring:
 					continue
-				for index in _segments.get(key + Vector2i(dx, dz), []):
+				var bucket := key + Vector2i(dx, dz)
+				# Midpoint-indexed chords can extend beyond the cell. Pad by a
+				# whole stride, just like the far index; never discard a winner.
+				if _sparse_cell_distance_squared(bucket, x, z) >= best_squared:
+					continue
+				for index in _segments.get(bucket, []):
 					var i: int = int(index)
 					var a: Vector3 = samples[i]
 					var b: Vector3 = samples[int(_sparse_ends[i])]
@@ -227,6 +232,14 @@ func _sparse_sample(x: float, z: float) -> Vector2:
 	_last_query = p
 	_last_result = Vector2(sqrt(best_squared), best_along)
 	return _last_result
+
+
+func _sparse_cell_distance_squared(key: Vector2i, x: float, z: float) -> float:
+	var min_x: float = float(key.x) * SPARSE_CELL - SPARSE_STRIDE
+	var min_z: float = float(key.y) * SPARSE_CELL - SPARSE_STRIDE
+	var dx: float = x - clampf(x, min_x, min_x + SPARSE_CELL + SPARSE_STRIDE * 2.0)
+	var dz: float = z - clampf(z, min_z, min_z + SPARSE_CELL + SPARSE_STRIDE * 2.0)
+	return dx * dx + dz * dz
 
 
 func _far_cell_distance_squared(key: Vector2i, x: float, z: float) -> float:

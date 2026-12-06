@@ -53,9 +53,14 @@ func _weights(point: Vector3) -> Dictionary:
 func sample(point: Vector3, kind: String, wetness: float) -> Dictionary:
 	var state := Vector2.ZERO # x — уплотнение, y — разрыхление/колея
 	if kind != "asphalt":
-		var weights := _weights(point)
-		for key in weights:
-			state += Vector2(cells.get(key, Vector2.ZERO)) * float(weights[key])
+		var grid := Vector2(point.x, point.z) / cell_size()
+		var base := Vector2i(floori(grid.x), floori(grid.y))
+		var f := grid - Vector2(base)
+		# Same bilinear weights, without a temporary Dictionary per wheel.
+		state = Vector2(cells.get(base, Vector2.ZERO)) * ((1.0 - f.x) * (1.0 - f.y))
+		state += Vector2(cells.get(base + Vector2i.RIGHT, Vector2.ZERO)) * (f.x * (1.0 - f.y))
+		state += Vector2(cells.get(base + Vector2i.DOWN, Vector2.ZERO)) * ((1.0 - f.x) * f.y)
+		state += Vector2(cells.get(base + Vector2i.ONE, Vector2.ZERO)) * (f.x * f.y)
 	var soft := kind == "mud" or kind == "snow"
 	var max_depth := _p("depth_soft", 0.065) if soft else _p("depth_firm", 0.018)
 	if kind == "grass":
@@ -108,6 +113,8 @@ func imprint(point: Vector3, kind: String, load_ratio: float, slip: float, speed
 		* clampf(speed / maxf(0.01, _p("imprint_speed_scale", 5.0)), 0.0, _p("imprint_speed_limit", 2.0))
 	var weights := _weights(point)
 	var limit := max_cells()
+	var load_scale := _p("imprint_load_scale", 0.65)
+	var slip_work := _p("imprint_slip_base", 0.12) + clampf(slip, 0.0, 2.0) * _p("imprint_slip_scale", 0.9)
 	for key in weights:
 		if weights[key] <= 0.00001:
 			continue
@@ -119,9 +126,9 @@ func imprint(point: Vector3, kind: String, load_ratio: float, slip: float, speed
 			_order.append(key)
 		var state: Vector2 = cells[key]
 		var amount: float = work * weights[key]
-		state.x = clampf(state.x + amount * _p("imprint_load_scale", 0.65), 0.0, 1.0)
+		state.x = clampf(state.x + amount * load_scale, 0.0, 1.0)
 		state.y = clampf(
-			state.y + amount * (_p("imprint_slip_base", 0.12) + clampf(slip, 0.0, 2.0) * _p("imprint_slip_scale", 0.9)),
+			state.y + amount * slip_work,
 			0.0,
 			1.0
 		)

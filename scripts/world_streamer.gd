@@ -33,12 +33,13 @@ const MOBILE_REPLAN_SECONDS := 1.25
 const GameSettings = preload("res://scripts/ui/game_settings.gd")
 
 
-# У процедурной трассы заранее загружаем узкий коридор вдоль маршрута,
+# У любой стриминговой трассы заранее загружаем коридор вдоль маршрута,
 # а не огромный круг вокруг машины. При скорости 200 км/ч — до ~950 м.
 const LIVE_LOOKAHEAD_MIN := 640.0
 const LIVE_LOOKAHEAD_MAX := 960.0
 const LIVE_LOOKAHEAD_SECONDS := 6.0
 const DECOR_PRIORITY_OFFSET := 22000.0
+const BACKGROUND_DECOR_PRIORITY := 1000000.0
 const TERRAIN_SLICE_USEC := 1800
 const LOADING_SLICE_USEC := 6000
 const TerrainJob = preload("res://scripts/stream_terrain_job.gd")
@@ -51,6 +52,11 @@ var _road_index: Dictionary = {}
 var _road_centres: Dictionary = {}
 var _wanted_roads: Dictionary = {}
 var _wanted_tiles: Dictionary = {}
+# Separate player visibility from remote AI requests. Their prop collision must
+# still be generated, but it must not starve the player's approaching scenery.
+var _player_decor_priorities: Dictionary = {}
+var _player_forest_priorities: Dictionary = {}
+var _forest_key := Vector2i(2147483647, 2147483647)
 var _pending: Array[Dictionary] = []
 # Retired nodes stay available for a quick reversal until they are actually
 # freed. Destroying a whole old region in a single frame causes another hitch.
@@ -145,21 +151,15 @@ func initialize(owner_stage: Node3D, start: Vector3) -> void:
 			await _clock.tick
 			if _stopping:
 				return
-	# У «Живой ленты» стартовые объекты должны существовать до снятия
-	# загрузочного экрана, а не появляться после ближайшей геометрии.
-	if stage.track.procedural and (stage.track.procedural_scenery or stage.track.spawn_edge_posts or stage.s_spawn().guardrails):
-		var start_along: float = stage.network.along_road(start.x, start.z)
-		var first: int = maxi(0, floori(start_along / ROAD_LENGTH) - 1)
-		var last: int = mini(count - 1, floori((start_along + 512.0) / ROAD_LENGTH))
-		for id in range(first, last + 1):
-			if roads.has(id) and not roads[id].has_meta("decorated"):
-				_pending.append({"kind": "decor", "key": id, "priority": float(id - first)})
-		while not _pending.is_empty():
-			await _run_job()
-			if _stopping:
-				return
-			stage._report_progress(0.8, "Подготовка объектов перед стартом…")
-			await _clock.tick
+	# Prime the SAME visual corridor used during driving, on authored as well
+	# as procedural routes. Never reveal an empty first bend after loading.
+	_request(start, LOAD_RADIUS)
+	while not _pending.is_empty():
+		await _run_job()
+		if _stopping:
+			return
+		stage._report_progress(0.8, "Подготовка объектов перед стартом…")
+		await _clock.tick
 	print("Streamed start: %d ms; %d road chunks; %d terrain tiles; no global distance field" % [Time.get_ticks_msec() - started, roads.size(), tiles.size()])
 	# Expand in the background once the start area is safe.
 	_last_position = Vector3(INF, INF, INF)
@@ -258,6 +258,8 @@ func _request(centre_pos: Vector3, radius: float = LOAD_RADIUS) -> void:
 	_wanted_roads.clear()
 	_wanted_tiles.clear()
 	_pending.clear()
+	_player_decor_priorities.clear()
+	_player_forest_priorities.clear()
 	var tile_priorities: Dictionary = {}
 	var road_priorities: Dictionary = {}
 	var centre: Vector2i = _tile_key(centre_pos)
@@ -283,7 +285,7 @@ func _request(centre_pos: Vector3, radius: float = LOAD_RADIUS) -> void:
 
 	# Дополнительный коридор следует изгибам, а не направлению взгляда:
 	# шпильки и подъёмы подгружаются даже когда они за ближайшим поворотом.
-	if stage.track != null and stage.track.procedural and stage.network.distance_to_road(centre_pos.x, centre_pos.z) < 80.0:
+	if stage.track != null and stage.network.distance_to_road(centre_pos.x, centre_pos.z) < 80.0:
 		var along: float = stage.network.along_road(centre_pos.x, centre_pos.z)
 		var tangent: Vector3 = stage.network.direction_at(along)
 		var direction: float = -1.0 if velocity.length_squared() > 4.0 and velocity.dot(tangent) < -1.0 else 1.0
@@ -307,6 +309,18 @@ func _request(centre_pos: Vector3, radius: float = LOAD_RADIUS) -> void:
 			if target <= 0.0 and direction < 0.0 or target >= total and direction > 0.0:
 				break
 			distance += TILE_SIZE * 0.5
+
+	# Snapshot player-only visibility BEFORE adding remote physics focuses.
+	# Linear distance priorities prevent nearby props from starving behind the
+	# squared-distance terrain backlog. Centre collision jobs still win.
+	for key in tile_priorities:
+		var visual_distance: float = sqrt(_plan_distance_squared(centre_pos, _tile_centre(key)))
+		_player_forest_priorities[key] = DECOR_PRIORITY_OFFSET + visual_distance * 80.0
+		for id in _road_index.get(key, {}):
+			var visual_distance_road: float = sqrt(_plan_distance_squared(centre_pos, _road_centres[id]))
+			_player_decor_priorities[id] = DECOR_PRIORITY_OFFSET + maxf(0.0, visual_distance_road - ROAD_LENGTH) * 80.0
+	for id in road_priorities:
+		_player_decor_priorities[id] = minf(float(_player_decor_priorities.get(id, INF)), float(road_priorities[id]))
 
 	# AI runs the same rigid-body physics even outside the player's load radius.
 	# Union small physical corridors into this one request (not separate requests
@@ -339,8 +353,8 @@ func _request(centre_pos: Vector3, radius: float = LOAD_RADIUS) -> void:
 			_retired_tiles.erase(key)
 		if not tiles.has(key):
 			_pending.append({"kind": "terrain", "key": key, "priority": tile_priorities[key]})
-		elif stage.s_scenery().world_forest and not tiles[key].has_meta("world_forest"):
-			_pending.append({"kind": "forest", "key": key, "priority": float(tile_priorities[key]) + DECOR_PRIORITY_OFFSET})
+		elif stage.s_scenery().world_forest and key != _forest_key and not tiles[key].has_meta("world_forest"):
+			_pending.append({"kind": "forest", "key": key, "priority": float(_player_forest_priorities.get(key, BACKGROUND_DECOR_PRIORITY))})
 		for id in _road_index.get(key, {}):
 			_wanted_roads[id] = true
 	for id in road_priorities:
@@ -356,14 +370,14 @@ func _request(centre_pos: Vector3, radius: float = LOAD_RADIUS) -> void:
 		if not roads.has(id):
 			_pending.append({"kind": "road", "key": id, "priority": priority - TILE_SIZE * TILE_SIZE})
 		elif not roads[id].has_meta("decorated") and id != _decor_id:
-			_pending.append({"kind": "decor", "key": id, "priority": priority + DECOR_PRIORITY_OFFSET})
+			_pending.append({"kind": "decor", "key": id, "priority": float(_player_decor_priorities.get(id, BACKGROUND_DECOR_PRIORITY))})
 	_sort_pending()
 	for key in tiles.keys():
-		if not _wanted_tiles.has(key) and _plan_distance_squared(centre_pos, _tile_centre(key)) > KEEP_RADIUS * KEEP_RADIUS:
+		if key != _forest_key and not _wanted_tiles.has(key) and _plan_distance_squared(centre_pos, _tile_centre(key)) > KEEP_RADIUS * KEEP_RADIUS:
 			_schedule_retirement("terrain", key, tiles[key])
 			tiles.erase(key)
 	for id in roads.keys():
-		if not _wanted_roads.has(id) and _plan_distance_squared(centre_pos, _road_centres[id]) > KEEP_RADIUS * KEEP_RADIUS:
+		if id != _decor_id and not _wanted_roads.has(id) and _plan_distance_squared(centre_pos, _road_centres[id]) > KEEP_RADIUS * KEEP_RADIUS:
 			_schedule_retirement("road", id, roads[id])
 			roads.erase(id)
 
@@ -588,8 +602,10 @@ func _run_job(index: int = 0) -> void:
 	_jobs_since_retire += 1
 	if job.kind == "forest":
 		_decor_busy = true
-		if tiles.has(job.key):
+		_forest_key = job.key
+		if tiles.has(job.key) and not tiles[job.key].has_meta("world_forest"):
 			await stage._spawn_world_forest(tiles[job.key], TILE_SIZE, _clock)
+		_forest_key = Vector2i(2147483647, 2147483647)
 		_decor_busy = false
 		return
 	if job.kind == "decor":
@@ -608,7 +624,7 @@ func _run_job(index: int = 0) -> void:
 		await stage._build_road(true, 0.0, 0.0, float(id) * ROAD_LENGTH, float(id + 1) * ROAD_LENGTH, root)
 		roads[id] = root
 		if not _priming:
-			_pending.append({"kind": "decor", "key": id, "priority": float(job.priority) + TILE_SIZE * TILE_SIZE + DECOR_PRIORITY_OFFSET})
+			_pending.append({"kind": "decor", "key": id, "priority": float(_player_decor_priorities.get(id, BACKGROUND_DECOR_PRIORITY))})
 			_sort_pending()
 	elif job.kind == "terrain" and not tiles.has(job.key):
 		await _build_tile(job.key)
@@ -691,8 +707,8 @@ func _build_tile(key: Vector2i) -> void:
 	body.add_child(collider)
 	add_child(body)
 	tiles[key] = body
-	if stage.s_scenery().world_forest:
-		_pending.append({"kind": "forest", "key": key, "priority": DECOR_PRIORITY_OFFSET})
+	if not _priming and stage.s_scenery().world_forest:
+		_pending.append({"kind": "forest", "key": key, "priority": float(_player_forest_priorities.get(key, BACKGROUND_DECOR_PRIORITY))})
 		_sort_pending()
 	_terrain_collider_max_usec = maxi(_terrain_collider_max_usec, Time.get_ticks_usec() - started)
 
@@ -713,8 +729,20 @@ func _exit_tree() -> void:
 		_terrain_sampler = null
 
 func statistics() -> Dictionary:
+	var player_decor_missing := 0
+	var background_decor_pending := 0
+	for id in _player_decor_priorities:
+		if not roads.has(id) or not roads[id].has_meta("decorated"):
+			player_decor_missing += 1
+	for job in _pending:
+		if (job.kind == "decor" or job.kind == "forest") and float(job.priority) >= BACKGROUND_DECOR_PRIORITY:
+			background_decor_pending += 1
 	return {"road_chunks": roads.size(), "terrain_tiles": tiles.size(),
-		"pending_jobs": _pending.size(), "retired_nodes": _retired_tiles.size() + _retired_roads.size(), "terrain_triangles": tiles.size() * TILE_DIVISIONS * TILE_DIVISIONS * 2,
+		"pending_jobs": _pending.size(),
+		"player_decor_missing": player_decor_missing,
+		"background_decor_pending": background_decor_pending,
+		"decor_busy": _decor_busy,
+		"retired_nodes": _retired_tiles.size() + _retired_roads.size(), "terrain_triangles": tiles.size() * TILE_DIVISIONS * TILE_DIVISIONS * 2,
 		"global_field_cells": stage.network.field_dist.size(),
 		"terrain_worker": _terrain_sampler != null,
 		"terrain_work_max_ms": float(_terrain_work_max_usec) / 1000.0,
