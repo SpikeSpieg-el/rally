@@ -2817,7 +2817,7 @@ func surface_contact(
 				result.grip *= maxf(0.05, weather.grip_scale / _baked_grip)
 			result.rolling *= maxf(0.05, weather.rolling_resistance_scale / _baked_rolling)
 	if not grass:
-		result.grip *= live_surface_grip(point)
+		result.grip *= _live_surface_grip_at(p, along)
 	surface_state.imprint(p, kind, load_ratio, slip, speed, delta)
 	return result
 
@@ -2829,7 +2829,14 @@ func live_surface_grip(world_point: Vector3) -> float:
 	if not fx.grip_zones_enabled or network == null or track == null:
 		return 1.0
 	var p: Vector3 = to_local(world_point)
-	var along: float = network.along_road(p.x, p.z)
+	return _live_surface_grip_at(p, network.along_road(p.x, p.z))
+
+
+## Same formula for player and rivals; surface_contact already has along.
+func _live_surface_grip_at(p: Vector3, along: float) -> float:
+	var fx := s_fx()
+	if not fx.grip_zones_enabled or network == null or track == null:
+		return 1.0
 	var start: float = fx.zone_start
 	var limit: float = network.total_length - fx.zone_end_margin
 	if along < start or along > limit:

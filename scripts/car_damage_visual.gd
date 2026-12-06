@@ -380,6 +380,8 @@ func _stretch(rest_a: Vector3, rest_b: Vector3, now_a: Vector3, now_b: Vector3) 
 
 func _process(delta: float) -> void:
 	_scrape_idle += delta
+	if not cfg().marks_enabled:
+		return
 	if _own_marks_material != null and _space != null and is_instance_valid(_space) and _space.is_inside_tree():
 		_own_marks_material.set_shader_parameter("world_to_car", _space.global_transform.affine_inverse())
 	_sync_mark_materials(false)

@@ -316,16 +316,18 @@ func _request(centre_pos: Vector3, radius: float = LOAD_RADIUS) -> void:
 	if race != null and race.has_method("physics_focuses"):
 		for focus: Vector3 in race.call("physics_focuses"):
 			var focus_along: float = stage.network.along_road(focus.x, focus.z)
-			for distance in range(-48, 193, 48):
+			for distance in range(-48, 145, 48):
 				var along := clampf(focus_along + float(distance), 0.0, stage.network.total_length)
 				var point: Vector3 = focus if distance == 0 else stage.network.point_at(along)
-				var focus_key := _tile_key(point)
 				var cost := -500000.0 if distance == 0 else 10000.0 + absf(float(distance)) * 120.0
-				for dz in range(-1, 2):
-					for dx in range(-1, 2):
-						var key := focus_key + Vector2i(dx, dz)
-						var priority := cost + float(dx * dx + dz * dz) * 6000.0
-						tile_priorities[key] = minf(float(tile_priorities.get(key, INF)), priority)
+				# Cover the safety square, not an unconditional 3x3 tile block
+				# at EVERY path point. Full-resolution colliders stay unchanged.
+				var low := _tile_key(point - Vector3(24.0, 0.0, 24.0))
+				var high := _tile_key(point + Vector3(24.0, 0.0, 24.0))
+				for z in range(low.y, high.y + 1):
+					for x in range(low.x, high.x + 1):
+						var key := Vector2i(x, z)
+						tile_priorities[key] = minf(float(tile_priorities.get(key, INF)), cost)
 				var road_id := mini(floori(along / ROAD_LENGTH), ceili(stage.network.total_length / ROAD_LENGTH) - 1)
 				if road_id >= 0:
 					road_priorities[road_id] = minf(float(road_priorities.get(road_id, INF)), cost)

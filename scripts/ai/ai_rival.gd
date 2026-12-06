@@ -204,7 +204,7 @@ func update(delta: float, ctx: Dictionary) -> void:
 	line_command = clampf(line_target, -limit, limit)
 	var lookahead := clampf(4.0 + speed * 0.65, 4.0, 24.0)
 	var aim_s := minf(s + lookahead, float(samples["length"]))
-	var aim_pose := _spawn_pose(aim_s, line_command)
+	var aim_pose := _spawn_pose(aim_s, line_command, false)
 	# Extend the final tangent: braking happens AFTER the actual finish crossing.
 	if aim_s >= float(samples["length"]):
 		aim_pose.origin += aim_pose.basis.z * lookahead
@@ -239,10 +239,12 @@ func update(delta: float, ctx: Dictionary) -> void:
 		driver.desired_speed = 0.0
 		driver.has_finished = true
 		driver.finish_point = driver.car.global_position
-		driver.finish_forward = _spawn_pose(float(ctx["finish_s"]), 0.0).basis.z
+		driver.finish_forward = _spawn_pose(float(ctx["finish_s"]), 0.0, false).basis.z
 	_previous_s = s
 	if _label != null:
-		_label.text = "%s · %s" % [profile.display_name, state]
+		var caption := "%s · %s" % [profile.display_name, state]
+		if _label.text != caption:
+			_label.text = caption
 
 
 func _passing_lane(
@@ -298,7 +300,7 @@ func _rescue_transform() -> Transform3D:
 	return driver.car.global_transform
 
 
-func _spawn_pose(along: float, offset: float) -> Transform3D:
+func _spawn_pose(along: float, offset: float, snap_to_surface: bool = true) -> Transform3D:
 	var length := float(samples.get("length", 0.0))
 	var a := RouteAnalysis.point_at_distance(samples, clampf(along, 0.0, length))
 	var b := RouteAnalysis.point_at_distance(samples, clampf(along + 1.0, 0.0, length))
@@ -309,7 +311,7 @@ func _spawn_pose(along: float, offset: float) -> Transform3D:
 		forward = Vector3.BACK
 	var side := Vector3(forward.z, 0.0, -forward.x).normalized()
 	var pos := a + side * offset
-	if surface_height.is_valid():
+	if snap_to_surface and surface_height.is_valid():
 		pos.y = float(surface_height.call(pos.x, pos.z))
 	var lift := (
 		driver.car.get_spawn_height_offset() + 0.15

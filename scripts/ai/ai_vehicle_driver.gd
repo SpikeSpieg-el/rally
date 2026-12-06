@@ -28,6 +28,13 @@ var _saved_spin := Vector3.ZERO
 var _ready_frame := 0
 var _reversing := false
 var _reverse_time := 0.0
+var _maintenance_clock := 0.0
+var _safety_clock := 0.0
+var _safety_position := Vector3(INF, INF, INF)
+var _ground_ready := false
+var _streamer: Node
+var _fall_position := Vector3(INF, INF, INF)
+var _cached_fall_limit := -100.0
 
 
 func build(profile: AiRivalProfile, owner_stage: Node3D, track: Resource, visuals: bool) -> void:
@@ -53,6 +60,12 @@ func build(profile: AiRivalProfile, owner_stage: Node3D, track: Resource, visual
 	if car.setup_override != null:
 		car.setup_override.body_color = profile.color
 	car.visible = visuals
+	if road_owner.has_method("s_fx"):
+		car.fx = road_owner.call("s_fx")
+		car.apply_impact_settings(
+			road_owner.get("impact_fx_override"), road_owner.get("damage_visual_override")
+		)
+	car.prepare_external_visuals()
 	add_child(car)
 	if track != null:
 		car.apply_track_grip(
@@ -60,14 +73,12 @@ func build(profile: AiRivalProfile, owner_stage: Node3D, track: Resource, visual
 			float(track.get("rolling_resistance_scale")),
 			float(track.get("offroad_grip"))
 		)
-	if road_owner.has_method("s_fx"):
-		car.fx = road_owner.call("s_fx")
-		car.refresh_fx_profile()
-		car.apply_impact_settings(
-			road_owner.get("impact_fx_override"), road_owner.get("damage_visual_override")
-		)
+	_streamer = road_owner.get("world_streamer") if "world_streamer" in road_owner else null
 	var marks := Marks.new()
-	marks.fx = car.fx_config()
+	marks.fx = car.fx_config().duplicate() as RallyFxProfile
+	marks.fx.chunk_count = 2
+	marks.fx.chunk_size = 64
+	marks.fx.flush_interval = 0.15
 	add_child(marks)
 	car.tire_marks = marks
 	car.reset_provider = _rescue_pose
@@ -85,6 +96,10 @@ func reset(pose: Transform3D) -> void:
 	rescues = 0
 	_reversing = false
 	_reverse_time = 0.0
+	_maintenance_clock = 0.0
+	_safety_clock = 0.0
+	_safety_position = Vector3(INF, INF, INF)
+	_fall_position = Vector3(INF, INF, INF)
 	_throttle = 0.0
 	_brake = 1.0
 	_steer = 0.0
@@ -97,16 +112,29 @@ func reset(pose: Transform3D) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(car):
 		return
-	_sync_weather()
-	var streamer: Node = (
-		road_owner.get("world_streamer") if "world_streamer" in road_owner else null
-	)
-	var ground_ready: bool = (
-		streamer == null
-		or bool(streamer.call("is_area_ready", road_owner.to_local(car.global_position), 18.0))
-	)
+	_maintenance_clock -= delta
+	if _maintenance_clock <= 0.0:
+		# Weather and cosmetic distance do not need 120 updates per car/second.
+		_maintenance_clock = 0.25
+		_sync_weather()
+		var camera := get_viewport().get_camera_3d()
+		var near := (
+			camera != null
+			and camera.global_position.distance_squared_to(car.global_position) < 4900.0
+		)
+		car.set_external_detail(near and not car.freeze)
+	_safety_clock -= delta
+	# Revalidate on motion as well as time: never reuse readiness after a rescue
+	# or a fast edge crossing. Six-metre tolerance is inside the 18 m guard.
+	if _safety_clock <= 0.0 or car.global_position.distance_squared_to(_safety_position) > 36.0:
+		_safety_clock = 0.1
+		_safety_position = car.global_position
+		_ground_ready = (
+			_streamer == null
+			or bool(_streamer.call("is_area_ready", road_owner.to_local(car.global_position), 18.0))
+		)
 	var restarting := bool(road_owner.get("_restarting")) if "_restarting" in road_owner else false
-	var hold := not active or restarting or not ground_ready
+	var hold := not active or restarting or not _ground_ready
 	if hold:
 		if not _held:
 			_saved_velocity = car.linear_velocity
@@ -114,6 +142,7 @@ func _physics_process(delta: float) -> void:
 		_held = true
 		_ready_frame = 0
 		car.freeze = true
+		car.set_external_detail(false)
 		_throttle = 0.0
 		_brake = 1.0
 		return
@@ -193,14 +222,18 @@ func _rescue_pose() -> Transform3D:
 
 
 func _fall_limit() -> float:
-	if road_owner.has_method("height_at"):
-		var p := road_owner.to_local(car.global_position)
-		return (
-			road_owner
-			. to_global(Vector3(p.x, float(road_owner.call("height_at", p.x, p.z)) - 25.0, p.z))
-			. y
-		)
-	return -100.0
+	# Ground height is expensive on procedural stages. Cache spatially, not by
+	# wheel/frame. A teleport always invalidates it; the 25 m safety depth stays.
+	if car.global_position.distance_squared_to(_fall_position) > 16.0:
+		_fall_position = car.global_position
+		if road_owner.has_method("height_at"):
+			var p := road_owner.to_local(car.global_position)
+			_cached_fall_limit = (
+				road_owner
+				. to_global(Vector3(p.x, float(road_owner.call("height_at", p.x, p.z)) - 25.0, p.z))
+				. y
+			)
+	return _cached_fall_limit
 
 
 func _sync_weather() -> void:

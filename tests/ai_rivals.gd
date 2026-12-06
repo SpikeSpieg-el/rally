@@ -11,6 +11,17 @@ const Analysis = preload("res://scripts/track/route_analysis.gd")
 const Track = preload("res://scripts/data/rally_track_config.gd")
 const GameState = preload("res://scripts/game_state.gd")
 
+
+class GroundProbe:
+	extends Node
+	var queries := 0
+	var ready_value := true
+
+	func is_area_ready(_point: Vector3, _margin: float) -> bool:
+		queries += 1
+		return ready_value
+
+
 var _failures := 0
 var _serial := 0
 var _paths: Array[String] = []
@@ -86,6 +97,7 @@ func _run() -> void:
 	_test_online_counter_adaptation()
 	_test_tactical_race_lifecycle()
 	_test_tactical_safety()
+	_test_performance_contracts()
 	for stage in _stages:
 		stage.free()
 	_stages.clear()
@@ -804,3 +816,68 @@ func _test_tactical_safety() -> void:
 	ctx["traffic"] = [traffic[0]]
 	rival.update(0.1, ctx)
 	_check(rival.tactics.attempts == 0, "narrow road vetoes a learned opening")
+
+
+func _test_performance_contracts() -> void:
+	var manager := _manager(3)
+	for rival in manager.rivals:
+		var car := rival.driver.car
+		_check(car.find_child("RallyCockpit", true, false) == null, "no remote cockpit draw nodes")
+		_check(
+			car.surface_effects == null and car.blood_fx == null and car.speed_motes == null,
+			"no remote per-wheel particle pools or layered dirt/blood passes"
+		)
+		_check(car.damage_config().subdivide_enabled == false, "no remote cosmetic mesh explosion")
+		_check(car.tire_marks.get_child_count() == 4, "only two remote trail chunks, not sixteen")
+		for node in car.find_children("*", "Light3D", true, false):
+			_check(
+				not (node as Light3D).shadow_enabled, "rivals never multiply headlight shadow maps"
+			)
+	var rival := manager.rivals[0]
+	manager.tick(0.02, 0.02, true)
+	manager.tick(0.02, 0.04, true)
+	_check(
+		rival.driver.active and manager._brain_ticks == 0,
+		"start is immediate; thinking is budgeted"
+	)
+	manager.tick(0.02, 0.06, true)
+	_check(manager._brain_ticks == 1, "one decision batch after 50 ms, not one per render frame")
+	manager.tick(0.5, 0.56, true)
+	_check(manager._brain_ticks == 2, "a slow frame never starts a catch-up loop")
+	var queries := {"count": 0}
+	rival.surface_height = func(_x: float, _z: float) -> float:
+		queries["count"] += 1
+		return 0.0
+	rival.update(0.1, {"finish_s": 300.0, "race_time": 1.0, "traffic": []})
+	_check(queries["count"] == 0, "steering aim never samples procedural ground height")
+	rival._spawn_pose(20.0, 0.0)
+	_check(queries["count"] == 1, "explicit spawn/rescue still snaps to real terrain")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	for i in range(50):
+		var point := Vector3(rng.randf_range(-500.0, 500.0), 0.0, rng.randf_range(-100.0, 500.0))
+		var initial := manager._project_segments(point, 0, 2)
+		var indexed := manager._project_indexed(point, initial)
+		var exact := manager._project_segments(point, 0, manager.turns.size() - 2)
+		_check(
+			absf(float(indexed["gap"]) - float(exact["gap"])) < 0.001,
+			"indexed rescue projection matches exhaustive distance"
+		)
+		_check(
+			absf(float(indexed["distance"]) - float(exact["distance"])) < 0.001,
+			"index pruning does not invent route progress"
+		)
+	var probe := GroundProbe.new()
+	manager.add_child(probe)
+	rival.driver._streamer = probe
+	rival.driver.reset(rival._spawn_pose(20.0, 0.0))
+	for i in range(10):
+		rival.driver._physics_process(0.001)
+	_check(probe.queries == 1, "stationary readiness reuses the short safety cache")
+	probe.ready_value = false
+	rival.driver.car.global_position.x += 10.0
+	rival.driver._physics_process(0.001)
+	_check(
+		probe.queries == 2 and rival.driver.car.freeze,
+		"motion/rescue invalidates readiness immediately and holds over missing colliders"
+	)

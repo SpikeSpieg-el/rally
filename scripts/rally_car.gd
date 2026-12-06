@@ -285,6 +285,9 @@ var precipitation_snow: float = 0.0
 var reset_provider: Callable = Callable()
 ## Поставщик педалей/руля для external_control; null никогда не читает Input.
 var input_provider: Node = null
+## Cosmetic LOD only. Wheels, drivetrain and collision solver never use this flag.
+var external_detail: bool = true
+var _external_fx_clock: float = 0.0
 
 ## Нижняя граница падения в мировых координатах. Сцена заезда может
 ## переопределить её через провайдер ниже: на сгенерированной трассе дорога
@@ -296,6 +299,55 @@ var fall_limit_y: float = -20.0
 var fall_limit_provider: Callable = Callable()
 ## Корень салона для low-power вида (см. `_sync_interior_visibility`).
 var _interior_root: Node3D = null
+
+
+## Called BEFORE add_child: remote interiors must not execute _ready or create
+## dashboard/radio/charm nodes. Never remove the chassis, wheels or collision shapes.
+func prepare_external_visuals() -> void:
+	if not external_control:
+		return
+	for node_name in ["RallyCockpit", "WindshieldWipers", "Wipers"]:
+		for node in find_children(node_name, "Node3D", true, false):
+			if not is_instance_valid(node):
+				continue
+			node.get_parent().remove_child(node)
+			node.free()
+	# Keep real dents, but not tens of thousands of subdivided cosmetic vertices
+	# and layered dirt/scratch shaders for every opponent.
+	damage_visual_config = damage_config().duplicate() as RallyDamageVisualConfig
+	damage_visual_config.subdivide_enabled = false
+	damage_visual_config.marks_enabled = false
+	damage_visual_config.follow_attached_parts = false
+	impact_fx_config = impact_config().duplicate() as RallyImpactFxConfig
+	impact_fx_config.shake_enabled = false
+	impact_fx_config.rumble_enabled = false
+	impact_fx_config.hitstop_enabled = false
+	impact_fx_config.sparks_amount = mini(impact_fx_config.sparks_amount, 20)
+	impact_fx_config.debris_amount = mini(impact_fx_config.debris_amount, 6)
+	impact_fx_config.glass_amount = mini(impact_fx_config.glass_amount, 6)
+	impact_fx_config.dust_amount = mini(impact_fx_config.dust_amount, 4)
+	impact_fx_config.scrape_sparks_per_sec = minf(impact_fx_config.scrape_sparks_per_sec, 30.0)
+	for node in find_children("*", "Light3D", true, false):
+		var light := node as Light3D
+		light.shadow_enabled = false
+		if light is SpotLight3D or light is OmniLight3D:
+			light.set("distance_fade_enabled", true)
+			light.set("distance_fade_begin", 45.0)
+			light.set("distance_fade_length", 20.0)
+	for node in find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).visibility_range_end = 260.0
+
+
+func set_external_detail(value: bool) -> void:
+	if external_detail == value:
+		return
+	external_detail = value
+	if not value and is_instance_valid(gravel_particles):
+		gravel_particles.emitting = false
+		gravel_particles.amount_ratio = 0.0
+	if is_instance_valid(tire_marks):
+		tire_marks.set_process(value)
+		tire_marks.call("break_trails")
 
 
 func _enter_tree() -> void:
@@ -336,20 +388,21 @@ func _ready() -> void:
 	_install_damage_visual()
 	_install_exhaust_flames()
 	_setup_brake_lights()
-	surface_effects = SurfaceEffectsType.new()
-	surface_effects.fx = fx_config()
-	surface_effects.name = "SurfaceEffects"
-	add_child(surface_effects)
-	surface_effects.install(self)
-	blood_fx = _make_blood_fx()
-	if blood_fx != null:
-		blood_fx.name = "BloodFx"
-		add_child(blood_fx)
-		blood_fx.install(self)
-	if wipers != null and wipers.has_method("setup"):
-		wipers.setup(self)
+	if not external_control:
+		surface_effects = SurfaceEffectsType.new()
+		surface_effects.fx = fx_config()
+		surface_effects.name = "SurfaceEffects"
+		add_child(surface_effects)
+		surface_effects.install(self)
+		blood_fx = _make_blood_fx()
+		if blood_fx != null:
+			blood_fx.name = "BloodFx"
+			add_child(blood_fx)
+			blood_fx.install(self)
+		if wipers != null and wipers.has_method("setup"):
+			wipers.setup(self)
 
-	_setup_speed_motes()
+		_setup_speed_motes()
 	_reset_camera_feel()
 	_cache_interior_nodes()
 	_sync_interior_visibility()
@@ -686,7 +739,7 @@ func _install_exhaust_flames() -> void:
 		exhaust_flames.queue_free()
 		exhaust_flames = null
 	var settings := exhaust_flame_settings()
-	if cinematic_mode or not settings.enabled:
+	if cinematic_mode or external_control or not settings.enabled:
 		return
 	if not settings.vehicle_ids.is_empty() and not settings.vehicle_ids.has(vehicle_id):
 		return
@@ -1183,6 +1236,10 @@ func _apply_brake_light_energy() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Loading/start holds must not run raycasts, tire forces and VFX on a frozen
+	# rival. The driver releases freeze before the next real physics step.
+	if external_control and freeze:
+		return
 	if not cinematic_mode and not external_control and Input.is_action_just_pressed("reset_car"):
 		reset_to_spawn()
 		return
@@ -1254,12 +1311,17 @@ func _physics_process(delta: float) -> void:
 	current_rpm = motor_rpm
 	# Шероховатость считается до отдачи геймпада: вибрация и звук должны
 	# получать покрытие этого кадра, а не предыдущего.
-	_surface_roughness_value = _surface_roughness()
+	if not external_control:
+		_surface_roughness_value = _surface_roughness()
 	if not cinematic_mode and not external_control:
 		_update_driving_feedback(controller)
 	manual_mode = not automatic_transmission
-	_update_gravel_particles()
-	if is_instance_valid(tire_marks):
+	_external_fx_clock += delta
+	var update_fx: bool = not external_control or (external_detail and _external_fx_clock >= 0.05)
+	if update_fx:
+		_external_fx_clock = 0.0
+		_update_gravel_particles()
+	if update_fx and is_instance_valid(tire_marks):
 		tire_marks.call("update_wheels", wheel_array, linear_velocity.length())
 		if is_instance_valid(surface_effects):
 			surface_effects.update(self, wheel_array, str(tire_marks.get("road_surface")), float(tire_marks.get("wetness")), float(tire_marks.get("snow_cover")), delta, precipitation_rain, precipitation_snow)
@@ -1423,6 +1485,8 @@ func _update_handbrake_grip(delta: float) -> void:
 
 ## Множитель количества частиц для текущего рантайма. 1.0 на ПК.
 func _fx_amount_scale() -> float:
+	if external_control:
+		return 0.12
 	if GameSettingsType.is_low_power_runtime():
 		return LOW_POWER_FX_AMOUNT_SCALE
 	return 1.0
@@ -1443,7 +1507,7 @@ func _setup_gravel_particles() -> void:
 	gravel_particles.amount = maxi(12, roundi(float(cfg.dust_amount) * _fx_amount_scale()))
 	gravel_particles.lifetime = cfg.dust_lifetime
 	gravel_particles.local_coords = false
-	gravel_particles.fixed_fps = maxi(10, cfg.fx_physics_fps)
+	gravel_particles.fixed_fps = 20 if external_control else maxi(10, cfg.fx_physics_fps)
 	gravel_particles.fract_delta = true
 	gravel_particles.randomness = 0.5
 	gravel_particles.draw_order = GPUParticles3D.DRAW_ORDER_VIEW_DEPTH
@@ -1492,6 +1556,8 @@ func _setup_gravel_particles() -> void:
 	gravel_particles.draw_pass_1 = dust_mesh
 	gravel_particles.visibility_aabb = cfg.dust_aabb
 	gravel_particles.extra_cull_margin = 8.0
+	if external_control:
+		gravel_particles.visibility_range_end = 70.0
 	gravel_particles.emitting = false
 
 
@@ -2116,6 +2182,8 @@ func _update_speed_motes(amount: float) -> void:
 
 ## Поток частиц собирается из полей конфига один раз при старте заезда.
 func _setup_speed_motes() -> void:
+	if external_control:
+		return
 	var motes: FeelConfigType = f()
 	if speed_motes != null:
 		speed_motes.queue_free()
