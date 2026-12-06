@@ -14,6 +14,9 @@ const Rival = preload("res://scripts/ai/ai_rival.gd")
 const Memory = preload("res://scripts/ai/ai_rival_memory.gd")
 const RouteAnalysis = preload("res://scripts/track/route_analysis.gd")
 const BASE_VMAX := 55.0
+## Decisions are held between ticks; the real vehicle solver still runs EVERY physics step.
+const THINK_INTERVAL := 0.05
+const PROJECTION_CELL := 128.0
 
 @export var roster: Array[AiRivalProfile] = []
 @export_range(0, 10, 1) var rival_count: int = 5
@@ -59,6 +62,12 @@ var _hud_timer: float = 0.0
 var _tactics_label: Label
 var _player_valid: bool = false
 var _race_rng := RandomNumberGenerator.new()
+var _brain_last_usec := 0
+var _brain_peak_usec := 0
+var _brain_ticks := 0
+var _projection_segments_tested := 0
+var _think_elapsed := 0.0
+var _projection_cells: Dictionary = {}
 var _demo_elapsed: float = 0.0
 var _demo_advance: float = 0.0
 var _demo_clean: bool = true
@@ -142,6 +151,7 @@ func physics_focuses() -> Array[Vector3]:
 
 
 func _build_route() -> void:
+	_build_projection_index()
 	var points: PackedVector3Array = samples["points"]
 	var n := points.size()
 	safe_speed.resize(n)
@@ -216,6 +226,11 @@ func make_target(profile: AiRivalProfile) -> PackedFloat32Array:
 
 
 func restart() -> void:
+	_brain_last_usec = 0
+	_brain_peak_usec = 0
+	_brain_ticks = 0
+	_projection_segments_tested = 0
+	_think_elapsed = 0.0
 	if seed_override >= 0:
 		race_seed = seed_override
 	else:
@@ -268,9 +283,19 @@ func tick(delta: float, race_time: float, running: bool) -> void:
 		return
 	for rival in rivals:
 		rival.driver.active = running or _player_finished
-		rival.observe_motion(delta)
 	if not running and not _player_finished:
+		_think_elapsed = 0.0
 		return
+	_think_elapsed += delta
+	if _think_elapsed + 0.000001 < THINK_INTERVAL:
+		return
+	# No catch-up loop on a slow frame: avoid an AI spiral of death.
+	delta = _think_elapsed
+	_think_elapsed = 0.0
+	var brain_started := Time.get_ticks_usec()
+	_brain_ticks += 1
+	for rival in rivals:
+		rival.observe_motion(delta)
 	var old_s := _player_s
 	var local_pos := _player.position
 	# Player and manager are siblings in the stage's local coordinate system.
@@ -344,6 +369,23 @@ func tick(delta: float, race_time: float, running: bool) -> void:
 		_complete = true
 		_update_hud()
 		race_finished.emit(compute_standings())
+	_brain_last_usec = Time.get_ticks_usec() - brain_started
+	_brain_peak_usec = maxi(_brain_peak_usec, _brain_last_usec)
+
+
+## Diagnostics, not a claim about GPU time or achieved FPS. Remote debugger or
+## benchmark scenes can sample this without enabling an always-on HUD overlay.
+func performance_snapshot() -> Dictionary:
+	return {
+		"fps": Engine.get_frames_per_second(),
+		"brain_last_ms": float(_brain_last_usec) / 1000.0,
+		"brain_peak_ms": float(_brain_peak_usec) / 1000.0,
+		"brain_ticks": _brain_ticks,
+		"projection_segments": _projection_segments_tested,
+		"physics_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"scene_nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	}
 
 
 ## Context depends on road geometry, not track ID. No raw input enters tactics.
@@ -383,7 +425,7 @@ func project_player(local_pos: Vector3, previous_s: float) -> Dictionary:
 	# A real rescue/reset can move beyond the local window. It is excluded from
 	# imitation by the distance-per-frame guard in _collect_demonstration.
 	if float(result["gap"]) > 25.0:
-		result = _project_segments(local_pos, 0, points.size() - 2)
+		result = _project_indexed(local_pos, result)
 	# Finishers remain solid obstacles. Project their physical run-out beyond
 	# the final sample rather than leaving every stopped car at the finish line.
 	var end := points[points.size() - 1]
@@ -395,7 +437,42 @@ func project_player(local_pos: Vector3, previous_s: float) -> Dictionary:
 	return result
 
 
+func _build_projection_index() -> void:
+	_projection_cells.clear()
+	var points: PackedVector3Array = samples["points"]
+	for i in range(points.size() - 1):
+		var a := Vector2(points[i].x, points[i].z) / PROJECTION_CELL
+		var b := Vector2(points[i + 1].x, points[i + 1].z) / PROJECTION_CELL
+		for z in range(floori(minf(a.y, b.y)), floori(maxf(a.y, b.y)) + 1):
+			for x in range(floori(minf(a.x, b.x)), floori(maxf(a.x, b.x)) + 1):
+				var key := Vector2i(x, z)
+				if not _projection_cells.has(key):
+					_projection_cells[key] = []
+				_projection_cells[key].append(i)
+
+
+## Exact fallback after offroad/rescue, with spatial lower-bound pruning. A
+## crashed rival must not rescan 16,000 segments on every decision tick.
+func _project_indexed(local_pos: Vector3, initial: Dictionary) -> Dictionary:
+	var best := initial
+	var best_sq := float(best["gap"]) * float(best["gap"])
+	for key: Vector2i in _projection_cells:
+		var low := Vector2(key) * PROJECTION_CELL
+		var dx := local_pos.x - clampf(local_pos.x, low.x, low.x + PROJECTION_CELL)
+		var dz := local_pos.z - clampf(local_pos.z, low.y, low.y + PROJECTION_CELL)
+		if dx * dx + dz * dz >= best_sq:
+			continue
+		for index: int in _projection_cells[key]:
+			var candidate := _project_segments(local_pos, index, index)
+			var distance_sq := float(candidate["gap"]) * float(candidate["gap"])
+			if distance_sq < best_sq:
+				best = candidate
+				best_sq = distance_sq
+	return best
+
+
 func _project_segments(local_pos: Vector3, first: int, last: int) -> Dictionary:
+	_projection_segments_tested += maxi(0, last - first + 1)
 	var points: PackedVector3Array = samples["points"]
 	var best := INF
 	var result := {"distance": 0.0, "gap": INF, "offset": 0.0}

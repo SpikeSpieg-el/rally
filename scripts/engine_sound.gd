@@ -180,6 +180,11 @@ var _bov_streams: Array = []
 var _pop_streams: Array = []
 var _shift_stream: AudioStream = null
 
+## Rivals use ONE distance-gated voice, not the player's full RPM banks,
+## road/slip/wind loops and event pool. This changes audio only.
+var _remote_player: AudioStreamPlayer3D
+var _remote_rpm := 3500.0
+var _remote_clock := 0.0
 var _audio_ready: bool = false
 var _load: float = 0.0
 var _prev_throttle: float = 0.0
@@ -211,6 +216,9 @@ func _ready() -> void:
 		return
 	_audio_ready = true
 	_apply_engine(_resolved_vehicle_id())
+	if car != null and car.external_control:
+		_build_remote_player()
+		return
 	_load_streams()
 	_build_players()
 	if car != null:
@@ -219,6 +227,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _remote_player != null:
+		_remote_player.stop()
 	for player in _event_players:
 		var event_audio := player as AudioStreamPlayer3D
 		if event_audio != null:
@@ -476,6 +486,9 @@ static func _bus_for(channel: String) -> StringName:
 func _process(delta: float) -> void:
 	if not _audio_ready or car == null:
 		return
+	if car.external_control:
+		_update_remote_player(delta)
+		return
 	if not enabled:
 		_mute(true)
 		return
@@ -520,6 +533,37 @@ func _process(delta: float) -> void:
 	_update_road(speed)
 	_update_wind(speed)
 	_update_events(rpm, throttle, delta)
+
+
+func _build_remote_player() -> void:
+	if _rpm_grid.is_empty():
+		return
+	var index := _grid_index(3500.0)
+	_remote_rpm = float(_rpm_grid[index])
+	var stream := _load_loop("%sengine_%04d_full.wav" % [_engine_dir, int(_remote_rpm)])
+	if stream == null:
+		return
+	_remote_player = _make_player("RivalEngine")
+	_remote_player.stream = stream
+	_remote_player.position = EXHAUST_OFFSET
+	_remote_player.max_distance = 70.0
+
+
+func _update_remote_player(delta: float) -> void:
+	if _remote_player == null:
+		return
+	_remote_clock -= delta
+	if _remote_clock > 0.0:
+		return
+	_remote_clock = 0.1
+	if not enabled or not car.external_detail or car.freeze:
+		_remote_player.stop()
+		return
+	_remote_player.pitch_scale = clampf(car.current_rpm / maxf(_remote_rpm, 1.0), 0.3, 2.2)
+	_remote_player.volume_db = master_volume_db + engine_volume_db + _engine_trim_db - 6.0 \
+		+ car.throttle_input * 4.0
+	if not _remote_player.playing:
+		_remote_player.play()
 
 
 ## Подавление машины под музыку можно выключить в настройках звука.

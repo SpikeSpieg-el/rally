@@ -149,6 +149,7 @@ jobs:
           run_py tests.test_live_track_selection
           run_py tests.test_menu_track_focus
           run_py tests.test_ai_rivals
+          run_py tests.test_ai_performance
           run_gd 180s tests/golf_presets.gd
           run_gd 180s tests/subaru_presets.gd
           run_gd 180s tests/car_liveries.gd

@@ -366,7 +366,9 @@ func _update_scrape(delta: float, tuning: RallyImpactFxConfig) -> void:
 
 func _build_pool(kind: String, maker: Callable) -> void:
 	var pool: Array[GPUParticles3D] = []
-	for i in range(BURST_POOL):
+	# Remote cars keep impacts, but need only one recyclable emitter per kind.
+	var remote: bool = _car != null and "external_control" in _car and bool(_car.get("external_control"))
+	for i in range(1 if remote else BURST_POOL):
 		var emitter: GPUParticles3D = maker.call()
 		emitter.name = "%s_%d" % [kind.capitalize(), i]
 		add_child(emitter)
