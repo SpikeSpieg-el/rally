@@ -175,6 +175,7 @@ var _bridge_scales := PackedFloat32Array()
 var _bridge_widen_radii := PackedFloat32Array()
 var _river_material: ShaderMaterial = null
 const EditorPreview = preload("res://scripts/editor/stage_edit_preview.gd")
+const RaceGraphics = preload("res://scripts/ui/race_graphics.gd")
 const WorldStreamer = preload("res://scripts/world_streamer.gd")
 const RoadDecalsType = preload("res://scripts/road_decals.gd")
 const STREAM_SLICE_USEC := 1800
@@ -225,6 +226,12 @@ var _road_material: ShaderMaterial = null
 var _stream_road_material_ready: bool = false
 var _dressing_corners: Array = []
 var _dressing_corners_ready: bool = false
+var _dressing_plan_ready: bool = false
+var _dressing_fans: Array = []
+var _dressing_fog := PackedFloat32Array()
+var _dressing_spectators: Array = []
+var _dressing_powerlines: Array = []
+var _dressing_arm_height: float = 0.0
 var _edge_post_mesh: Mesh = null
 var _edge_cap_mesh: Mesh = null
 ## Условия уже наложены на копию трассы: повторный _resolve_track не должен
@@ -438,17 +445,41 @@ func apply_ps1_setting(enabled: bool) -> void:
 		settings = settings.duplicate() as StageSettingsType
 		settings.ps1_enabled = enabled
 	_bind_visual_effects()
+	var screen_bound := false
 	if fx_nodes != null:
 		var screen := fx_nodes.screen()
 		if screen != null:
+			screen_bound = true
 			screen.enabled = enabled
 			screen.configure_for_track(track)
-	if speed_fx_material != null:
+			screen.apply_user_settings()
+			screen.write_settings(settings)
+	if speed_fx_material != null and not screen_bound:
 		Ps1Materials.configure_post_effect(
 			speed_fx_material, enabled and track != null and track.ps1_style,
 			s_settings().retro_style_strength, float(s_settings().retro_resolution_height),
 			s_settings().color_bits_for(track), s_settings().dither_for(track)
 		)
+
+	# Road/terrain materials are shared across streamed chunks. Update them
+	# directly; rebuilding meshes or changing physics is not necessary.
+	var materials: Array = [_road_material, _ground_material, _river_material]
+	if is_instance_valid(world_streamer):
+		materials.append(world_streamer._ground_material)
+	if is_instance_valid(terrain_mesh):
+		materials.append(terrain_mesh.material_override)
+	for item in materials:
+		var shader_material := item as ShaderMaterial
+		if shader_material == null or shader_material.shader == null:
+			continue
+		for uniform in shader_material.shader.get_shader_uniform_list():
+			match String(uniform.name):
+				"vertex_snap":
+					shader_material.set_shader_parameter("vertex_snap", s_settings().retro_vertex_snap if s_settings().is_retro(track) else 0.0)
+				"resolution_y":
+					shader_material.set_shader_parameter("resolution_y", float(s_settings().retro_resolution_height))
+				"ps1_textures":
+					shader_material.set_shader_parameter("ps1_textures", enabled and track != null and track.ps1_style)
 
 
 ## Полный набор графики из окна настроек: окно/разрешение/VSync/FPS,
@@ -457,6 +488,12 @@ func apply_graphics_settings() -> void:
 	GameSettings.apply_display(get_viewport())
 	apply_ps1_setting(GameSettings.ps1_enabled())
 	GameSettings.apply_minimap_setting(mini_map)
+	RaceGraphics.apply(self)
+
+
+## New streamed blocks inherit the currently selected quality immediately.
+func apply_chunk_graphics(chunk: Node) -> void:
+	RaceGraphics.apply(chunk)
 
 
 ## Раскладка спавнов (никогда null).
@@ -565,6 +602,7 @@ func _ready() -> void:
 		car.tire_marks = marks
 	_setup_precipitation()
 	_maybe_start_ai_race()
+	apply_graphics_settings()
 	if car_node != null:
 		car_node.freeze = false
 	_setup_hud()
@@ -1025,6 +1063,8 @@ func _build_world_async(fast_mode: bool = false) -> void:
 	if fast_mode and Engine.is_editor_hint():
 		track.terrain_cell = effective_cell
 		track.road_step = maxf(2.0, saved_road_step * 1.5)
+	# Route-wide metadata belongs on the loading screen, never in every chunk.
+	_prepare_dressing_plan()
 	if streaming:
 		if terrain_mesh != null:
 			terrain_mesh.mesh = null
@@ -1123,6 +1163,13 @@ func _make_noise(seed_value: int, frequency: float, octaves: int) -> FastNoiseLi
 
 
 func _clear_generated() -> void:
+	_dressing_plan_ready = false
+	_dressing_corners_ready = false
+	_dressing_corners.clear()
+	_dressing_fans.clear()
+	_dressing_fog.clear()
+	_dressing_spectators.clear()
+	_dressing_powerlines.clear()
 	world_streamer = null
 	road_decals = null
 	_stream_road_material_ready = false
@@ -3947,9 +3994,45 @@ func _dressing_multimesh(container: Node3D, mesh_name: String, prop_id: String, 
 ## радиусе опасных поворотов, тормозные таблички, следы шин и грязь на апексах, зрительские
 ## лагеря, ЛЭП, туман в низинах, домик лесника и разбитая машина соперника.
 ## Вызывается и для всей трассы сразу, и по чанкам стриминга (отрезками).
+## Immutable route-wide placement metadata, shared by all 128 m chunks.
+## Invalidated on rebuild, including a new route/seed in the editor.
+func _prepare_dressing_plan() -> void:
+	if _dressing_plan_ready or network == null or not s_spawn().stage_dressing:
+		return
+	_dressing_plan_ready = true
+	var cfg := s_spawn()
+	var corners: Array = _get_dressing_corners()
+	_dressing_spectators = StageDressing.select_spectator_corners(corners, cfg.spectator_spacing, cfg.spectator_max_spots)
+	_dressing_powerlines = StageDressing.powerline_ranges(network.total_length, track.terrain_seed)
+	_dressing_arm_height = _power_pole_arm_height() if not _dressing_powerlines.is_empty() else 0.0
+	var samples: Dictionary = _dressing_samples()
+	_dressing_fog = StageDressing.fog_distances(samples.get("points", PackedVector3Array()), samples.get("distances", PackedFloat32Array()), 420.0, 6)
+	if cfg.roadside_fans:
+		_dressing_fans = StageDressing.roadside_fans(
+			network.total_length, track.terrain_seed, cfg.roadside_fan_spacing, cfg.roadside_fan_max,
+			{
+				"start_margin": cfg.roadside_fan_start_margin,
+				"end_margin": cfg.roadside_fan_end_margin,
+				"keep_chance": cfg.roadside_fan_keep_chance,
+				"spacing_scale": cfg.roadside_fan_spacing_scale,
+				"both_sides_chance": cfg.roadside_fan_both_sides_chance,
+				"both_offset": cfg.roadside_fan_both_offset,
+				"eager_chance": cfg.roadside_fan_eager_chance,
+				"tarmac_chance": cfg.roadside_fan_tarmac_chance,
+				"inset": cfg.roadside_fan_inset,
+				"eager_inset": cfg.roadside_fan_eager_inset,
+				"tarmac_inset": cfg.roadside_fan_tarmac_inset,
+				"other_inset": cfg.roadside_fan_other_inset,
+				"other_eager_inset": cfg.roadside_fan_other_eager_inset,
+				"other_eager_chance": cfg.roadside_fan_other_eager_chance,
+			}
+		)
+
+
 func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1.0, chunk_parent: Node3D = null) -> void:
 	if generated == null or network == null or not s_spawn().stage_dressing:
 		return
+	_prepare_dressing_plan()
 	var cfg := s_spawn()
 	var container := Node3D.new()
 	container.name = "StageDressing"
@@ -3994,7 +4077,7 @@ func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1
 		if severity <= 2:
 			_dressing_corner_fence(container, entry, outer_sign, distance_start, end)
 	# Зрительские лагеря на внешних радиусах выбранных поворотов.
-	var spectator_corners: Array = StageDressing.select_spectator_corners(corners, cfg.spectator_spacing, cfg.spectator_max_spots)
+	var spectator_corners: Array = _dressing_spectators
 	for spot_index in range(spectator_corners.size()):
 		var corner: Dictionary = spectator_corners[spot_index]
 		var entry: float = float(corner.get("distance", 0.0))
@@ -4022,25 +4105,7 @@ func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1
 			_place_prop(container, "parked_car", car_pos + Vector3(0, 0.05, 0), atan2(car_dir.x, car_dir.z))
 	# Болельщики на бровке: стоят по бокам, самые храбрые — почти на полотне.
 	if cfg.roadside_fans:
-		var fans: Array = StageDressing.roadside_fans(
-			network.total_length, track.terrain_seed, cfg.roadside_fan_spacing, cfg.roadside_fan_max,
-			{
-				"start_margin": cfg.roadside_fan_start_margin,
-				"end_margin": cfg.roadside_fan_end_margin,
-				"keep_chance": cfg.roadside_fan_keep_chance,
-				"spacing_scale": cfg.roadside_fan_spacing_scale,
-				"both_sides_chance": cfg.roadside_fan_both_sides_chance,
-				"both_offset": cfg.roadside_fan_both_offset,
-				"eager_chance": cfg.roadside_fan_eager_chance,
-				"tarmac_chance": cfg.roadside_fan_tarmac_chance,
-				"inset": cfg.roadside_fan_inset,
-				"eager_inset": cfg.roadside_fan_eager_inset,
-				"tarmac_inset": cfg.roadside_fan_tarmac_inset,
-				"other_inset": cfg.roadside_fan_other_inset,
-				"other_eager_inset": cfg.roadside_fan_other_eager_inset,
-				"other_eager_chance": cfg.roadside_fan_other_eager_chance,
-			}
-		)
+		var fans: Array = _dressing_fans
 		for fan_index in range(fans.size()):
 			var fan: Dictionary = fans[fan_index]
 			var fan_distance: float = float(fan.get("distance", 0.0))
@@ -4062,7 +4127,7 @@ func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1
 				if fan_node.has_method("setup"):
 					fan_node.call("setup", self, fan_eager, toward_road)
 	# Линия ЛЭП: столбы с перекладинами и провисшие провода.
-	for line_range in StageDressing.powerline_ranges(network.total_length, track.terrain_seed):
+	for line_range in _dressing_powerlines:
 		var range_start: float = float(line_range.get("start", 0.0))
 		var range_end: float = float(line_range.get("end", 0.0))
 		if range_end < distance_start or range_start >= end:
@@ -4070,7 +4135,7 @@ func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1
 		var line_side: float = float(line_range.get("side", 1.0))
 		var pole_transforms: Array = []
 		var tops: Array = []
-		var arm_height: float = _power_pole_arm_height()
+		var arm_height: float = _dressing_arm_height
 		var d: float = maxf(range_start, distance_start)
 		while d <= minf(range_end, end):
 			var frame: Array = _dressing_frame(d, corridor + 7.5, line_side)
@@ -4083,8 +4148,7 @@ func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1
 		_dressing_multimesh(container, "PowerlinePoles", "power_pole", pole_transforms, [])
 		_dressing_wires(container, tops)
 	# Пятна тумана, стелющиеся над полотном в низинах.
-	var samples: Dictionary = _dressing_samples()
-	for fog_distance in StageDressing.fog_distances(samples.get("points", PackedVector3Array()), samples.get("distances", PackedFloat32Array()), 420.0, 6):
+	for fog_distance in _dressing_fog:
 		if fog_distance < distance_start or fog_distance >= end:
 			continue
 		for layer in range(3):
@@ -4907,6 +4971,7 @@ func _configure_world() -> void:
 		sun_light.light_energy = sun_energy
 		if low_power_render:
 			sun_light.shadow_enabled = false
+	RaceGraphics.apply(self)
 
 
 ## Отладка окружения без перезапуска: перечитывает .tres трассы с диска (мимо
