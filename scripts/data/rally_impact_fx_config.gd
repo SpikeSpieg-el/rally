@@ -130,7 +130,7 @@ extends Resource
 ## Свой зацикленный звук скрежета. Пусто — синтезированный.
 @export var scrape_sound: AudioStream = null
 ## Громкость скрежета на полной скорости, дБ.
-@export_range(-40.0, 12.0, 0.5, "suffix:дБ") var scrape_volume_db: float = -5.0
+@export_range(-40.0, 12.0, 0.5, "suffix:дБ") var scrape_volume_db: float = -12.0
 ## Дальность слышимости (unit_size AudioStreamPlayer3D).
 @export_range(1.0, 50.0, 0.5) var sound_unit_size: float = 8.0
 

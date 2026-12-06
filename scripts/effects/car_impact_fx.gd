@@ -348,7 +348,7 @@ func _update_scrape(delta: float, tuning: RallyImpactFxConfig) -> void:
 		var sound_on: bool = active and tuning.sound_enabled
 		if sound_on:
 			_scrape_player.global_position = _scrape_point
-			_scrape_player.volume_db = tuning.scrape_volume_db + linear_to_db(maxf(_scrape_level, 0.001))
+			_scrape_player.volume_db = tuning.scrape_volume_db + _audio_trim() + linear_to_db(maxf(_scrape_level, 0.001))
 			_scrape_player.pitch_scale = lerpf(0.8, 1.25, _scrape_level)
 			if not _scrape_player.playing and _scrape_player.is_inside_tree():
 				_scrape_player.play()
@@ -552,6 +552,14 @@ func _paint_color() -> Color:
 
 # ── Звук ───────────────────────────────────────────────────────────────────
 
+## Both bodies can emit at a door contact. Keep the remote half quieter,
+## while the local driver's cabin gets its own headroom (not a global bus cut).
+func _audio_trim() -> float:
+	if is_instance_valid(_car) and "external_control" in _car and bool(_car.get("external_control")):
+		return -6.0
+	return AudioSettingsType.vehicle_view_trim(_car, "impacts")
+
+
 func _make_player(node_name: String) -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
 	player.name = node_name
@@ -560,7 +568,8 @@ func _make_player(node_name: String) -> AudioStreamPlayer3D:
 	player.unit_size = cfg().sound_unit_size
 	player.max_distance = 200.0
 	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
-	player.max_polyphony = 2
+	player.max_db = 0.0
+	player.max_polyphony = 1
 	add_child(player)
 	return player
 
@@ -580,7 +589,7 @@ func _play_impact_sound(point: Vector3, dv: float, strength: float, tuning: Rall
 	_next_player = (_next_player + 1) % _players.size()
 	player.stream = stream
 	player.global_position = point
-	player.volume_db = lerpf(tuning.impact_volume_min_db, tuning.impact_volume_max_db, strength)
+	player.volume_db = lerpf(tuning.impact_volume_min_db, tuning.impact_volume_max_db, strength) + _audio_trim()
 	player.pitch_scale = maxf(0.3, 1.0 + randf_range(-tuning.pitch_jitter, tuning.pitch_jitter)
 		- (0.08 if heavy else 0.0))
 	if player.is_inside_tree():

@@ -224,6 +224,9 @@ static func default_roster() -> Array[AiRivalProfile]:
 	for i in range(out.size()):
 		out[i].imitation_weights = attention[i]
 		out[i].exploration = clampf(out[i].consistency * 8.0, 0.05, 0.5)
+		# Factory field is combative, but distinct: even the cautious driver
+		# races for position, while the bully stays the most confrontational.
+		out[i].aggression = 0.45 + out[i].aggression * 0.55
 		out[i].caution = 1.0 - out[i].aggression * 0.8
 	return out
 

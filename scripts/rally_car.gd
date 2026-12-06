@@ -620,7 +620,11 @@ func _update_damage_visual(state: PhysicsDirectBodyState3D) -> void:
 		return
 	var point_world: Vector3 = state.get_contact_local_position(best)
 	var dv: float = maxf(lost_len * maxf(best_into.dot(-lost_dir), 0.35), best_impulse_dv)
-	var tangent: Vector3 = velocity - best_into * velocity.dot(best_into)
+	# Friction is relative motion at the contact, not road speed. Two cars
+	# rubbing doors at 100 km/h must not sound like grinding a wall at 100.
+	var contact_velocity: Vector3 = (state.get_contact_local_velocity_at_position(best)
+		- state.get_contact_collider_velocity_at_position(best))
+	var tangent: Vector3 = contact_velocity - best_into * contact_velocity.dot(best_into)
 	var slide_speed: float = tangent.length()
 	var hit := false
 	if impact_fx != null and dv >= fx_tuning.min_dv_mps:
@@ -643,7 +647,7 @@ func _update_damage_visual(state: PhysicsDirectBodyState3D) -> void:
 		damage_visual.add_scrape(to_car * point_world, to_car.basis * best_into,
 			to_car.basis * tangent, intensity, step)
 	if impact_fx != null:
-		impact_fx.scrape(point_world, best_into, slide_speed, velocity)
+		impact_fx.scrape(point_world, best_into, slide_speed, contact_velocity)
 
 
 func _unhandled_input(event: InputEvent) -> void:

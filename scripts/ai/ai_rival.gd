@@ -38,6 +38,9 @@ var _decision_clock: float = 0.0
 var _initiative: float = 0.0
 var _preferred_side: float = 1.0
 var _attention: float = 0.0
+var _defend_hold := 0.0
+var _defend_cooldown := 0.0
+var _defend_lane := 0.0
 
 var _previous_s := 0.0
 var _last_rescues := 0
@@ -84,6 +87,9 @@ func reset(start_s: float, offset: float, race_seed: int, tactical_memory: Dicti
 	_decision_clock = 0.0
 	_initiative = 0.0
 	_attention = 0.0
+	_defend_hold = 0.0
+	_defend_cooldown = 0.0
+	_defend_lane = 0.0
 	_preferred_side = -1.0 if _rng.randf() < 0.5 else 1.0
 	state = "На старте"
 	if driver != null:
@@ -113,7 +119,7 @@ func update(delta: float, ctx: Dictionary) -> void:
 		_initiative = _rng.randf_range(-1.0, 1.0) * profile.exploration
 		_attention = _rng.randf_range(-0.15, 0.15) * profile.exploration
 	var headway := clampf(
-		1.0 + float(learned.get("headway", 0.0)) * 0.4 - _initiative * 0.15, 0.6, 1.5
+		1.0 - profile.aggression * 0.32 + float(learned.get("headway", 0.0)) * 0.4 - _initiative * 0.15, 0.5, 1.5
 	)
 	var line_target := (
 		signf(turn)
@@ -156,17 +162,17 @@ func update(delta: float, ctx: Dictionary) -> void:
 		if absf(float(other["lateral"]) - lateral) > 2.1:
 			continue
 		var lane := _passing_lane(traffic, limit, float(other["lateral"]))
-		if absf(lane) <= limit and absf(turn) < 0.25 and willingness > 0.3:
+		if absf(lane) <= limit and absf(turn) < 0.25 and willingness > 0.25:
 			line_target = lane
 			state = "Обгоняет"
 			# Wait until clear laterally, rather than driving through the leader.
 			if absf(lateral - float(other["lateral"])) < 2.0:
 				desired = minf(
-					desired, maxf(0.0, float(other["speed"]) + (ahead - 6.0 * headway) * 0.8)
+					desired, maxf(0.0, float(other["speed"]) + (ahead - lerpf(6.0, 4.2, willingness) * headway) * 0.8)
 				)
 		else:
 			desired = minf(
-				desired, maxf(0.0, float(other["speed"]) + (ahead - 6.0 * headway) * 0.7)
+				desired, maxf(0.0, float(other["speed"]) + (ahead - lerpf(6.0, 4.2, willingness) * headway) * 0.7)
 			)
 			state = "Ждёт проход"
 
@@ -191,6 +197,13 @@ func update(delta: float, ctx: Dictionary) -> void:
 	elif not plan.is_empty() and (limit < 2.2 or absf(turn) >= 0.25):
 		# Geometry, rather than a player response, invalidated this experiment.
 		tactics.cancel_attempt()
+
+	# One committed defensive move, never reactive weaving into an alongside
+	# car. This applies to all pursuers, not just the player or learned habits.
+	var defence := _defensive_line(delta, traffic, limit, turn)
+	if is_finite(defence) and state != "Обгоняет" and plan.is_empty():
+		line_target = defence
+		state = "Закрывает калитку"
 
 	# Failure is measured from the real body, not a synthetic overspeed event.
 	var risky := absf(turn) > 0.035 and speed > safe_speed[idx] * 1.07
@@ -245,6 +258,47 @@ func update(delta: float, ctx: Dictionary) -> void:
 		var caption := "%s · %s" % [profile.display_name, state]
 		if _label.text != caption:
 			_label.text = caption
+
+
+func _defensive_line(delta: float, traffic: Array, limit: float, turn: float) -> float:
+	_defend_cooldown = maxf(0.0, _defend_cooldown - delta)
+	_defend_hold = maxf(0.0, _defend_hold - delta)
+	if _recovery > 0.0 or limit < 2.2 or absf(turn) >= 0.12:
+		_defend_hold = 0.0
+		return INF
+	# No cutting across an overlapping nose, even if a held move was valid
+	# earlier. Occupancy includes future lateral motion and third parties.
+	for other: Dictionary in traffic:
+		if other.get("id", "") != profile.id and absf(float(other["s"]) - s) < 11.0:
+			_defend_hold = 0.0
+			return INF
+	if _defend_hold > 0.0:
+		if is_equal_approx(_passing_lane(traffic, limit, -_defend_lane, _defend_lane), _defend_lane):
+			return _defend_lane
+		_defend_hold = 0.0
+	if _defend_cooldown > 0.0 or profile.aggression < 0.55:
+		return INF
+	var closest := 33.0
+	var pursuer: Dictionary = {}
+	for other: Dictionary in traffic:
+		if other.get("id", "") == profile.id or bool(other.get("finished", false)):
+			continue
+		var gap := s - float(other["s"])
+		if gap >= 12.0 and gap < closest and float(other["speed"]) > speed + 0.5:
+			closest = gap
+			pursuer = other
+	if pursuer.is_empty():
+		return INF
+	var side := signf(float(pursuer["lateral"]))
+	if side == 0.0:
+		side = _preferred_side
+	var candidate := side * limit
+	if not is_equal_approx(_passing_lane(traffic, limit, -candidate, candidate), candidate):
+		return INF
+	_defend_lane = candidate
+	_defend_hold = 1.4
+	_defend_cooldown = 4.0
+	return candidate
 
 
 func _passing_lane(
