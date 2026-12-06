@@ -58,6 +58,19 @@ func _initialize() -> void:
 		surface.imprint(Vector3(i, 0, 0), "mud", 1.0, 1.0, 10.0, 0.016)
 	check(surface.cells.size() <= Surface.MAX_CELLS, "память ограничена")
 	check(surface._order.size() <= Surface.MAX_CELLS * 2 + 4, "очередь вытеснения ограничена")
+	# Compare the allocation-free bilinear sampler with the old weight formula,
+	# including negative cells and exact seams. Physics numbers must not change.
+	surface.clear()
+	for x in range(-4, 5):
+		for z in range(-4, 5):
+			surface.cells[Vector2i(x, z)] = Vector2(float(posmod(x * 7 + z, 13)) / 13.0, 0.0)
+	for i in range(201):
+		var p := Vector3(float(i - 100) * 0.013, 0.0, float(posmod(i * 17, 201) - 100) * 0.013)
+		var weights: Dictionary = surface._weights(p)
+		var expected := 0.0
+		for key in weights:
+			expected += Vector2(surface.cells.get(key, Vector2.ZERO)).x * float(weights[key])
+		check(absf(float(surface.sample(p, "gravel", 0.3).compaction) - expected) < 0.000001, "точная билинейная выборка без временного словаря")
 	surface.clear()
 	check(surface.cells.is_empty() and surface._order.is_empty(), "сброс состояния")
 	if failures == 0:

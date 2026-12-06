@@ -73,6 +73,9 @@ func _run() -> void:
 		car.handbrake_input = 0.0
 
 		await _steps(SETTLE_FRAMES)
+		for wheel in car.wheel_array:
+			check(not wheel.enabled, "%s: автоматический повторный raycast выключен" % data.id)
+		check(car.get_wheel_contact_count() >= 3, "%s: явные raycast сохраняют контакт с землёй" % data.id)
 		var start: Vector3 = car.global_position
 		var max_slip := 0.0
 		for i in range(MEASURE_FRAMES):

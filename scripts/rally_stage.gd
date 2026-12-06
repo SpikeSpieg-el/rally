@@ -2796,8 +2796,11 @@ func surface_contact(
 			"kind": surface_state.surface_kind("", grass, _weather_snow_cover()),
 		}
 	var p := to_local(point)
-	var along: float = network.along_road(p.x, p.z) if network != null else 0.0
-	var section = track.section_at(along) if network != null else null
+	# Four wheels x six cars x 120 Hz: do not project onto the route when
+	# neither section materials nor local grip zones use the result.
+	var needs_along: bool = not track.route_sections.is_empty() or (not grass and s_fx().grip_zones_enabled)
+	var along: float = network.along_road(p.x, p.z) if network != null and needs_along else 0.0
+	var section = track.section_at(along) if network != null and not track.route_sections.is_empty() else null
 	var surface_name: String = section.surface_name if section != null else track.surface_name
 	if section != null:
 		grass = network.distance_to_road(p.x, p.z) > track.half_width_at(along) + track.road_shoulder
