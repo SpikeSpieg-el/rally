@@ -30,8 +30,12 @@ const FPS_LABELS: Array[String] = ["Без ограничения", "30", "60", 
 const MSAA_LABELS: Array[String] = ["Выкл", "2x", "4x", "8x"]
 ## Масштабирование 3D: совпадает с Viewport.Scaling3DMode (0=билинейная, 1=FSR, 2=FSR2).
 const SCALING_LABELS: Array[String] = ["Билинейная", "FSR", "FSR2"]
-const SHADOW_LABELS: Array[String] = ["Низкое", "Среднее", "Высокое"]
-const SHADOW_SIZES: Array[int] = [1024, 2048, 4096]
+# Keep indices 0..2 compatible with existing saves; append Off.
+const SHADOW_LABELS: Array[String] = ["Низкое", "Среднее", "Высокое", "Выкл"]
+const QUALITY_LABELS: Array[String] = ["Производительность", "Сбалансировано", "Высокое"]
+const PHYSICS_VALUES: Array[int] = [60, 120]
+const PHYSICS_LABELS: Array[String] = ["60 Гц · меньше нагрузка CPU", "120 Гц · точнее подвеска"]
+const SHADOW_SIZES: Array[int] = [1024, 2048, 4096, 1024]
 const ANISO_LABELS: Array[String] = ["Выкл", "2x", "4x", "8x", "16x"]
 ## В браузере стартуем с 72 % масштаба 3D (ПК — 100 %). Это потолок: если FPS
 ## падает, web_render_governor.gd опускает масштаб, но не ниже WEB_MIN_SCALE.
@@ -63,6 +67,8 @@ var _msaa: OptionButton
 var _scaling: OptionButton
 var _scaling_scale: HSlider
 var _scaling_scale_value: Label
+var _quality: OptionButton
+var _physics: OptionButton
 var _shadows: OptionButton
 var _aniso: OptionButton
 var _ps1_toggle: CheckButton
@@ -153,7 +159,16 @@ static func scaling_scale() -> float:
 
 
 static func shadow_quality() -> int:
-	return clampi(int(_read("shadow_quality", 1)), 0, 2)
+	return clampi(int(_read("shadow_quality", 1)), 0, 3)
+
+
+static func render_quality() -> int:
+	return clampi(int(_read("render_quality", 2)), 0, 2)
+
+
+static func physics_hz() -> int:
+	var saved := int(_read("physics_hz", 120))
+	return 60 if is_low_power_runtime() or saved == 60 else 120
 
 
 static func anisotropic_index() -> int:
@@ -203,6 +218,7 @@ static func is_low_power_runtime() -> bool:
 
 static func apply_platform_defaults(viewport: Viewport = null) -> void:
 	if not is_low_power_runtime():
+		apply_display(viewport)
 		return
 	Engine.max_fps = 60
 	Engine.physics_ticks_per_second = 60
@@ -236,8 +252,7 @@ static func apply_display(viewport: Viewport = null) -> void:
 	if low_power:
 		fps_limit = 60 if fps_limit <= 0 else mini(fps_limit, 60)
 	Engine.max_fps = fps_limit
-	if low_power:
-		Engine.physics_ticks_per_second = 60
+	Engine.physics_ticks_per_second = physics_hz()
 	if DisplayServer.get_name() != "headless" and not OS.has_feature("web"):
 		DisplayServer.window_set_vsync_mode(
 			DisplayServer.VSYNC_ENABLED if vsync_enabled() else DisplayServer.VSYNC_DISABLED
@@ -260,12 +275,16 @@ static func apply_display(viewport: Viewport = null) -> void:
 	ProjectSettings.set_setting(
 		"rendering/lights_and_shadows/directional_shadow/size", SHADOW_SIZES[effective_shadow_quality]
 	)
+	# ProjectSettings alone does not reallocate the live renderer's atlas.
+	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[effective_shadow_quality], true)
 	ProjectSettings.set_setting("rendering/textures/anisotropic_filtering_level", anisotropic_index())
 	if viewport != null:
 		# MSAA — выбор пользователя и на вебе (по умолчанию выключен).
 		viewport.msaa_3d = msaa_index()
 		viewport.scaling_3d_mode = effective_scaling_mode
 		viewport.scaling_3d_scale = effective_scale
+		viewport.anisotropic_filtering_level = anisotropic_index() as Viewport.AnisotropicFiltering
+		viewport.mesh_lod_threshold = 3.0 if render_quality() == 0 else (2.0 if render_quality() == 1 else 1.0)
 
 
 # --- UI --------------------------------------------------------------------
@@ -275,6 +294,7 @@ static func apply_display(viewport: Viewport = null) -> void:
 const GRAPHICS_KEYS: Array[String] = [
 	"window_mode", "resolution_index", "vsync_enabled", "max_fps", "msaa_index",
 	"scaling_mode", "scaling_scale", "shadow_quality", "anisotropic_index",
+	"render_quality", "physics_hz",
 	"ps1_retro_enabled", "retro_strength", "retro_resolution_height",
 	"retro_vertex_snap", "retro_color_bits", "retro_dithering",
 ]
@@ -332,13 +352,19 @@ func _build_display_section(t: UiThemeType) -> void:
 
 func _build_performance_section(t: UiThemeType) -> void:
 	Ui.section(self, "Качество", t)
+	_quality = Ui.option(self, "Профиль производительности", QUALITY_LABELS, t,
+		"Производительность: без теней, SSAO, отражений и объёмного тумана; 80% 3D и 60 Гц физики. Для GTX 1650 / 8 ГБ начните с него.")
+	_quality.item_selected.connect(_on_quality_changed)
+	_physics = Ui.option(self, "Частота физики", PHYSICS_LABELS, t,
+		"60 Гц снижает нагрузку с соперниками, но меняет шаг симуляции. Применяется ко всем машинам одинаково.")
+	_physics.item_selected.connect(_on_physics_changed)
 	_msaa = Ui.option(self, "Сглаживание (MSAA)", MSAA_LABELS, t)
 	_msaa.item_selected.connect(_on_msaa_changed)
 	_scaling = Ui.option(self, "Масштабирование 3D", SCALING_LABELS, t,
 		"FSR рисует сцену в меньшем разрешении и аккуратно растягивает.")
 	_scaling.item_selected.connect(_on_scaling_changed)
 	var scale_parts := Ui.slider(self, "Масштаб 3D", 0.5, 1.0, 0.05, t,
-		"Доля разрешения, в которой рисуется 3D. Доступно с FSR.")
+		"Реальное разрешение 3D, включая билинейный режим. 80% = 64% пикселей; интерфейс остаётся чётким.")
 	_scaling_scale = scale_parts[0] as HSlider
 	_scaling_scale_value = scale_parts[1] as Label
 	_scaling_scale.value_changed.connect(_on_scaling_scale_changed)
@@ -349,6 +375,7 @@ func _build_performance_section(t: UiThemeType) -> void:
 	if is_low_power_runtime():
 		# Браузерный рендерер (WebGL 2) работает только с билинейным масштабом,
 		# а тени дороги для телефона: строки скрыты, а не показаны серыми.
+		_physics.get_parent().visible = false
 		_scaling.get_parent().visible = false
 		_shadows.get_parent().visible = false
 		# Анизотропия в Compatibility (GLES3) не применяется во время работы.
@@ -366,7 +393,7 @@ func _build_retro_section(t: UiThemeType) -> void:
 	_retro_strength = strength_parts[0] as HSlider
 	_retro_strength_value = strength_parts[1] as Label
 	_retro_strength.value_changed.connect(_on_retro_strength_changed)
-	var res_parts := Ui.slider(self, "Разрешение (строк)", 180.0, 720.0, 10.0, t)
+	var res_parts := Ui.slider(self, "Ретро-сетка (не масштаб 3D)", 180.0, 720.0, 10.0, t)
 	_retro_resolution = res_parts[0] as HSlider
 	_retro_resolution_value = res_parts[1] as Label
 	_retro_resolution.value_changed.connect(_on_retro_resolution_changed)
@@ -398,11 +425,13 @@ func _sync_all() -> void:
 	_resolution.disabled = window_mode() == 2
 	_vsync.set_pressed_no_signal(vsync_enabled())
 	_fps.select(maxi(0, FPS_VALUES.find(effective_fps)))
+	_quality.select(render_quality())
+	_physics.select(maxi(0, PHYSICS_VALUES.find(physics_hz())))
 	_msaa.select(msaa_index())
 	_scaling.select(0 if low_power else scaling_mode())
 	_scaling_scale.set_value_no_signal(effective_scale)
 	_scaling_scale_value.text = "%d%%" % roundi(effective_scale * 100.0)
-	_scaling_scale.editable = low_power or scaling_mode() != 0
+	_scaling_scale.editable = true
 	_shadows.select(0 if low_power else shadow_quality())
 	_aniso.select(anisotropic_index())
 	_ps1_toggle.set_pressed_no_signal(ps1_enabled())
@@ -461,6 +490,28 @@ func _on_fps_changed(index: int) -> void:
 	_apply_live()
 
 
+func _on_quality_changed(index: int) -> void:
+	if _loading:
+		return
+	# One explicit preset; subsequent individual controls remain authoritative.
+	_write("render_quality", index)
+	_write("physics_hz", 60 if index == 0 else 120)
+	_write("scaling_scale", [0.8, 0.9, 1.0][index])
+	_write("msaa_index", 0)
+	_write("shadow_quality", [3, 0, 1][index])
+	_loading = true
+	_sync_all()
+	_loading = false
+	_apply_live()
+
+
+func _on_physics_changed(index: int) -> void:
+	if _loading:
+		return
+	_write("physics_hz", PHYSICS_VALUES[index])
+	_apply_live()
+
+
 func _on_msaa_changed(index: int) -> void:
 	if _loading:
 		return
@@ -472,7 +523,7 @@ func _on_scaling_changed(index: int) -> void:
 	if _loading:
 		return
 	_write("scaling_mode", index)
-	_scaling_scale.editable = index != 0
+	_scaling_scale.editable = true
 	_apply_live()
 
 

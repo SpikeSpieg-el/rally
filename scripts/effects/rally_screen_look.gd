@@ -82,6 +82,8 @@ var _speed_kmh := 0.0
 var _camera_mode := 0
 var _compare_original := false
 ## Дополнительные uniform'ы нужно применить заново после правки настроек.
+var _user_look_base: Dictionary = {}
+var _user_low_quality := false
 var _params_dirty := true
 var _warned_no_speed := false
 
@@ -185,6 +187,32 @@ func configure_for_track(track: Resource) -> void:
 	_apply_material()
 
 
+## Saved video controls override the scene only in the running game. Keep a
+## baseline so Reset restores the authored look instead of the last slider.
+func apply_user_settings() -> void:
+	if Engine.is_editor_hint():
+		return
+	if _user_look_base.is_empty():
+		_user_look_base = {"look": look, "strength": strength, "pixel_height": pixel_height,
+			"vertex_snap": vertex_snap, "palette_bits": palette_bits, "dithering": dithering}
+	var cfg := GameSettings._cfg()
+	_user_low_quality = int(cfg.get_value("video", "render_quality", 2)) == 0
+	var keys: Array[String] = ["retro_strength", "retro_resolution_height", "retro_vertex_snap", "retro_color_bits", "retro_dithering"]
+	var custom := false
+	for key in keys:
+		custom = custom or cfg.has_section_key("video", key)
+	_applying_preset = true
+	look = Look.CUSTOM if custom else int(_user_look_base.look) as Look
+	strength = clampf(float(cfg.get_value("video", "retro_strength", _user_look_base.strength)), 0.0, 1.0)
+	pixel_height = clampi(int(cfg.get_value("video", "retro_resolution_height", _user_look_base.pixel_height)), 180, 720)
+	vertex_snap = clampf(float(cfg.get_value("video", "retro_vertex_snap", _user_look_base.vertex_snap)), 0.0, 1.0)
+	var bits := int(cfg.get_value("video", "retro_color_bits", _user_look_base.palette_bits))
+	palette_bits = _track_bits if bits < 0 else clampi(bits, 0, 8)
+	dithering = bool(cfg.get_value("video", "retro_dithering", _user_look_base.dithering))
+	_applying_preset = false
+	_refresh()
+
+
 func set_preview_speed(speed_kmh: float, camera_mode: int = -1) -> void:
 	_speed_kmh = speed_kmh
 	if camera_mode >= 0:
@@ -214,7 +242,7 @@ func _apply_material() -> void:
 	if mat == null:
 		return
 	var retro_on := enabled and _track_ps1 and not _compare_original
-	var low_power_mode := GameSettings.is_low_power_runtime()
+	var low_power_mode := GameSettings.is_low_power_runtime() or _user_low_quality
 	var bits := palette_bits if look == Look.CUSTOM else int(PRESETS.get(look, PRESETS[Look.CLASSIC_PS1])[2])
 	var levels := (1 << clampi(bits, 0, 8)) - 1 if retro_on and bits > 0 else 0
 	_set_param(mat, "retro_strength", clampf(strength, 0.0, 1.0) if retro_on else 0.0)

@@ -2,6 +2,8 @@
 # This measures CPU scheduling/coverage, NOT graphics FPS or real car physics.
 # godot --headless --path . --script res://tests/streaming_drive.gd
 # Append `-- --cooperative` to exercise the no-thread Web implementation.
+# North Arc, 200 km/h at a simulated 30 FPS, including prop coverage:
+# godot --headless --path . --fixed-fps 30 --script res://tests/streaming_drive.gd -- --north-arc --fps30
 extends SceneTree
 
 const Network = preload("res://scripts/road_network.gd")
@@ -40,13 +42,16 @@ func _make_car() -> BenchCar:
 
 func _run() -> void:
 	var cooperative: bool = "--cooperative" in OS.get_cmdline_user_args()
+	var north_arc: bool = "--north-arc" in OS.get_cmdline_user_args()
+	var simulated_fps: float = 30.0 if "--fps30" in OS.get_cmdline_user_args() else 60.0
+	var starts: Array[float] = [14.0, 7000.0] if north_arc else [14.0, 27000.0]
 	var failures := 0
-	for start in [14.0, 27000.0]:
+	for start in starts:
 		var stage := BenchStage.new()
 		root.add_child(stage)
-		stage.track = load("res://data/tracks/stage_mountain_100.tres")
+		stage.track = load("res://data/tracks/stage_north_arc.tres" if north_arc else "res://data/tracks/stage_mountain_100.tres")
 		stage.network = Network.build_sparse(stage.track.road_curve)
-		stage.terrain_rect = stage._curve_terrain_rect(stage.track.road_curve)
+		stage.terrain_rect = stage._curve_terrain_rect([stage.track.road_curve])
 		stage._setup_noise()
 		stage.generated = Node3D.new()
 		stage.add_child(stage.generated)
@@ -63,6 +68,7 @@ func _run() -> void:
 		var distance: float = start
 		var hold_frames := 0
 		var missing_coverage := 0
+		var missing_props := 0
 		var start_position: Vector3 = stage.to_local(car.global_position)
 		var max_plan_displacement := 0.0
 		var max_pending := 0
@@ -73,9 +79,9 @@ func _run() -> void:
 			if streamer._holding_car:
 				hold_frames += 1
 			else:
-				# 200 km/h at 60 simulated frames per second. No acceleration or
+				# 200 km/h at the selected simulated frame rate. No acceleration or
 				# steering assumptions hide gaps in collision coverage.
-				distance += (200.0 / 3.6) / 60.0
+				distance += (200.0 / 3.6) / simulated_fps
 			car.position = stage.network.point_at(distance) + Vector3.UP
 			car.linear_velocity = stage.network.direction_at(distance) * (200.0 / 3.6)
 			await process_frame
@@ -84,6 +90,10 @@ func _run() -> void:
 			var road_id: int = mini(floori(along / streamer.ROAD_LENGTH), ceili(stage.network.total_length / streamer.ROAD_LENGTH) - 1)
 			if not streamer.tiles.has(streamer._tile_key(car_pos)) or not streamer.roads.has(road_id):
 				missing_coverage += 1
+			if north_arc:
+				var visible_id: int = floori(minf(along + 200.0, stage.network.total_length - 1.0) / streamer.ROAD_LENGTH)
+				if not streamer.roads.has(visible_id) or not streamer.roads[visible_id].has_meta("decorated"):
+					missing_props += 1
 			var now: int = Time.get_ticks_usec()
 			frame_times.append(float(now - before) / 1000.0)
 			before = now
@@ -95,6 +105,9 @@ func _run() -> void:
 		print("drive start=%.1fkm mode=%s distance=%.0fm held=%d/1800 pending_max=%d retired_max=%d p95=%.2fms max=%.2fms" % [start / 1000.0, "cooperative" if cooperative else "worker", distance - start, hold_frames, max_pending, max_retired, frame_times[floori(frame_times.size() * 0.95)], frame_times.back()])
 		if hold_frames > 0 or missing_coverage > 0:
 			printerr("FAIL: held=%d missing collision coverage=%d" % [hold_frames, missing_coverage])
+			failures += 1
+		if north_arc and missing_props > 0:
+			printerr("FAIL: visible props missing 200 m ahead for %d frames" % missing_props)
 			failures += 1
 		if max_plan_displacement < 200.0 * 200.0:
 			printerr("FAIL: streaming plan did not follow the moving car")

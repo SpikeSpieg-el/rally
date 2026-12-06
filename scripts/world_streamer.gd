@@ -66,7 +66,12 @@ var _retire_queue: Array[Dictionary] = []
 var _retire_enqueued: Dictionary = {}
 var _jobs_since_retire: int = 0
 var _ground_material: Material
-var _busy: bool = false
+var _road_busy: bool = false
+var _terrain_busy: bool = false
+var _terrain_key := Vector2i(2147483647, 2147483647)
+var _busy: bool:
+	get:
+		return _road_busy or _terrain_busy
 # Decoration may take many frames; it must never block road/terrain jobs.
 var _decor_busy: bool = false
 var _decor_id: int = -1
@@ -351,9 +356,9 @@ func _request(centre_pos: Vector3, radius: float = LOAD_RADIUS) -> void:
 		if _retired_tiles.has(key):
 			tiles[key] = _retired_tiles[key]
 			_retired_tiles.erase(key)
-		if not tiles.has(key):
+		if not tiles.has(key) and key != _terrain_key:
 			_pending.append({"kind": "terrain", "key": key, "priority": tile_priorities[key]})
-		elif stage.s_scenery().world_forest and key != _forest_key and not tiles[key].has_meta("world_forest"):
+		elif tiles.has(key) and stage.s_scenery().world_forest and key != _forest_key and not tiles[key].has_meta("world_forest"):
 			_pending.append({"kind": "forest", "key": key, "priority": float(_player_forest_priorities.get(key, BACKGROUND_DECOR_PRIORITY))})
 		for id in _road_index.get(key, {}):
 			_wanted_roads[id] = true
@@ -538,11 +543,11 @@ func _process(delta: float) -> void:
 	# Road/tile data is stage-local; this node itself remains stationary.
 	var car_pos: Vector3 = stage.to_local(stage.car.global_position)
 	_refresh_clock += delta
-	# The frame clock completes jobs after this scheduling decision, so a
-	# mesh/collider commit and a new job do not share the same frame.
+	# The frame clock resumes jobs after this scheduling decision. Independent
+	# lanes may share a frame, but no lane starts a second job before finishing.
 	var replan_distance: float = MOBILE_REPLAN_DISTANCE if GameSettings.is_low_power_runtime() else 32.0
 	var replan_seconds: float = MOBILE_REPLAN_SECONDS if GameSettings.is_low_power_runtime() else 1.0
-	if not _busy and (_plan_distance_squared(car_pos, _last_position) > replan_distance * replan_distance or _refresh_clock > replan_seconds):
+	if not _road_busy and (_plan_distance_squared(car_pos, _last_position) > replan_distance * replan_distance or _refresh_clock > replan_seconds):
 		_refresh_clock = 0.0
 		_request(car_pos)
 	var distance: float = stage.network.distance_to_road(car_pos.x, car_pos.z)
@@ -575,24 +580,35 @@ func _process(delta: float) -> void:
 			stage.car.angular_velocity = _saved_angular_velocity
 			_holding_car = false
 			_hold_release_physics_frame = 0
-	if not _busy:
-		# Keep building collision-critical geometry even while a long scenery
-		# coroutine is yielding. Only one decoration job runs at a time.
-		var next := -1
-		for i in range(_pending.size()):
-			if (_pending[i].kind != "decor" and _pending[i].kind != "forest") or not _decor_busy:
-				next = i
-				break
-		if next >= 0:
-			_run_job(next)
-		elif not _decor_busy:
-			_retire_one()
+	# One new job per frame, but a worker waiting on terrain must not lock out
+	# road/scenery preparation. At most one coroutine per lane is in flight.
+	var next := -1
+	for i in range(_pending.size()):
+		if _job_can_start(_pending[i]):
+			next = i
+			break
+	if next >= 0:
+		_run_job(next)
+	elif not _busy and not _decor_busy:
+		_retire_one()
+
+
+func _job_can_start(job: Dictionary) -> bool:
+	match String(job.kind):
+		"road":
+			return not _road_busy
+		"terrain":
+			return not _terrain_busy
+		"decor", "forest":
+			return not _decor_busy
+	return false
 
 func _run_job(index: int = 0) -> void:
-	if _pending.is_empty():
+	if _pending.is_empty() or not _job_can_start(_pending[index]):
 		return
-	# Interleave destruction with construction, but never in the same frame.
-	# A large teleport backlog is drained more aggressively to bound memory.
+	# One bounded retirement step instead of starting construction in this call.
+	# Other in-flight lanes may resume later in the frame. Drain a large
+	# teleport backlog more aggressively to keep memory bounded.
 	var retire_interval: int = 1 if _retired_tiles.size() + _retired_roads.size() > 40 else 3
 	if _jobs_since_retire >= retire_interval and _retire_one():
 		_jobs_since_retire = 0
@@ -605,6 +621,8 @@ func _run_job(index: int = 0) -> void:
 		_forest_key = job.key
 		if tiles.has(job.key) and not tiles[job.key].has_meta("world_forest"):
 			await stage._spawn_world_forest(tiles[job.key], TILE_SIZE, _clock)
+			if not _stopping and is_instance_valid(tiles.get(job.key)) and stage.has_method("apply_chunk_graphics"):
+				stage.apply_chunk_graphics(tiles[job.key])
 		_forest_key = Vector2i(2147483647, 2147483647)
 		_decor_busy = false
 		return
@@ -615,8 +633,8 @@ func _run_job(index: int = 0) -> void:
 		_decor_busy = false
 		_decor_id = -1
 		return
-	_busy = true
 	if job.kind == "road" and not roads.has(job.key):
+		_road_busy = true
 		var id: int = int(job.key)
 		var root := Node3D.new()
 		root.name = "Road_%04d" % id
@@ -626,9 +644,13 @@ func _run_job(index: int = 0) -> void:
 		if not _priming:
 			_pending.append({"kind": "decor", "key": id, "priority": float(_player_decor_priorities.get(id, BACKGROUND_DECOR_PRIORITY))})
 			_sort_pending()
+		_road_busy = false
 	elif job.kind == "terrain" and not tiles.has(job.key):
+		_terrain_busy = true
+		_terrain_key = job.key
 		await _build_tile(job.key)
-	_busy = false
+		_terrain_key = Vector2i(2147483647, 2147483647)
+		_terrain_busy = false
 
 func _run_decor(job: Dictionary) -> void:
 	if roads.has(job.key) and not roads[job.key].has_meta("decorated"):
@@ -653,6 +675,8 @@ func _run_decor(job: Dictionary) -> void:
 			stage._spawn_stage_dressing(float(id) * ROAD_LENGTH, float(id + 1) * ROAD_LENGTH, root)
 		if _stopping or not is_instance_valid(root):
 			return
+		if stage.has_method("apply_chunk_graphics"):
+			stage.apply_chunk_graphics(root)
 		root.set_meta("decorated", true)
 
 func _build_tile(key: Vector2i) -> void:
@@ -745,6 +769,7 @@ func statistics() -> Dictionary:
 		"retired_nodes": _retired_tiles.size() + _retired_roads.size(), "terrain_triangles": tiles.size() * TILE_DIVISIONS * TILE_DIVISIONS * 2,
 		"global_field_cells": stage.network.field_dist.size(),
 		"terrain_worker": _terrain_sampler != null,
+		"road_busy": _road_busy, "terrain_busy": _terrain_busy,
 		"terrain_work_max_ms": float(_terrain_work_max_usec) / 1000.0,
 		"terrain_upload_max_ms": float(_terrain_upload_max_usec) / 1000.0,
 		"terrain_collider_max_ms": float(_terrain_collider_max_usec) / 1000.0}
