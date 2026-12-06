@@ -95,7 +95,7 @@ func tick(delta: float, own: Dictionary, player: Dictionary) -> void:
 func _choose_plan(own: Dictionary, player: Dictionary, gap: float) -> void:
 	if _cooldown > 0.0 or _decision_clock > 0.0:
 		return
-	_decision_clock = _rng.randf_range(0.6, 1.2)
+	_decision_clock = _rng.randf_range(0.35, 0.75)
 	if (
 		gap < 5.0
 		or gap > 45.0
@@ -108,8 +108,8 @@ func _choose_plan(own: Dictionary, player: Dictionary, gap: float) -> void:
 	if not records.has(key):
 		return
 	var rec: Dictionary = records[key]
-	var confidence := minf(float(rec["seconds"]) / 12.0, 1.0)
-	var required := 3.0 + _profile.caution * 3.0
+	var confidence := minf(float(rec["seconds"]) / 8.0, 1.0)
+	var required := 1.5 + _profile.caution * 2.0
 	if float(rec["seconds"]) < required:
 		return
 	# A habit suggests WHEN to prepare, but cannot grant extra acceleration.
@@ -254,7 +254,7 @@ func _feedback(won: bool) -> void:
 		failures += 1
 	last_reason = "Лазейка сработала" if won else "Меняет подход"
 	_pending.clear()
-	_cooldown = 1.5 + _profile.caution * 2.0
+	_cooldown = 0.8 + _profile.caution * 1.2
 
 
 static func empty_record() -> Dictionary:

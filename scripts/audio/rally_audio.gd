@@ -106,6 +106,34 @@ static func bus_for(channel: String) -> StringName:
 	return &"Master"
 
 
+## Source-local headroom, not a bus change: UI/music and the player's saved
+## channel levels stay untouched. Remote cars never inherit their own camera.
+static func vehicle_view_trim(car: Node, channel: String) -> float:
+	if not is_instance_valid(car) or not "camera_mode" in car:
+		return 0.0
+	if "external_control" in car and bool(car.get("external_control")):
+		return 0.0
+	return view_trim_db(int(car.get("camera_mode")), channel)
+
+
+static func view_trim_db(camera_mode: int, channel: String) -> float:
+	if camera_mode == 0:
+		return 0.0
+	var cockpit := camera_mode == 2
+	match channel:
+		"engine":
+			return -5.0 if cockpit else -2.0
+		"surface":
+			return -7.0 if cockpit else -3.0
+		"wind":
+			return -9.0 if cockpit else -4.0
+		"effects":
+			return -6.0 if cockpit else -3.0
+		"impacts":
+			return -7.0 if cockpit else -3.0
+	return 0.0
+
+
 static func _bus_name(channel: String) -> String:
 	for entry: Dictionary in CHANNELS:
 		if String(entry.id) == channel:

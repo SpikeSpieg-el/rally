@@ -467,6 +467,7 @@ func _make_player(node_name: String, channel: String = "engine") -> AudioStreamP
 	player.attenuation_model = attenuation_model as AudioStreamPlayer3D.AttenuationModel
 	player.attenuation_filter_cutoff_hz = attenuation_lowpass_hz
 	player.attenuation_filter_db = attenuation_lowpass_db
+	player.max_db = 0.0  # No near-listener boost above the authored mix.
 	player.max_polyphony = 1
 	player.volume_db = -60.0
 	add_child(player)
@@ -620,7 +621,7 @@ func _update_engine(rpm: float, delta: float) -> void:
 	var gains := {"light": sqrt(1.0 - _load), "full": sqrt(_load)}
 	# Правка камеры задана в децибелах, поэтому её нельзя умножать на
 	# линейную громкость — только складывать.
-	var camera_db := (_camera_engine_gain() + _music_duck
+	var camera_db := (_camera_engine_gain() + AudioSettingsType.vehicle_view_trim(car, "engine") + _music_duck
 		- SHIFT_DUCK_DB * _duck)
 	for bank in _banks:
 		var gain: float = float(gains.get(bank.bank_name, 0.0))
@@ -776,7 +777,7 @@ func _update_road(speed: float) -> void:
 		amount = 0.0
 	var gain: float = amount * amount * (0.45 + 0.55 * clampf(speed / maxf(1.0, road_full_kmh), 0.0, 1.0))
 	_road_player.volume_db = (_to_db(gain) + master_volume_db + road_volume_db
-		+ _camera_road_gain() + _music_duck * 0.55 + _timbre_gain_db)
+		+ _camera_road_gain() + AudioSettingsType.vehicle_view_trim(car, "surface") + _music_duck * 0.55 + _timbre_gain_db)
 	_road_player.pitch_scale = clampf((0.75 + speed / 110.0) * _timbre_pitch, 0.6, 2.6)
 	_update_slip_spray(speed)
 
@@ -793,7 +794,7 @@ func _update_slip_spray(speed: float) -> void:
 		_spray_player.volume_db = -60.0
 		return
 	_spray_player.volume_db = (_to_db(spray) + master_volume_db + road_volume_db
-		+ slip_boost_db + _spray_surface_db + _camera_road_gain() + _music_duck * 0.55)
+		+ slip_boost_db + _spray_surface_db + _camera_road_gain() + AudioSettingsType.vehicle_view_trim(car, "surface") + _music_duck * 0.55)
 	_spray_player.pitch_scale = clampf(
 		(0.75 + speed / 110.0) * _timbre_pitch * slip_spray_pitch, 0.8, 3.0)
 
@@ -824,7 +825,7 @@ func _update_wind(speed: float) -> void:
 	# Квадрат даёт тишину на малой скорости и уверенный поток на высокой.
 	var gain: float = amount * amount
 	_wind_player.volume_db = (_to_db(gain) + master_volume_db + wind_volume_db
-		+ _camera_wind_gain() + _music_duck * 0.45)
+		+ _camera_wind_gain() + AudioSettingsType.vehicle_view_trim(car, "wind") + _music_duck * 0.45)
 	_wind_player.pitch_scale = clampf(
 		0.80 + amount * (0.6 + wind_pitch_gain) * 1.4,
 		0.60,
@@ -889,7 +890,7 @@ func _play_event(stream: AudioStream, volume: float, pitch_jitter: float = 0.0) 
 			continue
 		player.stream = stream
 		player.volume_db = (master_volume_db + events_volume_db + _to_db(volume)
-			+ _music_duck * 0.25)
+			+ _music_duck * 0.25 + AudioSettingsType.vehicle_view_trim(car, "effects"))
 		# У боксера хлопки и сброс турбины звучат ниже: тембр глубже.
 		player.pitch_scale = _engine_event_pitch() * (1.0 + randf_range(-pitch_jitter, pitch_jitter))
 		player.play()
