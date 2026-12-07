@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxopb6ijjvl64"
-path="res://.godot/imported/rinslet_rigged_rins_02.png-6f2754bc854c37aa02d5ca1c974c1fc0.ctex"
+path.s3tc="res://.godot/imported/rinslet_rigged_rins_02.png-6f2754bc854c37aa02d5ca1c974c1fc0.s3tc.ctex"
+path.etc2="res://.godot/imported/rinslet_rigged_rins_02.png-6f2754bc854c37aa02d5ca1c974c1fc0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "27370952b9db89e3e165f98d05a2d4da"
+"md5": "8e0505f677049de81729fd45b1566b9b"
 }
 
 [deps]
 
 source_file="res://girls/Rinslet Walker/rinslet_rigged_rins_02.png"
-dest_files=["res://.godot/imported/rinslet_rigged_rins_02.png-6f2754bc854c37aa02d5ca1c974c1fc0.ctex"]
+dest_files=["res://.godot/imported/rinslet_rigged_rins_02.png-6f2754bc854c37aa02d5ca1c974c1fc0.s3tc.ctex", "res://.godot/imported/rinslet_rigged_rins_02.png-6f2754bc854c37aa02d5ca1c974c1fc0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
