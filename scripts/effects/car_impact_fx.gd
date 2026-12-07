@@ -263,6 +263,9 @@ func scrape_level() -> float:
 
 func _process(delta: float) -> void:
 	var tuning := cfg()
+	for player in _players:
+		AudioSettingsType.apply_vehicle_view(player, _car, "impacts")
+	AudioSettingsType.apply_vehicle_view(_scrape_player, _car, "impacts")
 	_time += delta
 	_cooldown = maxf(0.0, _cooldown - delta)
 	while not _pending.is_empty():

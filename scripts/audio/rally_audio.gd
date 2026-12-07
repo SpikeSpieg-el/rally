@@ -62,6 +62,18 @@ const COMPRESSOR_NAME := "RallyAudio Compressor"
 const MONO_NAME := "RallyAudio Mono"
 const SILENT_DB := -80.0
 
+# EQ6 bands: 32, 100, 320, 1000, 3200, 10000 Hz. Engine body stays
+# audible while sub-rumble and scratchy broadband layers leave it room.
+const CABIN_EQ := {
+	"engine": [-6.0, 2.0, 1.0, 0.0, -2.5, -8.0],
+	"surface": [-9.0, -3.0, -1.0, -2.0, -5.0, -10.0],
+	"wind": [-12.0, -6.0, -2.0, -2.0, -5.0, -9.0],
+	"effects": [-6.0, 1.0, 0.0, 0.0, -2.0, -5.0],
+	"impacts": [-6.0, 0.0, 0.0, -1.0, -4.0, -8.0],
+}
+const VIEW_BASE := &"rally_audio_view_base"
+const VIEW_MODE := &"rally_audio_view_mode"
+
 var _values: Dictionary = {}
 var _window_focused: bool = true
 
@@ -122,7 +134,7 @@ static func view_trim_db(camera_mode: int, channel: String) -> float:
 	var cockpit := camera_mode == 2
 	match channel:
 		"engine":
-			return -5.0 if cockpit else -2.0
+			return -2.0 if cockpit else -1.0
 		"surface":
 			return -7.0 if cockpit else -3.0
 		"wind":
@@ -132,6 +144,51 @@ static func view_trim_db(camera_mode: int, channel: String) -> float:
 		"impacts":
 			return -7.0 if cockpit else -3.0
 	return 0.0
+
+
+## Change only source-local routing; parent Engine/Surface/etc. still own
+## user volume/mute. No distance/pan pumping for the driver's own close loops.
+## Point impacts retain spatial direction (stable_local = false).
+static func apply_vehicle_view(player: AudioStreamPlayer3D, car: Node,
+		channel: String, stable_local: bool = false) -> void:
+	if not is_instance_valid(player):
+		return
+	var mode := 0
+	if is_instance_valid(car) and "camera_mode" in car:
+		if not ("external_control" in car and bool(car.get("external_control"))):
+			mode = int(car.get("camera_mode"))
+	if int(player.get_meta(VIEW_MODE, -1)) == mode:
+		return
+	if not player.has_meta(VIEW_BASE):
+		player.set_meta(VIEW_BASE, {
+			"attenuation": player.attenuation_model,
+			"pan": player.panning_strength,
+			"filter_db": player.attenuation_filter_db,
+		})
+	var base: Dictionary = player.get_meta(VIEW_BASE)
+	player.bus = bus_for(channel)
+	if mode != 0:
+		var cabin_bus := "Cabin" + channel.capitalize()
+		if AudioServer.get_bus_index(cabin_bus) >= 0:
+			player.bus = StringName(cabin_bus)
+	player.attenuation_model = int(base.attenuation) as AudioStreamPlayer3D.AttenuationModel
+	player.panning_strength = float(base.pan)
+	player.attenuation_filter_db = float(base.filter_db)
+	if mode != 0 and stable_local:
+		player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		player.panning_strength = 0.15
+		# Cabin EQ, not the distance low-pass, now defines the local timbre.
+		player.attenuation_filter_db = 0.0
+	player.set_meta(VIEW_MODE, mode)
+
+
+## Godot's legacy limiter applies makeup = ceiling - threshold BEFORE
+## limiting. Equal values make it a unity-gain safety ceiling, not a +7 dB
+## loudness effect. Disable its discontinuous soft-clip branch below 0 dBFS.
+static func configure_safety_limiter(limiter: AudioEffectLimiter, ceiling: float) -> void:
+	limiter.ceiling_db = ceiling
+	limiter.threshold_db = ceiling
+	limiter.soft_clip_db = 0.0
 
 
 static func _bus_name(channel: String) -> String:
@@ -151,6 +208,44 @@ static func ensure_buses() -> void:
 		if parent.is_empty():
 			continue
 		_ensure_bus(String(entry.bus), parent)
+	_ensure_cabin_buses()
+	# Migrate only our authored safety effects, never a user's custom chain.
+	for bus_name: String in ["Master", "Music", "Vehicle"]:
+		var index := AudioServer.get_bus_index(bus_name)
+		var ceiling := -1.0 if bus_name == "Master" else (-2.0 if bus_name == "Music" else -3.0)
+		var has_limiter := false
+		for slot in range(AudioServer.get_bus_effect_count(index)):
+			var effect := AudioServer.get_bus_effect(index, slot) as AudioEffectLimiter
+			if effect == null:
+				continue
+			has_limiter = true
+			if effect.resource_name in ["Limiter", bus_name + " Limiter"]:
+				configure_safety_limiter(effect, ceiling)
+		if not has_limiter:
+			var safety := AudioEffectLimiter.new()
+			safety.resource_name = bus_name + " Limiter"
+			configure_safety_limiter(safety, ceiling)
+			AudioServer.add_bus_effect(index, safety)
+
+
+static func _ensure_cabin_buses() -> void:
+	for channel: String in CABIN_EQ:
+		var bus_name := "Cabin" + channel.capitalize()
+		_ensure_bus(bus_name, String(bus_for(channel)))
+		var index := AudioServer.get_bus_index(bus_name)
+		# Small reserve for the engine's positive low-mid EQ bands.
+		AudioServer.set_bus_volume_db(index, -3.0 if channel == "engine" else -1.0)
+		var found := false
+		for slot in range(AudioServer.get_bus_effect_count(index)):
+			if AudioServer.get_bus_effect(index, slot).resource_name == "Rally Cabin EQ":
+				found = true
+		if found:
+			continue
+		var eq := AudioEffectEQ6.new()
+		eq.resource_name = "Rally Cabin EQ"
+		for band in range(eq.get_band_count()):
+			eq.set_band_gain_db(band, float(CABIN_EQ[channel][band]))
+		AudioServer.add_bus_effect(index, eq)
 
 
 static func _ensure_bus(bus_name: String, parent: String) -> void:

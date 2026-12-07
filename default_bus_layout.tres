@@ -3,17 +3,20 @@
 [sub_resource type="AudioEffectLimiter" id="AudioEffectLimiter_master"]
 resource_name = "Limiter"
 ceiling_db = -1.0
-threshold_db = -8.0
+threshold_db = -1.0
+soft_clip_db = 0.0
 
 [sub_resource type="AudioEffectLimiter" id="AudioEffectLimiter_music"]
 resource_name = "Music Limiter"
 ceiling_db = -2.0
-threshold_db = -10.0
+threshold_db = -2.0
+soft_clip_db = 0.0
 
 [sub_resource type="AudioEffectLimiter" id="AudioEffectLimiter_vehicle"]
 resource_name = "Vehicle Limiter"
 ceiling_db = -3.0
-threshold_db = -10.0
+threshold_db = -3.0
+soft_clip_db = 0.0
 
 [resource]
 bus/0/effect/0/effect = SubResource("AudioEffectLimiter_master")
