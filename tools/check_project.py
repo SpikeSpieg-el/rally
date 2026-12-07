@@ -260,6 +260,7 @@ FX_PROFILES = [
 ]
 DIRT_SHADER = "shaders/car_dirt.gdshader"
 SURFACE_EFFECTS = "scripts/surface_effects.gd"
+SHOWCASE_CODE = "scripts/effects/shader_showcase.gd"
 SHADERS_DIR = "shaders"
 
 
@@ -288,6 +289,84 @@ def check_shader_arrays():
                 "%s:%d: у uniform-массива есть значение по умолчанию — Godot не "
                 "скомпилирует шейдер: %s"
                 % (rel, index + 1, stripped.rstrip(";"))
+            )
+    return errors
+
+
+def check_showcase_uniforms():
+    """Uniform'ы витрины shader_showcase: параметры из кода должны найтись.
+
+    Витрина задаёт uniform'ы шейдеров по имени (словари в _shader_material и
+    set_shader_parameter в _process). Godot молча игнорирует несуществующее
+    имя — эффект просто остаётся на дефолтах, и сцену «ломает» тихо (так
+    vertex_snap однажды не нашёлся у impact_ring). Опечатка в имени или
+    uniform из прошлой версии шейдера должны всплыть здесь.
+    """
+    errors = []
+    code_path = os.path.join(ROOT, SHOWCASE_CODE)
+    if not os.path.exists(code_path):
+        return errors
+    with open(code_path, encoding="utf-8") as handle:
+        code = handle.read()
+
+    # Uniform'ы каждого шейдера, который витрина подключает.
+    shader_names = sorted(set(re.findall(r'SHADERS\s*\+\s*"([\w.]+\.gdshader)"', code)))
+    uniforms_by_shader = {}
+    for name in shader_names:
+        path = os.path.join(ROOT, SHADERS_DIR, name)
+        if not os.path.exists(path):
+            errors.append("%s: шейдер %s не найден" % (SHOWCASE_CODE, name))
+            continue
+        with open(path, encoding="utf-8") as handle:
+            src = handle.read()
+        uniforms_by_shader[name] = set(
+            re.findall(r"^(?:instance\s+)?uniform\s+\w+\s+(\w+)", src, re.M)
+        )
+    everything = set()
+    for names in uniforms_by_shader.values():
+        everything |= names
+
+    # 1) Каждый ключ словаря _shader_material(SHADERS + "X", {...}) —
+    #    uniform именно шейдера X.
+    pattern = re.compile(
+        r'_shader_material\(\s*SHADERS\s*\+\s*"([\w.]+\.gdshader)"\s*,\s*\{([^}]*)\}',
+        re.S,
+    )
+    for match in pattern.finditer(code):
+        shader_name, body = match.group(1), match.group(2)
+        if shader_name not in uniforms_by_shader:
+            continue  # шейдер не найден — уже пожаловались выше
+        for key in re.findall(r'"(\w+)"\s*:', body):
+            if key not in uniforms_by_shader[shader_name]:
+                errors.append(
+                    "%s: параметр %r задаётся для %s, но такого uniform нет в шейдере"
+                    % (SHOWCASE_CODE, key, shader_name)
+                )
+
+    # 2) set_shader_parameter / set_instance_shader_parameter: для переменной,
+    #    присвоенной из _shader_material, имя сверяется с её шейдером; для
+    #    прочих вызовов (кольца, instance fade) — хотя бы с одним шейдером
+    #    витрины.
+    var_shader = {}
+    for match in re.finditer(
+        r'(\w+)\s*=\s*_shader_material\(\s*SHADERS\s*\+\s*"([\w.]+\.gdshader)"', code
+    ):
+        var_shader[match.group(1)] = match.group(2)
+    for match in re.finditer(
+        r'(\w+)\.(?:set_shader_parameter|set_instance_shader_parameter)\("(\w+)"', code
+    ):
+        var, key = match.group(1), match.group(2)
+        target = var_shader.get(var)
+        if target is not None:
+            if key not in uniforms_by_shader.get(target, set()):
+                errors.append(
+                    "%s: %s.set_shader_parameter(%r) — uniform'а нет в %s"
+                    % (SHOWCASE_CODE, var, key, target)
+                )
+        elif key not in everything:
+            errors.append(
+                "%s: set_shader_parameter(%r) — такого uniform нет ни в одном "
+                "шейдере витрины" % (SHOWCASE_CODE, key)
             )
     return errors
 
@@ -1094,6 +1173,7 @@ def main():
         + check_constructors()
         + check_fx_profiles()
         + check_shader_arrays()
+        + check_showcase_uniforms()
         + check_material_props()
         + check_shadowed_names()
         + check_enum_assignments()

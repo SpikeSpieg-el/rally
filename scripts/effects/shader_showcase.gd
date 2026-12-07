@@ -1,13 +1,19 @@
 ## Витрина шейдеров из res://shaders. Сцена-галерея: каждый эффект работает
-## в деле — небо, ветер, пламя, дым, кольца ударов, столбы света, эмаль
-## и три экранных слоя (жара, штрихи, вспышка удара).
+## в деле — PS1-небо, ветер в фолиаже, раллийная краска, гравийная россыпь,
+## пламя выхлопа, гранёные кольца ударов и пять экранных слоёв (дождь,
+## грязь на лобовом, ретро-фильтр speed_fx, штрихи скорости, вспышка).
 ##
 ## Запуск: откройте scenes/effects/shader_showcase.tscn и нажмите F5 (Play).
 ## ЛКМ или ПРОБЕЛ — вспышка удара вручную; камера медленно облетает площадку.
 ##
-## Скрипт собирает демонстрирующую геометрию кодом: так всё видно сразу и не
-## нужно искать по инспектору, какой материал на каком меше. Для игры шейдеры
-## вешаются на обычные материалы — см. shaders/README_RU.md.
+## Экранные слои (снизу вверх, порядок = порядок узлов в CanvasLayer):
+##   1. rain_drops — капли на линзе, преломляют картинку по пиксельной сетке;
+##   2. mud_splat — грязь копится и смахивается стеклоочистителем (wipe);
+##   3. speed_fx — общий ретро-фильтр игры: сетка 270 строк, RGB555,
+##      Bayer-дизер — всё, что ниже, проходит через него (как в игре);
+##   4. speed_streaks — штрихи скорости поверх фильтра;
+##   5. hit_flash — вспышка удара сверху всего.
+## Все параметры шейдеров — явные uniform'ы; менять их можно здесь же.
 ##
 ## @tool: мир строится в _ready, поэтому без него вьюпорт редактора показывает
 ## пустую сцену. С @tool витрина собирается и живёт прямо в редакторе.
@@ -19,7 +25,7 @@ const SHADERS := "res://shaders/"
 
 ## Камера облетает эту точку.
 const FOCUS := Vector3(0.0, 1.1, 0.0)
-## Направление к солнцу: с ним согласованы небо, ветер и подсветка дыма.
+## Направление к солнцу: с ним согласованы небо и раллийная краска.
 const SUN_DIR := Vector3(0.4, 0.75, 0.5)
 
 var _time := 0.0
@@ -27,10 +33,12 @@ var _flash := 0.0
 var _flash_timer := 4.0
 var _camera: Camera3D = null
 var _streaks_mat: ShaderMaterial = null
+var _fx_mat: ShaderMaterial = null
+var _rain_mat: ShaderMaterial = null
+var _mud_mat: ShaderMaterial = null
 var _flash_mat: ShaderMaterial = null
-var _heat_mat: ShaderMaterial = null
-var _flame_mats: Array[ShaderMaterial] = []
-var _flame_cores: Array[MeshInstance3D] = []
+# Пламя гаснет через instance uniform fade — каждый узел своё значение.
+var _flame_instances: Array[GeometryInstance3D] = []
 var _rings: Array[Dictionary] = []
 
 
@@ -40,8 +48,7 @@ func _ready() -> void:
 	_build_paint_demo()
 	_build_foliage_demo()
 	_build_flame_demo()
-	_build_smoke_demo()
-	_build_shafts_demo()
+	_build_spray_demo()
 	_build_ring_demo()
 	_build_screen_overlay()
 
@@ -55,12 +62,33 @@ func _process(delta: float) -> void:
 		_camera.position = Vector3(sin(angle) * 8.5, 3.4 + sin(_time * 0.3) * 0.4, cos(angle) * 8.5)
 		_camera.look_at(FOCUS)
 
-	# Экранное: скорость «дышит», жара мерцает, удар гаснет сам.
+	# Экранное: скорость «дышит» — штрихи и ретро-фильтр гоняются вместе,
+	# как в игре, где их двигает одна SpeedShaderRect по скорости машины.
 	if _streaks_mat != null:
 		var speed := 0.5 + 0.5 * sin(_time * 0.35)
-		_streaks_mat.set_shader_parameter("speed", smoothstep(0.15, 0.95, speed))
-	if _heat_mat != null:
-		_heat_mat.set_shader_parameter("strength", 0.35 + 0.25 * sin(_time * 0.23))
+		var speed_f := smoothstep(0.15, 0.95, speed)
+		_streaks_mat.set_shader_parameter("speed", speed_f)
+		if _fx_mat != null:
+			_fx_mat.set_shader_parameter("speed_intensity", speed_f)
+
+	# Дождь: интенсивность дышит — то морось, то ливень.
+	if _rain_mat != null:
+		_rain_mat.set_shader_parameter("intensity", 0.5 + 0.35 * sin(_time * 0.5))
+
+	# Грязь копится на стекле, потом стеклоочиститель смахивает: цикл 12 с.
+	if _mud_mat != null:
+		var cycle := fmod(_time, 12.0)
+		if cycle < 9.0:
+			_mud_mat.set_shader_parameter("coverage", cycle / 9.0)
+			_mud_mat.set_shader_parameter("wipe", 0.0)
+		elif cycle < 10.5:
+			_mud_mat.set_shader_parameter("coverage", 1.0)
+			_mud_mat.set_shader_parameter("wipe", (cycle - 9.0) / 1.5)
+		else:
+			_mud_mat.set_shader_parameter("coverage", 0.0)
+			_mud_mat.set_shader_parameter("wipe", 0.0)
+
+	# Вспышка удара гаснет сама; раз в 6 с — автотриггер.
 	_flash = maxf(_flash - delta * 2.2, 0.0)
 	if _flash_mat != null:
 		_flash_mat.set_shader_parameter("flash", _flash)
@@ -71,8 +99,8 @@ func _process(delta: float) -> void:
 
 	# Пламя: цикл «выстрел — затухание» через инстансный uniform fade.
 	var fade := 1.0 - fmod(_time * 0.6, 1.0)
-	for core in _flame_cores:
-		core.set_instance_shader_parameter("fade", clampf(fade, 0.0, 1.0))
+	for inst in _flame_instances:
+		inst.set_instance_shader_parameter("fade", clampf(fade, 0.0, 1.0))
 
 	# Кольца ударов бегут по очереди: progress гоняется туда-сюда.
 	for ring in _rings:
@@ -98,24 +126,28 @@ func _trigger_flash(strength: float) -> void:
 
 
 func _build_environment() -> void:
-	var sky := Sky.new()
+	# Небо из шейдера: угловая сетка sky_resolution, постеризация тона.
+	# Дизер неба выключен — его делает общий экранный ретро-фильтр (speed_fx),
+	# два дизера друг на друге дают муар.
+	var sky := ShaderSky.new()
 	sky.sky_material = _shader_material(
 		SHADERS + "sky_day_sunset.gdshader",
-		{"cloud_amount": 0.6, "sunset_amount": 0.85}
+		{"sky_resolution": 48.0, "color_levels": 8.0, "dither_strength": 0.0}
 	)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_strength = 0.7
+	# Линейный тонмаппинг: постеризованные банда не перекрашиваются градиентом.
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var world_env := WorldEnvironment.new()
 	world_env.name = "SkyAndTone"
 	world_env.environment = env
 	add_child(world_env)
 
+	# Солнце освещает землю и фолиаж (краска и пыль — unshaded, со своим
+	# sun_direction).
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.shadow_enabled = true
@@ -135,8 +167,8 @@ func _build_environment() -> void:
 
 func _build_ground() -> void:
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.23, 0.3, 0.2)
-	mat.roughness = 0.95
+	mat.albedo_color = Color(0.24, 0.21, 0.16)
+	mat.roughness = 1.0
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
@@ -147,26 +179,34 @@ func _build_ground() -> void:
 
 
 func _build_paint_demo() -> void:
+	# Раллийная краска: Gouraud-свет на вершине, постеризованные блики,
+	# пиксельные флейки. sun_direction — то же, что у солнца этапа.
 	var holder := Node3D.new()
-	holder.name = "PaintCandy"
+	holder.name = "PaintRally"
 	holder.position = Vector3(-5.0, 1.35, 0.0)
 	add_child(holder)
 
 	var body := MeshInstance3D.new()
-	body.name = "CandySphere"
+	body.name = "PaintSphere"
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.1
 	sphere.height = 2.2
 	body.mesh = sphere
 	body.material_override = _shader_material(
-		SHADERS + "car_paint_candy.gdshader",
-		{"paint_tint": Color(0.9, 0.14, 0.2), "flake_strength": 0.55, "rim_strength": 0.5}
+		SHADERS + "car_paint_rally.gdshader",
+		{
+			"sun_direction": SUN_DIR,
+			"paint_tint": Color(0.85, 0.14, 0.18, 1.0),
+			"flake_strength": 0.6,
+			"rim_strength": 0.7,
+			"color_levels": 6.0,
+		}
 	)
 	holder.add_child(body)
 
-	# Диск рядом: та же эмаль в холодном цвете — видно, как живёт френель.
+	# Тор рядом: та же краска в холодном цвете — видно, как живёт кант.
 	var disc := MeshInstance3D.new()
-	disc.name = "CandyDisc"
+	disc.name = "PaintTorus"
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.42
 	torus.outer_radius = 0.72
@@ -174,39 +214,57 @@ func _build_paint_demo() -> void:
 	disc.position = Vector3(2.2, -0.35, 0.6)
 	disc.rotation_degrees = Vector3(-24.0, 30.0, 0.0)
 	disc.material_override = _shader_material(
-		SHADERS + "car_paint_candy.gdshader",
-		{"paint_tint": Color(0.16, 0.5, 0.95), "flip_strength": 0.45, "rim_strength": 0.6}
+		SHADERS + "car_paint_rally.gdshader",
+		{
+			"sun_direction": SUN_DIR,
+			"paint_tint": Color(0.14, 0.5, 0.22, 1.0),
+			"flake_scale": 60.0,
+			"flake_color": Color(0.9, 1.0, 0.7, 1.0),
+			"rim_strength": 0.6,
+		}
 	)
 	holder.add_child(disc)
 
 
 func _build_foliage_demo() -> void:
+	# Жёсткие травинки с дизерным краем, vertex snap на виртуальную сетку
+	# и ступенчатая подсветка насквозь (translucency).
 	var holder := Node3D.new()
 	holder.name = "FoliageWind"
 	holder.position = Vector3(-2.2, 0.0, 0.0)
 	add_child(holder)
 
 	var blade_tex := _make_blade_texture()
+	# Один материал на все травинки: ветер — TIME и позиция, инстансных
+	# uniform'ов не нужно.
+	var blade_mat := _shader_material(
+		SHADERS + "foliage_wind.gdshader",
+		{
+			"albedo_texture": blade_tex,
+			"alpha_cutoff": 0.4,
+			"wind_strength": 0.16,
+			"wind_speed": 1.6,
+			"translucency": 0.85,
+			"sun_direction": SUN_DIR,
+			"vertex_snap": 0.8,
+			"resolution_y": 270.0,
+			"color_levels": 6.0,
+		}
+	)
 	for i in range(7):
 		var blade := MeshInstance3D.new()
 		blade.name = "Blade_%d" % i
 		blade.mesh = _make_unit_quad(0.55, 1.25)
 		blade.position = Vector3(-1.1 + i * 0.36, 0.0, randf_range(-0.35, 0.35))
 		blade.rotation_degrees = Vector3(0.0, randf_range(-40.0, 40.0), 0.0)
-		blade.material_override = _shader_material(
-			SHADERS + "foliage_wind.gdshader",
-			{
-				"albedo_texture": blade_tex,
-				"alpha_cutoff": 0.4,
-				"wind_strength": 0.16,
-				"translucency": 0.85,
-				"sun_direction": SUN_DIR,
-			}
-		)
+		blade.material_override = blade_mat
 		holder.add_child(blade)
 
 
 func _build_flame_demo() -> void:
+	# Пламя выхлопа: два скрещённых языка (UV как у меша ExhaustFlameFx,
+	# v = 1 у среза трубы) плюс билборд-ядро. Пул общий, fade — instance
+	# uniform: каждый узел гаснет независимо.
 	var holder := Node3D.new()
 	holder.name = "ExhaustFlame"
 	holder.position = Vector3(0.4, 1.15, 0.0)
@@ -219,26 +277,33 @@ func _build_flame_demo() -> void:
 	box.size = Vector3(0.34, 0.34, 1.1)
 	pipe.mesh = box
 	var pipe_mat := StandardMaterial3D.new()
-	pipe_mat.albedo_color = Color(0.16, 0.16, 0.18)
+	pipe_mat.albedo_color = Color(0.16, 0.16, 0.18, 1.0)
 	pipe_mat.metallic = 0.8
 	pipe_mat.roughness = 0.45
 	pipe.material_override = pipe_mat
 	pipe.position = Vector3(0.0, 0.0, 0.45)
 	holder.add_child(pipe)
 
-	# Язык пламени: два скрещённых квада с UV как у меша ExhaustFlameFx
-	# (v = 1 у среза, v = 0 на кончике).
 	var jet_mat := _shader_material(
 		SHADERS + "exhaust_flame.gdshader",
-		{"shape": 0, "heat": 1.6, "billboard": false}
+		{
+			"shape": 0,
+			"heat": 1.6,
+			"billboard": false,
+			"noise_scale": 5.5,
+			"flame_cells": 16.0,
+			"fire_levels": 5.0,
+			"color_levels": 6.0,
+			"alpha_levels": 3.0,
+		}
 	)
-	_flame_mats.append(jet_mat)
 	var jets := MeshInstance3D.new()
 	jets.name = "Jets"
 	jets.mesh = _make_jet_mesh()
 	jets.material_override = jet_mat
 	jets.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(jets)
+	_flame_instances.append(jets)
 
 	# Ядро у среза: билборд со своим материалом (billboard + shape = 1).
 	var core_mat := _shader_material(
@@ -252,17 +317,21 @@ func _build_flame_demo() -> void:
 	core.material_override = core_mat
 	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(core)
-	_flame_cores.append(core)
+	_flame_instances.append(core)
 
 
-func _build_smoke_demo() -> void:
+func _build_spray_demo() -> void:
+	# Гравийная россыпь из-под колеса: CPUParticles + квад с шейдером.
+	# Шейдер сам рвёт край шумом по UV и постеризует цвет — текстура нужна
+	# только как мягкая «пылинка», alpha ramp гасит клуб по жизни.
 	var puff_mat := _shader_material(
-		SHADERS + "soft_smoke.gdshader",
+		SHADERS + "gravel_spray.gdshader",
 		{
 			"albedo_texture": _make_puff_texture(),
-			"soft_fade": 1.4,
-			"erosion": 0.5,
-			"sun_direction": SUN_DIR,
+			"billboard": true,
+			"alpha_gain": 1.1,
+			"edge_cells": 16.0,
+			"color_levels": 5.0,
 		}
 	)
 	var quad := QuadMesh.new()
@@ -270,50 +339,34 @@ func _build_smoke_demo() -> void:
 	quad.material = puff_mat
 
 	var particles := CPUParticles3D.new()
-	particles.name = "SoftSmoke"
-	particles.position = Vector3(3.2, 0.25, 0.0)
-	particles.amount = 22
-	particles.lifetime = 1.8
-	particles.preprocess = 1.8
+	particles.name = "GravelSpray"
+	# Бьёт из точки контакла колеса с гравием: назад и вверх, потом падает.
+	particles.position = Vector3(2.6, 0.18, 0.0)
+	particles.amount = 48
+	particles.lifetime = 1.4
+	particles.preprocess = 1.5
 	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	particles.emission_sphere_radius = 0.3
-	particles.direction = Vector3.UP
-	particles.spread = 24.0
-	particles.gravity = Vector3(0.0, 0.32, 0.0)
-	particles.initial_velocity_min = 0.35
-	particles.initial_velocity_max = 0.8
+	particles.emission_sphere_radius = 0.25
+	particles.direction = Vector3(-0.7, 0.6, 0.0)
+	particles.spread = 30.0
+	particles.gravity = Vector3(0.0, -1.4, 0.0)
+	particles.initial_velocity_min = 1.2
+	particles.initial_velocity_max = 2.8
+	particles.scale_amount_min = 0.5
+	particles.scale_amount_max = 1.4
 	particles.mesh = quad
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
 	ramp.colors = PackedColorArray(
-		[Color(1.0, 1.0, 1.0, 0.7), Color(1.0, 1.0, 1.0, 0.4), Color(1.0, 1.0, 1.0, 0.0)]
+		[Color(1.0, 1.0, 1.0, 0.85), Color(1.0, 1.0, 1.0, 0.45), Color(1.0, 1.0, 1.0, 0.0)]
 	)
 	particles.color_ramp = ramp
 	add_child(particles)
 
 
-func _build_shafts_demo() -> void:
-	var holder := Node3D.new()
-	holder.name = "LightShafts"
-	holder.position = Vector3(5.4, 0.0, -0.4)
-	holder.rotation_degrees = Vector3(0.0, -18.0, -14.0)
-	add_child(holder)
-
-	for i in range(3):
-		var shaft := MeshInstance3D.new()
-		shaft.name = "Shaft_%d" % i
-		# UV: v = 0 у источника (низ), v = 1 у дальнего конца (верх).
-		shaft.mesh = _make_unit_quad(1.5 + i * 0.5, 6.5)
-		shaft.position = Vector3(-1.2 + i * 1.2, 3.2, -0.3 * i)
-		shaft.material_override = _shader_material(
-			SHADERS + "light_shafts.gdshader",
-			{"intensity": 0.85, "noise_scale": 1.4, "pulse": 0.3}
-		)
-		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(shaft)
-
-
 func _build_ring_demo() -> void:
+	# Три гранёных кольца (многоугольник, а не круг) бегут по очереди:
+	# у каждого свой материал — progress живёт в uniform'е материала.
 	var spots := [Vector3(-1.0, 0.35, 2.2), Vector3(2.6, 0.35, 1.8), Vector3(0.5, 0.35, -2.4)]
 	for i in range(spots.size()):
 		var ring := MeshInstance3D.new()
@@ -322,7 +375,14 @@ func _build_ring_demo() -> void:
 		ring.position = spots[i]
 		var mat := _shader_material(
 			SHADERS + "impact_ring.gdshader",
-			{"intensity": 1.7, "spikes": 0.55, "billboard": true}
+			{
+				"intensity": 1.7,
+				"spikes": 0.55,
+				"segments": 8.0,
+				"billboard": true,
+				"color_levels": 5.0,
+				"alpha_levels": 4.0,
+			}
 		)
 		ring.material_override = mat
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -335,14 +395,63 @@ func _build_screen_overlay() -> void:
 	layer.name = "ShaderOverlay"
 	add_child(layer)
 
-	# Порядок слоёв: жара → ретро-фильтр (в игре) → штрихи → вспышка удара.
-	_heat_mat = _shader_material(SHADERS + "heat_shimmer.gdshader", {"strength": 0.4})
-	layer.add_child(_make_overlay_rect(_heat_mat))
+	# Порядок слоёв: дождь → грязь → ретро-фильтр (speed_fx, как в игре) →
+	# штрихи → вспышка. Первый узел в дереве рисуется первым (снизу).
+	_rain_mat = _shader_material(
+		SHADERS + "rain_drops.gdshader",
+		{
+			"resolution_y": 270.0,
+			"drop_scale": 14.0,
+			"refraction": 0.016,
+			"fall_speed": 1.2,
+			"color_levels": 8.0,
+		}
+	)
+	layer.add_child(_make_overlay_rect(_rain_mat))
 
-	_streaks_mat = _shader_material(SHADERS + "speed_streaks.gdshader", {"speed": 0.0})
+	_mud_mat = _shader_material(
+		SHADERS + "mud_splat.gdshader",
+		{"resolution_y": 270.0, "splat_scale": 10.0, "color_levels": 4.0}
+	)
+	layer.add_child(_make_overlay_rect(_mud_mat))
+
+	# Тот же speed_fx, что висит на SpeedShaderRect в игре: показывает,
+	# как нижние слои выглядят под общим ретро-фильтром.
+	_fx_mat = _shader_material(
+		SHADERS + "speed_fx.gdshader",
+		{
+			"retro_strength": 1.0,
+			"resolution_y": 270.0,
+			"color_levels": 31.0,
+			"dither_strength": 1.0,
+			"camera_mode": 0,
+			"blur_gain": 1.5,
+			"speed_stretch": 0.06,
+		}
+	)
+	layer.add_child(_make_overlay_rect(_fx_mat))
+
+	_streaks_mat = _shader_material(
+		SHADERS + "speed_streaks.gdshader",
+		{
+			"resolution_y": 270.0,
+			"density": 30.0,
+			"length_scale": 0.8,
+			"color_levels": 6.0,
+			"alpha_levels": 3.0,
+		}
+	)
 	layer.add_child(_make_overlay_rect(_streaks_mat))
 
-	_flash_mat = _shader_material(SHADERS + "hit_flash.gdshader", {"flash": 0.0})
+	_flash_mat = _shader_material(
+		SHADERS + "hit_flash.gdshader",
+		{
+			"resolution_y": 270.0,
+			"color_levels": 5.0,
+			"vignette_levels": 4.0,
+			"alpha_levels": 4.0,
+		}
+	)
 	layer.add_child(_make_overlay_rect(_flash_mat))
 
 
@@ -447,6 +556,7 @@ func _make_blade_texture() -> Texture2D:
 
 
 ## Мягкое пятно дыма: радиальная альфа с неровным краем (как у RallyDustFx).
+## Края всё равно рвёт шейдер (gravel_spray) — текстура лишь даёт силуэт.
 func _make_puff_texture() -> Texture2D:
 	var size := 64
 	var img := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)

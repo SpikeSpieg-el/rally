@@ -61,6 +61,48 @@ class MaterialPropertyTest(unittest.TestCase):
         self.assertEqual(CHECK.check_material_props(), [])
 
 
+class ShowcaseUniformTest(unittest.TestCase):
+    """Витрина задаёт uniform'ы шейдеров по имени.
+
+    Godot молча игнорирует несуществующий uniform: эффект остаётся на
+    дефолтах, и сцену «ломает» без единой строки в консоли. Опечатка в
+    словаре _shader_material или set_shader_parameter должна всплыть.
+    """
+
+    def test_showcase_params_match_shaders(self):
+        self.assertEqual(CHECK.check_showcase_uniforms(), [])
+
+    def test_typo_parameter_is_reported(self):
+        import tempfile
+
+        original_code = CHECK.SHOWCASE_CODE
+        original_dir = CHECK.SHADERS_DIR
+        with tempfile.TemporaryDirectory() as folder:
+            shaders = Path(folder) / "shaders"
+            shaders.mkdir()
+            (shaders / "demo.gdshader").write_text(
+                "shader_type canvas_item;\nuniform float speed = 0.0;\n",
+                encoding="utf-8",
+            )
+            code = Path(folder) / "showcase.gd"
+            code.write_text(
+                'const SHADERS := "res://shaders/"\n'
+                'var _mat = _shader_material(SHADERS + "demo.gdshader", {"sped": 1.0})\n'
+                'func _process():\n\t_mat.set_shader_parameter("flash", 1.0)\n',
+                encoding="utf-8",
+            )
+            CHECK.SHOWCASE_CODE = str(code)
+            CHECK.SHADERS_DIR = str(shaders)
+            try:
+                errors = CHECK.check_showcase_uniforms()
+            finally:
+                CHECK.SHOWCASE_CODE = original_code
+                CHECK.SHADERS_DIR = original_dir
+        self.assertEqual(len(errors), 2)
+        self.assertIn("sped", errors[0])
+        self.assertIn("flash", errors[1])
+
+
 class ShadowedNameTest(unittest.TestCase):
     """Имена параметров не должны затенять члены базовых классов."""
 

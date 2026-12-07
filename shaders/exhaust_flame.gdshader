@@ -2,13 +2,16 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, specular_disabled;
 
 #include "res://shaders/noise_common.gdshaderinc"
+#include "res://shaders/ps1_common.gdshaderinc"
 
-// Процедурное пламя выхлопа: язык огня из ползущего шума + горячее ядро.
-// «Антилаг», выстрелы на переключении и отсечке — пламя живёт без текстур.
+// Пламя выхлопа в духе PS1: шум идёт по «пикселям» UV — языки рвутся
+// крупными кусками, температура рвётся на ступени (белое ядро → рыжее →
+// тёмный край), готовый цвет постеризуется. Огонь читается и без текстур,
+// и без экранного фильтра — самодостаточно «старый».
 // UV: v = 1 у среза трубы, v = 0 на кончике (как у меша ExhaustFlameFx).
 // shape: 0 — язык (два скрещённых прямоугольника), 1 — ядро-билборд.
-// fade — инстансная (instance uniform): каждое пламя гаснет независимо,
-// общий материал на весь пул — один draw call на все языки.
+// fade — instance uniform: каждое пламя гаснет независимо, общий материал
+// на весь пул — один draw call на все языки.
 // Цена: 2 коротких шума на пиксель, 0 выборок текстур.
 
 uniform int shape : hint_range(0, 1) = 0;
@@ -20,6 +23,13 @@ uniform float flicker : hint_range(0.0, 1.0) = 0.5;
 uniform float noise_scale : hint_range(1.0, 12.0) = 5.0;
 // Включайте только для ядра-билборда (shape = 1); языки идут вдоль трубы.
 uniform bool billboard = false;
+// Во сколько «пикселей» дробить UV: меньше — крупнее и рванее язык.
+uniform float flame_cells : hint_range(4.0, 48.0) = 18.0;
+// Ступени температуры: сколько цветовых колец у огня.
+uniform float fire_levels : hint_range(2.0, 8.0) = 5.0;
+uniform float color_levels : hint_range(2.0, 16.0) = 6.0;
+// 0 — гладкая альфа; 3 — «пиксельные» кольца яркости по краю.
+uniform float alpha_levels : hint_range(0.0, 8.0) = 3.0;
 
 void vertex() {
 	if (billboard) {
@@ -36,30 +46,46 @@ void vertex() {
 }
 
 void fragment() {
+	vec2 px = floor(FRAGCOORD.xy);
+	// Дробление UV: весь шум ниже читается по крупным «пикселям».
+	vec2 quv = floor(clamp(UV, vec2(0.0), vec2(0.9999)) * flame_cells + 0.5) / flame_cells;
+
 	// В Godot нельзя делать return из fragment() — ветвимся целиком.
 	if (shape == 1) {
-		// Ядро у среза трубы: мягкое светящееся пятно.
-		vec2 p = UV * 2.0 - 1.0;
+		// Ядро у среза трубы: мягкое светящееся пятно, тоже из квадов.
+		vec2 p = quv * 2.0 - 1.0;
 		float blob = exp(-dot(p, p) * 3.2);
-		ALBEDO = core_color.rgb * heat * fade * blob * 1.25;
-		ALPHA = clamp(blob * fade, 0.0, 1.0);
+		vec3 col = core_color.rgb * heat * fade * blob * 1.25;
+		float a = clamp(blob * fade, 0.0, 1.0);
+		if (alpha_levels >= 1.0) {
+			a = floor(a * alpha_levels + 0.5) / alpha_levels;
+		}
+		ALBEDO = ps1_posterize(col, color_levels, 0.0, px);
+		ALPHA = a;
 	} else {
 		// Язык пламени: срез широкий, кончик узкий и рваный от турбулентности.
-		float along = UV.y;
+		float along = quv.y;
 		float t = 1.0 - along;
-		float n = value_noise(vec2(UV.x * noise_scale, along * 3.5 + TIME * 7.5));
-		float n2 = value_noise(vec2(UV.x * noise_scale * 2.1 + 7.0, along * 5.0 + TIME * 11.0));
+		float n = value_noise(vec2(quv.x * noise_scale, along * 3.5 + TIME * 7.5));
+		float n2 = value_noise(vec2(quv.x * noise_scale * 2.1 + 7.0, along * 5.0 + TIME * 11.0));
 
 		float width = mix(0.06, 0.5, pow(max(along, 0.0), 0.7));
-		float x = abs(UV.x - 0.5) + (n - 0.5) * 0.22 * t;
-		float body = smoothstep(width, width * 0.25, x) * smoothstep(0.0, 0.25, along);
+		float x = abs(quv.x - 0.5) + (n - 0.5) * 0.22 * t;
+		// 1.0 - smoothstep, а не обратный: edge0 > edge1 в GLSL не определён.
+		float body = (1.0 - smoothstep(width * 0.25, width, x)) * smoothstep(0.0, 0.25, along);
 
-		// Температура: у основания белое ядро, к кончику — рыжее пламя.
+		// Температура рвётся на ступени — кольца цвета, как у спрайтов огня.
 		float temp = body * (0.35 + 0.65 * along) * (0.75 + 0.25 * n2);
-		float flick = 1.0 - flicker * 0.35 * (0.5 + 0.5 * sin(TIME * 43.0 + UV.x * 9.0));
+		temp = floor(clamp(temp, 0.0, 1.0) * fire_levels + 0.5) / fire_levels;
+		float flick = 1.0 - flicker * 0.35 * (0.5 + 0.5 * sin(TIME * 43.0 + quv.x * 9.0));
 
 		vec3 color = mix(flame_color.rgb, core_color.rgb, smoothstep(0.45, 0.95, temp));
-		ALBEDO = color * heat * flick * fade;
-		ALPHA = clamp(body * (0.55 + 0.45 * along) * fade * flick, 0.0, 1.0);
+		float a = clamp(body * (0.55 + 0.45 * along) * fade * flick, 0.0, 1.0);
+		if (alpha_levels >= 1.0) {
+			a = floor(a * alpha_levels + 0.5) / alpha_levels;
+		}
+		// Дизер не ставим — его делает экранный ретро-фильтр (см. README).
+		ALBEDO = ps1_posterize(color * heat * flick * fade, color_levels, 0.0, px);
+		ALPHA = a;
 	}
 }
