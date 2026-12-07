@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_library.tscn" id="charm_lib"]
 [ext_resource type="Script" uid="uid://dsqmoyes6p3wi" path="res://scripts/ui/rally_cockpit_radio.gd" id="11_lkhb3"]
 [ext_resource type="PackedScene" uid="uid://bmcd7ia5sn87s" path="res://scenes/effects/windshield_wipers.tscn" id="wipers"]
+[ext_resource type="PackedScene" path="res://scenes/characters/rinslet_passenger.tscn" id="rinslet_passenger"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_37cw1"]
 friction = 0.15
@@ -1575,6 +1576,8 @@ mesh = SubResource("BoxMesh_4buis")
 [node name="HarnessR" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=449074232]
 transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, -0.1, 0.42, -0.21)
 mesh = SubResource("BoxMesh_4buis")
+
+[node name="CoDriverRinslet" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" instance=ExtResource("rinslet_passenger")]
 
 [node name="WindshieldWipers" parent="Volkswagen Golf R32 Mk4" unique_id=453340048 instance=ExtResource("wipers")]
 transform = Transform3D(0.8183639, 0, 0, 0, 0.5009483, 0.58375233, 0, -0.58375233, 0.5009483, -0.22302625, 0.933243, 0.8758716)
