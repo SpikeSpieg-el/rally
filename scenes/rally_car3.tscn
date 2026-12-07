@@ -19,6 +19,7 @@
 [ext_resource type="PackedScene" path="res://scenes/charms/charm_library.tscn" id="charm_lib"]
 [ext_resource type="Script" uid="uid://dsqmoyes6p3wi" path="res://scripts/ui/rally_cockpit_radio.gd" id="18_vkq1l"]
 [ext_resource type="PackedScene" uid="uid://bmcd7ia5sn87s" path="res://scenes/effects/windshield_wipers.tscn" id="19_nwyu6"]
+[ext_resource type="PackedScene" path="res://scenes/characters/rinslet_passenger.tscn" id="rinslet_passenger"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_37cw1"]
 friction = 0.15
@@ -1414,6 +1415,8 @@ mesh = SubResource("BoxMesh_4buis")
 [node name="HarnessR" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=449074232]
 transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, -0.1, 0.42, -0.21)
 mesh = SubResource("BoxMesh_4buis")
+
+[node name="CoDriverRinslet" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" instance=ExtResource("rinslet_passenger")]
 
 [node name="WindshieldWipers" parent="Subaru Impreza Coupe WRX Type R STi2" unique_id=453340048 instance=ExtResource("19_nwyu6")]
 transform = Transform3D(0.77220076, 0, 0, 0, 0.43128, 0.50256824, 0, -0.5382114, 0.46186724, -0.22582789, 0.8101778, 0.78513575)

@@ -22,6 +22,7 @@
 [ext_resource type="Texture2D" uid="uid://ch66w628acnj1" path="res://textures/иташа2.jpg" id="livery_0"]
 [ext_resource type="Texture2D" uid="uid://hea8yeji0bse" path="res://textures/иташа.jpg" id="livery_1"]
 [ext_resource type="Texture2D" uid="uid://byw7se1senceh" path="res://textures/иташа3.jpg" id="livery_2"]
+[ext_resource type="PackedScene" path="res://scenes/characters/rinslet_passenger.tscn" id="rinslet_passenger"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_37cw1"]
 friction = 0.15
@@ -1517,6 +1518,8 @@ mesh = SubResource("BoxMesh_harness")
 [node name="HarnessR" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1654173906]
 transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, -0.1, 0.42, -0.21)
 mesh = SubResource("BoxMesh_harness")
+
+[node name="CoDriverRinslet" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" instance=ExtResource("rinslet_passenger")]
 
 [node name="WindshieldWipers" parent="low poly lance evo" unique_id=453340048 instance=ExtResource("13_4mbpt")]
 transform = Transform3D(1, 0, 0, 0, 0.5669699, 0.82373846, 0, -0.82373846, 0.5669699, -0.2802538, 2.2930186, 2.2025576)
