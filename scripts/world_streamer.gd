@@ -672,7 +672,7 @@ func _run_decor(job: Dictionary) -> void:
 		# Оформление спецучастка едет тем же чанком, что и лес: ленты,
 		# зрители и ЛЭП появляются и уезжают вместе с геометрией вокруг.
 		if stage.has_method("_spawn_stage_dressing"):
-			stage._spawn_stage_dressing(float(id) * ROAD_LENGTH, float(id + 1) * ROAD_LENGTH, root)
+			await stage._spawn_stage_dressing(float(id) * ROAD_LENGTH, float(id + 1) * ROAD_LENGTH, root, _clock)
 		if _stopping or not is_instance_valid(root):
 			return
 		if stage.has_method("apply_chunk_graphics"):
