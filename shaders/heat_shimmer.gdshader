@@ -24,18 +24,18 @@ uniform float max_offset : hint_range(0.0005, 0.01) = 0.0035;
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	float band = smoothstep(band_height, 0.0, abs(uv.y - band_center));
+	// В Godot нельзя делать return из fragment() — ветвимся целиком.
 	if (strength <= 0.001 || band <= 0.001) {
 		COLOR = texture(screen_texture, uv);
-		return;
+	} else {
+		// Две волны шума с разной скоростью: рябь не повторяется и не «тактит».
+		float t = TIME * speed;
+		vec2 p = uv * vec2(scale * 8.0, scale * 3.0);
+		float n1 = value_noise(vec2(p.x, p.y * 2.0 - t * 2.2));
+		float n2 = value_noise(vec2(p.x * 1.7 + 13.0, p.y * 2.6 - t * 3.1));
+
+		// Смещение почти вертикальное: горячий воздух дрожит вверх, а не боком.
+		vec2 offset = vec2(n1 - 0.5, (n2 - 0.5) * 1.6) * max_offset * strength * band;
+		COLOR = texture(screen_texture, uv + offset);
 	}
-
-	// Две волны шума с разной скоростью: рябь не повторяется и не «тактит».
-	float t = TIME * speed;
-	vec2 p = uv * vec2(scale * 8.0, scale * 3.0);
-	float n1 = value_noise(vec2(p.x, p.y * 2.0 - t * 2.2));
-	float n2 = value_noise(vec2(p.x * 1.7 + 13.0, p.y * 2.6 - t * 3.1));
-
-	// Смещение почти вертикальное: горячий воздух дрожит вверх, а не боком.
-	vec2 offset = vec2(n1 - 0.5, (n2 - 0.5) * 1.6) * max_offset * strength * band;
-	COLOR = texture(screen_texture, uv + offset);
 }

@@ -1,5 +1,7 @@
 shader_type spatial;
-render_mode cull_disabled, alpha_scissor, diffuse_burley, specular_schlick_ggx;
+// alpha_scissor — невалидный render_mode в Godot 4: вырезание по альфе
+// включается самим заданием ALPHA_SCISSOR_THRESHOLD в fragment().
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // Ветер для травы, листвы, флагов и баннеров: качаются ТОЛЬКО вершины,
 // поэтому миллионы стеблей почти ничего не стоят. Подсветка «навылет»

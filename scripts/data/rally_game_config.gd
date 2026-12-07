@@ -59,9 +59,9 @@ func default_vehicle_id() -> String:
 func vehicle_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for resource in vehicles:
-		var vehicle := resource as RallyVehicle
-		if vehicle != null and not vehicle.id.is_empty():
-			ids.append(vehicle.id)
+		var entry := resource as RallyVehicle
+		if entry != null and not entry.id.is_empty():
+			ids.append(entry.id)
 	return ids
 
 

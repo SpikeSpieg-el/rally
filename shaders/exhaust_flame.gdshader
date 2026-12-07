@@ -36,30 +36,30 @@ void vertex() {
 }
 
 void fragment() {
+	// В Godot нельзя делать return из fragment() — ветвимся целиком.
 	if (shape == 1) {
 		// Ядро у среза трубы: мягкое светящееся пятно.
 		vec2 p = UV * 2.0 - 1.0;
 		float blob = exp(-dot(p, p) * 3.2);
 		ALBEDO = core_color.rgb * heat * fade * blob * 1.25;
 		ALPHA = clamp(blob * fade, 0.0, 1.0);
-		return;
+	} else {
+		// Язык пламени: срез широкий, кончик узкий и рваный от турбулентности.
+		float along = UV.y;
+		float t = 1.0 - along;
+		float n = value_noise(vec2(UV.x * noise_scale, along * 3.5 + TIME * 7.5));
+		float n2 = value_noise(vec2(UV.x * noise_scale * 2.1 + 7.0, along * 5.0 + TIME * 11.0));
+
+		float width = mix(0.06, 0.5, pow(max(along, 0.0), 0.7));
+		float x = abs(UV.x - 0.5) + (n - 0.5) * 0.22 * t;
+		float body = smoothstep(width, width * 0.25, x) * smoothstep(0.0, 0.25, along);
+
+		// Температура: у основания белое ядро, к кончику — рыжее пламя.
+		float temp = body * (0.35 + 0.65 * along) * (0.75 + 0.25 * n2);
+		float flick = 1.0 - flicker * 0.35 * (0.5 + 0.5 * sin(TIME * 43.0 + UV.x * 9.0));
+
+		vec3 color = mix(flame_color.rgb, core_color.rgb, smoothstep(0.45, 0.95, temp));
+		ALBEDO = color * heat * flick * fade;
+		ALPHA = clamp(body * (0.55 + 0.45 * along) * fade * flick, 0.0, 1.0);
 	}
-
-	// Язык пламени: срез широкий, кончик узкий и рваный от турбулентности.
-	float along = UV.y;
-	float t = 1.0 - along;
-	float n = value_noise(vec2(UV.x * noise_scale, along * 3.5 + TIME * 7.5));
-	float n2 = value_noise(vec2(UV.x * noise_scale * 2.1 + 7.0, along * 5.0 + TIME * 11.0));
-
-	float width = mix(0.06, 0.5, pow(max(along, 0.0), 0.7));
-	float x = abs(UV.x - 0.5) + (n - 0.5) * 0.22 * t;
-	float body = smoothstep(width, width * 0.25, x) * smoothstep(0.0, 0.25, along);
-
-	// Температура: у основания белое ядро, к кончику — рыжее пламя.
-	float temp = body * (0.35 + 0.65 * along) * (0.75 + 0.25 * n2);
-	float flick = 1.0 - flicker * 0.35 * (0.5 + 0.5 * sin(TIME * 43.0 + UV.x * 9.0));
-
-	vec3 color = mix(flame_color.rgb, core_color.rgb, smoothstep(0.45, 0.95, temp));
-	ALBEDO = color * heat * flick * fade;
-	ALPHA = clamp(body * (0.55 + 0.45 * along) * fade * flick, 0.0, 1.0);
 }

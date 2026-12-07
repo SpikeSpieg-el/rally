@@ -8,6 +8,10 @@
 ## Скрипт собирает демонстрирующую геометрию кодом: так всё видно сразу и не
 ## нужно искать по инспектору, какой материал на каком меше. Для игры шейдеры
 ## вешаются на обычные материалы — см. shaders/README_RU.md.
+##
+## @tool: мир строится в _ready, поэтому без него вьюпорт редактора показывает
+## пустую сцену. С @tool витрина собирается и живёт прямо в редакторе.
+@tool
 class_name ShaderShowcase
 extends Node3D
 
@@ -114,11 +118,12 @@ func _build_environment() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.position = SUN_DIR * 20.0
-	sun.look_at(Vector3.ZERO)
 	sun.shadow_enabled = true
 	sun.light_energy = 1.15
+	# look_at требует узел внутри дерева — сначала add_child, потом поворот.
 	add_child(sun)
+	sun.position = SUN_DIR * 20.0
+	sun.look_at(Vector3.ZERO)
 
 	_camera = Camera3D.new()
 	_camera.name = "Camera"

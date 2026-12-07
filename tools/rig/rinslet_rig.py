@@ -154,8 +154,15 @@ def skin_weights(points: np.ndarray, return_arm: bool = False):
     # бедра (|x|≈0.09, z≈0.03), чтобы ткань паха не тянулась к коленям.
     below = 1.0 - smoothstep(0.800, 0.960, y)          # 1 — чистая нога
     radial = np.sqrt((ax - 0.090) ** 2 + (points[:, 2] - 0.030) ** 2)
-    near_leg = 1.0 - smoothstep(0.075, 0.130, radial)
-    blend = torso * smoothstep(1.000, 0.880, y)        # зона таза
+    # Узкий цилиндр вдоль бедра ловит саму ногу и ткань вплотную к ней.
+    # Широкий (0.13) захватывал и боковые полотна юбки: при посадке они
+    # крутились вместе с бедром и выворачивались жёсткими «лоскутами».
+    near_leg = 1.0 - smoothstep(0.030, 0.070, radial)
+    # «Фартук» между ног (центр, зона паха) при посадке должен ехать с
+    # бёдрами, иначе остаётся плоской простынкой между коленями.
+    apron_band = smoothstep(0.860, 0.910, y) * (1.0 - smoothstep(0.940, 1.000, y))
+    apron = smoothstep(0.150, 0.050, ax) * apron_band
+    near_leg = np.maximum(near_leg, apron * 0.85)
     leg_share = below + (1.0 - below) * near_leg
     thigh = torso * smoothstep(1.000, 0.880, y) * leg_share
     # Юбка над бёдрами: 45 % таза и по 22.5 % каждому бедру, иначе при
@@ -477,8 +484,13 @@ class Writer:
             "type": kind,
         }
         if minmax:
-            acc["min"] = [float(v) for v in arr.min(axis=0)]
-            acc["max"] = [float(v) for v in arr.max(axis=0)]
+            # Для SCALAR (одномерный массив) min/max — по всему массиву;
+            # для VECn — по компонентам. min/max обязательны только для
+            # input-аксессоров анимации, но пишем везде, где просят.
+            lo = arr.min(axis=0) if arr.ndim > 1 else arr.min()
+            hi = arr.max(axis=0) if arr.ndim > 1 else arr.max()
+            acc["min"] = [float(v) for v in np.atleast_1d(lo)]
+            acc["max"] = [float(v) for v in np.atleast_1d(hi)]
         self.accessors.append(acc)
         return len(self.accessors) - 1
 
@@ -521,8 +533,12 @@ def build_idle_animation(writer: "Writer", mats, rest_mats, node_index) -> dict:
         rot_data = np.array(rots, dtype=np.float64)
         rot_data /= np.linalg.norm(rot_data, axis=1, keepdims=True)
         samplers.append({
-            "input": writer.accessor(times, "SCALAR", 5126),
-            "output": writer.accessor(rot_data, "VEC4", 5126),
+            # interpolation явно: спецификация подразумевает LINEAR, но
+            # строгие импортёры (Godot в их числе) предпочитают явный ключ.
+            # min/max для input обязателен спецификацией glTF 2.0.
+            "input": writer.accessor(times, "SCALAR", 5126, minmax=True),
+            "output": writer.accessor(rot_data, "VEC4", 5126, minmax=True),
+            "interpolation": "LINEAR",
         })
         channels.append({"sampler": len(samplers) - 1,
                          "target": {"node": node_index[name], "path": "rotation"}})
@@ -690,6 +706,54 @@ def materials_json() -> list[dict]:
         mats.append({"name": f"rinslet_body_{i}", "pbrMetallicRoughness": pbr,
                      "doubleSided": True})
     return mats
+
+
+def export_seated_data() -> tuple[Path, Path]:
+    """Статичная копия посаженной модели для фолбэка в игре.
+
+    Пишет `rinslet_seated_mesh.json` (размеры, поверхности, текстуры) и
+    `rinslet_seated_mesh.bin` (позиции/нормали/uv float32 + индексы uint32).
+    Данные совпадают с POSITION/NORMAL/TEXCOORD_0/индексами glb: вершины уже
+    запечены в позу посадки, поэтому статичный меш выглядит так же, как
+    импортированная модель в покое. В игре `scripts/rinslet_passenger.gd`
+    строит из них ArrayMesh, если импорт glb недоступен.
+    """
+    positions, normals, uvs, indices, material_ids = load_mesh()
+    joints, weights = prune_weights(skin_weights(positions))
+    out, out_nrm = bake(positions, normals, joints, weights,
+                        posed_matrices(), rest_matrices())
+    n = int(out.shape[0])
+
+    blob = bytearray()
+    blob += np.ascontiguousarray(out, dtype="<f4").tobytes()
+    blob += np.ascontiguousarray(out_nrm, dtype="<f4").tobytes()
+    blob += np.ascontiguousarray(uvs, dtype="<f4").tobytes()
+    surfaces = []
+    for tri, material in zip(indices, material_ids):
+        tri32 = np.ascontiguousarray(np.asarray(tri).reshape(-1).astype("<u4"))
+        start = len(blob)
+        blob += tri32.tobytes()
+        tex = TEXTURES[int(material)] if int(material) < len(TEXTURES) else ""
+        surfaces.append({
+            "index_count": int(tri32.size),
+            "byte_offset": start,
+            "texture": tex.split("/")[-1],
+        })
+    meta = {
+        "comment": "Сгенерировано tools/rig/rinslet_rig.py. Не править вручную.",
+        "vertex_count": n,
+        "bin": "rinslet_seated_mesh.bin",
+        "positions": {"offset": 0, "size": n * 12},
+        "normals": {"offset": n * 12, "size": n * 12},
+        "uvs": {"offset": n * 24, "size": n * 8},
+        "surfaces": surfaces,
+    }
+    json_path = SRC_DIR / "rinslet_seated_mesh.json"
+    bin_path = SRC_DIR / "rinslet_seated_mesh.bin"
+    json_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n",
+                         encoding="utf-8")
+    bin_path.write_bytes(bytes(blob))
+    return json_path, bin_path
 
 
 # ---------------------------------------------------------------------------
@@ -892,6 +956,10 @@ def main() -> None:
     path = export_glb(OUT_GLB)
     print(f"{path.relative_to(ROOT)}: {path.stat().st_size / 1024:.1f} KiB, "
           f"{len(BONE_NAMES)} костей")
+    json_path, bin_path = export_seated_data()
+    print(f"{json_path.relative_to(ROOT)} + {bin_path.name}: "
+          f"{(json_path.stat().st_size + bin_path.stat().st_size) / 1024:.1f} KiB, "
+          f"статичный фолбэк")
     if "--preview" in args:
         for view, pose in (("side", "seated"), ("3q", "seated"), ("front", "seated"),
                            ("side", "apose"), ("front", "apose")):
