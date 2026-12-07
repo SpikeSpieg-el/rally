@@ -200,7 +200,7 @@ static func _grade_warnings(samples: Dictionary, max_grade: float) -> Array:
 	if count < 9:
 		return result
 	var last_reported: float = -100000.0
-	var stride: int = maxi(1, int(count / 600))
+	var stride: int = maxi(1, floori(float(count) / 600.0))
 	for i in range(4, count - 4, stride):
 		var span: float = dists[i + 3] - dists[i - 3]
 		if span < 1.0:
@@ -302,7 +302,6 @@ static func nearest(samples: Dictionary, world_point: Vector3) -> Dictionary:
 ## Точка на осевой линии по километражу (с линейной интерполяцией выборки).
 static func point_at_distance(samples: Dictionary, distance: float) -> Vector3:
 	var points: PackedVector3Array = samples.get("points", PackedVector3Array())
-	var dists: PackedFloat32Array = samples.get("distances", PackedFloat32Array())
 	var count: int = points.size()
 	if count == 0:
 		return Vector3.ZERO

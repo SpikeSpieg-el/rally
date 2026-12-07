@@ -163,6 +163,38 @@ class RinsletRigTest(unittest.TestCase):
             self.assertEqual(image.get("mimeType"), "image/png")
         self.assertEqual(len(self.gltf["textures"]), 3)
 
+    def test_accessors_fit_their_buffer_views(self):
+        """Reject malformed glTF accessor counts before an importer sees them."""
+        self.assertEqual(self.gltf["buffers"][0]["byteLength"], len(self.binary))
+        for index, view in enumerate(self.gltf["bufferViews"]):
+            start = view.get("byteOffset", 0)
+            self.assertGreaterEqual(start, 0, f"bufferView {index}: отрицательный offset")
+            self.assertLessEqual(
+                start + view["byteLength"], len(self.binary),
+                f"bufferView {index} выходит за границы GLB",
+            )
+
+        for index, acc in enumerate(self.gltf["accessors"]):
+            if "bufferView" not in acc:
+                continue
+            view = self.gltf["bufferViews"][acc["bufferView"]]
+            component_size = COMPONENTS[acc["componentType"]][1]
+            element_size = component_size * NCOMP[acc["type"]]
+            stride = view.get("byteStride", element_size)
+            offset = acc.get("byteOffset", 0)
+            required = offset + max(0, acc["count"] - 1) * stride + element_size
+            self.assertLessEqual(
+                required, view["byteLength"],
+                f"accessor {index} ({acc['type']}) выходит за границы bufferView",
+            )
+
+        skin = self.gltf["skins"][0]
+        ibm = self.gltf["accessors"][skin["inverseBindMatrices"]]
+        self.assertEqual(
+            ibm["count"], len(skin["joints"]),
+            "inverseBindMatrices должен содержать одну MAT4 на каждую кость",
+        )
+
     def test_skeleton_has_twenty_named_bones(self):
         skin = self.gltf["skins"][0]
         names = [self.nodes[i]["name"] for i in skin["joints"]]

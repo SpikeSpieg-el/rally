@@ -599,7 +599,11 @@ def export_glb(path: Path) -> Path:
     ibm = np.zeros((len(BONES), 4, 4))
     for i, name in enumerate(BONE_NAMES):
         ibm[i] = np.linalg.inv(mats[name]).T
-    a_ibm = writer.accessor(ibm.reshape(-1), "MAT4", 5126)
+    # A MAT4 accessor counts matrices, not scalar components. Keeping the
+    # (joint_count, 4, 4) shape is important: flattening here writes the right
+    # bytes but declares 16× too many matrices, which makes glTF importers reject
+    # the skin's inverse-bind accessor.
+    a_ibm = writer.accessor(ibm, "MAT4", 5126)
 
     nodes = []
     node_index = {name: i for i, name in enumerate(BONE_NAMES)}
