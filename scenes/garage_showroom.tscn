@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://dwrqum6ory2fe"]
 
+[ext_resource type="PackedScene" uid="uid://btrdhu6bnqjg8" path="res://girls/Rinslet Walker/ri_t.gltf" id="23_fcj05"]
 [ext_resource type="PackedScene" uid="uid://bnolykrqylfnv" path="res://low_poly_lance_evo.tscn" id="car_model"]
 [ext_resource type="PackedScene" uid="uid://cpkdunodqqj5p" path="res://scenes/props/generator.tscn" id="generator"]
 [ext_resource type="Material" uid="uid://cj3vkgjqssae" path="res://materials/garage/brick_wall.tres" id="mat_brick_wall"]
@@ -1979,5 +1980,8 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 26
 text = "—"
 horizontal_alignment = 1
+
+[node name="ri_t2" parent="." unique_id=2049241212 instance=ExtResource("23_fcj05")]
+transform = Transform3D(1.23, 0, 0, 0, 1.23, 0, 0, 0, 1.23, 2.6182802, 0, -2.4548004)
 
 [editable path="Turntable/PreviewModel"]

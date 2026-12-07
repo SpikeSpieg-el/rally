@@ -50,6 +50,10 @@ folder_colors={
 "res://scenes/charms/": "orange"
 }
 
+[filesystem]
+
+import/blender/enabled=false
+
 [input]
 
 ui_accept={
