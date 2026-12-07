@@ -68,6 +68,8 @@ func add_kind(prop: RallyProp, mesh: Mesh, visibility_end: float = 0.0, cast_sha
 		"visibility": visibility_end,
 		"shadows": cast_shadows,
 		"multimesh": null,
+		"visual": null,
+		"visual_origin": Vector3.ZERO,
 		"slots": 0,
 	})
 	return _kinds.size() - 1
@@ -104,6 +106,8 @@ func add_node(prop: RallyProp, node: Node3D, collide: bool = true) -> int:
 			"visibility": 0.0,
 			"shadows": true,
 			"multimesh": null,
+			"visual": null,
+			"visual_origin": Vector3.ZERO,
 			"slots": 0,
 		})
 		kind = _kinds.size() - 1
@@ -189,9 +193,12 @@ func restore_all() -> void:
 			if is_instance_valid(node):
 				node.visible = true
 			elif int(item["slot"]) >= 0:
-				var multimesh: MultiMesh = _kinds[item["kind"]]["multimesh"]
+				var kind: Dictionary = _kinds[item["kind"]]
+				var multimesh: MultiMesh = kind["multimesh"]
 				if multimesh != null:
-					multimesh.set_instance_transform(item["slot"], item["xform"])
+					var visual_xform: Transform3D = item["xform"]
+					visual_xform.origin -= kind["visual_origin"]
+					multimesh.set_instance_transform(item["slot"], visual_xform)
 		_broken = 0
 		if _area.is_valid():
 			for shape in range(_shape_item.size()):
@@ -228,19 +235,37 @@ func _build_multimesh(k: int) -> void:
 	var mesh: Mesh = kind["mesh"]
 	if mesh == null:
 		return
+	# MultiMesh transforms are local to its GeometryInstance3D. A streamed
+	# manager can own props hundreds of metres from the stage origin; keeping
+	# its visual at (0, 0, 0) makes visibility_range cull a nearby fence based
+	# on the wrong point. Rebase this kind around its actual geometry bounds.
+	var local_bounds := AABB()
+	var has_bounds := false
+	for item in _items:
+		if item["kind"] != k or item["broken"]:
+			continue
+		var item_bounds: AABB = (kind["bounds"] as AABB).transformed(item["xform"])
+		local_bounds = item_bounds if not has_bounds else local_bounds.merge(item_bounds)
+		has_bounds = true
+	var visual_origin: Vector3 = local_bounds.get_center() if has_bounds else Vector3.ZERO
+	kind["visual_origin"] = visual_origin
 	var transforms: Array[Transform3D] = []
 	transforms.resize(kind["slots"])
 	for item in _items:
-		if item["kind"] == k:
-			transforms[item["slot"]] = Transform3D(Basis.from_scale(Vector3.ZERO), (item["xform"] as Transform3D).origin) \
-				if item["broken"] else item["xform"]
+		if item["kind"] != k:
+			continue
+		var item_xform: Transform3D = item["xform"]
+		item_xform.origin -= visual_origin
+		transforms[item["slot"]] = Transform3D(Basis.from_scale(Vector3.ZERO), item_xform.origin) \
+			if item["broken"] else item_xform
 	var multimesh: MultiMesh = kind["multimesh"]
+	var visual: MultiMeshInstance3D = kind["visual"]
 	if multimesh == null:
 		multimesh = MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		multimesh.mesh = mesh
 		kind["multimesh"] = multimesh
-		var visual := MultiMeshInstance3D.new()
+		visual = MultiMeshInstance3D.new()
 		var prop: RallyProp = kind["prop"]
 		visual.name = (prop.group_name() if prop != null else "Breakable") + "_%d" % k
 		visual.multimesh = multimesh
@@ -250,7 +275,9 @@ func _build_multimesh(k: int) -> void:
 			visual.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if not kind["shadows"]:
 			visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		kind["visual"] = visual
 		add_child(visual)
+	visual.position = visual_origin
 	multimesh.instance_count = transforms.size()
 	for i in range(transforms.size()):
 		multimesh.set_instance_transform(i, transforms[i])
@@ -373,8 +400,9 @@ func _break(index: int, car: Node) -> void:
 	else:
 		var multimesh: MultiMesh = kind["multimesh"]
 		if multimesh != null:
+			var hidden_origin: Vector3 = (item["xform"] as Transform3D).origin - kind["visual_origin"]
 			multimesh.set_instance_transform(item["slot"],
-				Transform3D(Basis.from_scale(Vector3.ZERO), (item["xform"] as Transform3D).origin))
+				Transform3D(Basis.from_scale(Vector3.ZERO), hidden_origin))
 		debris.spawn(kind["parts"], world, mass, velocity, contact, car_body)
 	var speed := velocity.length()
 	var strength := tuning.strength(speed)

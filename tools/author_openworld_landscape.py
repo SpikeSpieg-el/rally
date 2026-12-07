@@ -134,9 +134,13 @@ bank_wall_chance = 0.0
     track_text = re.sub(r'\n\[sub_resource[^\n]*id="Land_[^\n]*\n.*?(?=\n\[)', '', track_text, flags=re.S)
     for key in ('river', 'bridges', 'terrain_patches', 'countryside_terrain'):
         track_text = re.sub(r'^' + key + r' = .*\n', '', track_text, flags=re.M)
-    ext = '''[ext_resource type="Resource" path="res://data/stage/openworld_river.tres" id="land_river"]
-[ext_resource type="Script" path="res://scripts/data/rally_bridge_placement.gd" id="land_bridge"]
-[ext_resource type="Script" path="res://scripts/data/rally_terrain_patch.gd" id="land_patch"]
+    bridge_uid = (ROOT / 'scripts/data/rally_bridge_placement.gd.uid').read_text(
+        encoding='utf-8').strip()
+    patch_uid = (ROOT / 'scripts/data/rally_terrain_patch.gd.uid').read_text(
+        encoding='utf-8').strip()
+    ext = f'''[ext_resource type="Resource" path="res://data/stage/openworld_river.tres" id="land_river"]
+[ext_resource type="Script" uid="{bridge_uid}" path="res://scripts/data/rally_bridge_placement.gd" id="land_bridge"]
+[ext_resource type="Script" uid="{patch_uid}" path="res://scripts/data/rally_terrain_patch.gd" id="land_patch"]
 '''
     subs = []
     for i, (name, distance, point) in enumerate(bridges):
@@ -168,8 +172,11 @@ bank_width = 28.0
         ', '.join('SubResource("Land_Lake_%d")' % i for i in range(len(LAKES))))
     track_text = track_text.replace('[resource]\n', '[resource]\n' + fields, 1)
     # A world must retain terrain beyond the narrow roadside strip.
-    for key, value in {'terrain_margin': '450.0', 'hills_height': '10.0',
-                       'ridge_height': '24.0', 'ridge_frequency': '0.0012',
+    # The authored CountrysideTerrain already supplies the real broad hills,
+    # escarpment and river valley. Keep the procedural noise subtle: a 24 m
+    # ridged-noise layer adds unrelated high peaks across the streamed world.
+    for key, value in {'terrain_margin': '450.0', 'hills_height': '4.0',
+                       'ridge_height': '0.0', 'ridge_frequency': '0.0012',
                        'detail_height': '0.12', 'road_ditch_depth': '0.12',
                        'embankment_min_width': '18.0', 'scenery_density': '1.25',
                        'road_feature_height': '0.0', 'bumps_amplitude': '0.0',

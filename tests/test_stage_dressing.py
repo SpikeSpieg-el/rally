@@ -101,6 +101,8 @@ class StageDressingTest(unittest.TestCase):
             "func crush(", "splatter_blood", "BloodFx.spray",
             'set_deferred("monitoring", false)', "_throw_onto_road", "_add_puddle",
             "blood_puddle.gdshader",
+            'set_deferred("monitoring", true)',
+            'set_deferred("monitorable", true)',
         ):
             self.assertIn(token, person, token)
         self.assertNotIn("_hitbox.monitoring =", person)
@@ -160,6 +162,9 @@ class CornerFenceTest(unittest.TestCase):
         self.assertIn("GuardrailPlacement.offset_point(", fence)
         self.assertIn("transforms.append(_fence_span_transform(a, b, module))", fence)
         self.assertIn("visibility_range_end = cfg.corner_fence_visibility_range", fence)
+        self.assertIn("mesh.get_aabb().transformed(transforms[0])", fence)
+        self.assertIn("local_transform.origin -= visual_origin", fence)
+        self.assertIn("visual.position = visual_origin", fence)
         # Не залезаем на обочину соседнего витка шпильки.
         self.assertIn("_guardrail_span_is_clear(", fence)
         # Где уже стоит отбойник, второй барьер в тот же ряд не ставим.

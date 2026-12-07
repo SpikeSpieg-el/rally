@@ -3,6 +3,7 @@
 extends SceneTree
 
 const Network = preload("res://scripts/road_network.gd")
+const Stage = preload("res://scripts/rally_stage.gd")
 const Patch = preload("res://scripts/data/rally_terrain_patch.gd")
 const Country = preload("res://scripts/track/countryside_terrain.gd")
 const Studio = preload("res://addons/rally_track_studio/studio.gd")
@@ -54,6 +55,27 @@ func _initialize() -> void:
 	assert(is_equal_approx(patch.apply_height(100.0, -100.0, 10.0), 4.0))
 	for x in range(-2200, 2200, 31):
 		assert(absf(Country.height_at(x + 1.0, 200.0) - Country.height_at(x, 200.0)) < 0.1)
+	# Across the full paved width of a crossing, both ribbon meshes must resolve
+	# to the same height. Partial mixing from the other road's centreline left
+	# a step at its shoulder on raised/uneven junctions.
+	var horizontal := Curve3D.new()
+	horizontal.add_point(Vector3(-40.0, 0.0, 0.0))
+	horizontal.add_point(Vector3(40.0, 0.0, 0.0))
+	var vertical := Curve3D.new()
+	vertical.add_point(Vector3(0.0, 1.0, -40.0))
+	vertical.add_point(Vector3(0.0, 1.0, 40.0))
+	var crossing_stage = Stage.new()
+	crossing_stage.track = Track.new()
+	crossing_stage.track.road_half_width = 4.0
+	crossing_stage.track.road_shoulder = 1.0
+	crossing_stage.network = Network.build_sparse_multi([horizontal, vertical])
+	for offset in [0.0, 2.0, 4.0, 5.0]:
+		var lateral: float = float(offset)
+		var first_height: float = crossing_stage._blend_lane_junction(lateral, 0.0, 0, 0.0)
+		var second_height: float = crossing_stage._blend_lane_junction(lateral, 0.0, 1, 1.0)
+		assert(absf(first_height - second_height) < 0.001,
+			"crossing ribbons disagree inside the road corridor at %.1f m" % lateral)
+	crossing_stage.free()
 	var studio = Studio.new()
 	studio.track = Track.new()
 	studio.track.free_roam = true

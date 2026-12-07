@@ -162,6 +162,23 @@ class FastCollisionTest(unittest.TestCase):
 
 
 class BreakableRuntimeTest(unittest.TestCase):
+    def test_multimesh_visual_origin_tracks_streamed_props(self):
+        source = text(BREAKABLES)
+        build = function(source, "func _build_multimesh(")
+        self.assertIn("transformed(item[\"xform\"])", build)
+        self.assertIn('kind["visual_origin"] = visual_origin', build)
+        self.assertIn("visual.position = visual_origin", build)
+        self.assertIn("item_xform.origin -= visual_origin", build)
+        restore = function(source, "func restore_all(")
+        self.assertIn('visual_xform.origin -= kind["visual_origin"]', restore)
+        break_prop = function(source, "func _break(")
+        self.assertIn('(item["xform"] as Transform3D).origin - kind["visual_origin"]', break_prop)
+        stage = text(STAGE)
+        fence = function(stage, "func _dressing_corner_fence(")
+        self.assertIn("mesh.get_aabb().transformed(transforms[0])", fence)
+        self.assertIn("local_transform.origin -= visual_origin", fence)
+        self.assertIn("visual.position = visual_origin", fence)
+
     def test_corner_fence_breaks_when_enabled(self):
         stage = text(STAGE)
         fence = function(stage, "func _dressing_corner_fence(")
