@@ -129,7 +129,9 @@ func _build_environment() -> void:
 	# Небо из шейдера: угловая сетка sky_resolution, постеризация тона.
 	# Дизер неба выключен — его делает общий экранный ретро-фильтр (speed_fx),
 	# два дизера друг на друге дают муар.
-	var sky := ShaderSky.new()
+	# В Godot 4 класса ShaderSky нет: шейдер неба вешается на обычный Sky
+	# (так же делают rally_stage.gd и arcade_stage.gd).
+	var sky := Sky.new()
 	sky.sky_material = _shader_material(
 		SHADERS + "sky_day_sunset.gdshader",
 		{"sky_resolution": 48.0, "color_levels": 8.0, "dither_strength": 0.0}
