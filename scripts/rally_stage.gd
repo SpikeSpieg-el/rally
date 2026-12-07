@@ -40,6 +40,7 @@ const CarType = preload("res://scripts/rally_car.gd")
 const InputSettings = preload("res://scripts/ui/input_settings.gd")
 const MapOverlay = preload("res://scripts/ui/map_overlay.gd")
 const GameSettings = preload("res://scripts/ui/game_settings.gd")
+const HitchMonitor = preload("res://scripts/debug/race_hitch_monitor.gd")
 const TrackConfigType = preload("res://scripts/data/rally_track_config.gd")
 const CarSetupType = preload("res://scripts/data/rally_car_setup.gd")
 const CarModels = preload("res://scripts/car_models.gd")
@@ -1120,7 +1121,7 @@ func _build_world_async(fast_mode: bool = false) -> void:
 			await get_tree().process_frame
 		await _spawn_procedural_scenery(has_progress)
 	if not fast_mode and s_spawn().stage_dressing and not streaming:
-		_spawn_stage_dressing(0.0, -1.0, null)
+		await _spawn_stage_dressing(0.0, -1.0, null)
 	if s_spawn().stage_dressing and s_spawn().helicopter and not Engine.is_editor_hint():
 		var helicopter_node: Node3D = _place_prop(generated, "helicopter", Vector3.ZERO, 0.0)
 		if helicopter_node != null:
@@ -4029,7 +4030,7 @@ func _prepare_dressing_plan() -> void:
 		)
 
 
-func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1.0, chunk_parent: Node3D = null) -> void:
+func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1.0, chunk_parent: Node3D = null, stream_clock = null) -> void:
 	if generated == null or network == null or not s_spawn().stage_dressing:
 		return
 	_prepare_dressing_plan()
@@ -4039,8 +4040,14 @@ func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1
 	(generated if chunk_parent == null else chunk_parent).add_child(container)
 	var end: float = network.total_length - 40.0 if distance_end < 0.0 else minf(distance_end, network.total_length - 40.0)
 	var corridor: float = corridor_half()
+	var slice_deadline: int = Time.get_ticks_usec() + STREAM_SLICE_USEC
 	var corners: Array = _get_dressing_corners()
 	for corner in corners:
+		if stream_clock != null and Time.get_ticks_usec() >= slice_deadline:
+			await stream_clock.tick
+			if not is_instance_valid(container) or not container.is_inside_tree():
+				return
+			slice_deadline = Time.get_ticks_usec() + STREAM_SLICE_USEC
 		var entry: float = float(corner.get("distance", 0.0))
 		var severity: int = int(corner.get("severity", 6))
 		var direction_sign: float = 1.0 if int(corner.get("direction", 1)) > 0 else -1.0
@@ -4079,6 +4086,11 @@ func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1
 	# Зрительские лагеря на внешних радиусах выбранных поворотов.
 	var spectator_corners: Array = _dressing_spectators
 	for spot_index in range(spectator_corners.size()):
+		if stream_clock != null and Time.get_ticks_usec() >= slice_deadline:
+			await stream_clock.tick
+			if not is_instance_valid(container) or not container.is_inside_tree():
+				return
+			slice_deadline = Time.get_ticks_usec() + STREAM_SLICE_USEC
 		var corner: Dictionary = spectator_corners[spot_index]
 		var entry: float = float(corner.get("distance", 0.0))
 		if entry < distance_start or entry >= end:
@@ -4107,6 +4119,11 @@ func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1
 	if cfg.roadside_fans:
 		var fans: Array = _dressing_fans
 		for fan_index in range(fans.size()):
+			if stream_clock != null and Time.get_ticks_usec() >= slice_deadline:
+				await stream_clock.tick
+				if not is_instance_valid(container) or not container.is_inside_tree():
+					return
+				slice_deadline = Time.get_ticks_usec() + STREAM_SLICE_USEC
 			var fan: Dictionary = fans[fan_index]
 			var fan_distance: float = float(fan.get("distance", 0.0))
 			if fan_distance < distance_start or fan_distance >= end:
@@ -4128,6 +4145,11 @@ func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1
 					fan_node.call("setup", self, fan_eager, toward_road)
 	# Линия ЛЭП: столбы с перекладинами и провисшие провода.
 	for line_range in _dressing_powerlines:
+		if stream_clock != null and Time.get_ticks_usec() >= slice_deadline:
+			await stream_clock.tick
+			if not is_instance_valid(container) or not container.is_inside_tree():
+				return
+			slice_deadline = Time.get_ticks_usec() + STREAM_SLICE_USEC
 		var range_start: float = float(line_range.get("start", 0.0))
 		var range_end: float = float(line_range.get("end", 0.0))
 		if range_end < distance_start or range_start >= end:
@@ -4149,6 +4171,11 @@ func _spawn_stage_dressing(distance_start: float = 0.0, distance_end: float = -1
 		_dressing_wires(container, tops)
 	# Пятна тумана, стелющиеся над полотном в низинах.
 	for fog_distance in _dressing_fog:
+		if stream_clock != null and Time.get_ticks_usec() >= slice_deadline:
+			await stream_clock.tick
+			if not is_instance_valid(container) or not container.is_inside_tree():
+				return
+			slice_deadline = Time.get_ticks_usec() + STREAM_SLICE_USEC
 		if fog_distance < distance_start or fog_distance >= end:
 			continue
 		for layer in range(3):
@@ -4971,7 +4998,10 @@ func _configure_world() -> void:
 		sun_light.light_energy = sun_energy
 		if low_power_render:
 			sun_light.shadow_enabled = false
-	RaceGraphics.apply(self)
+	# Weather can refresh during driving. Only these two nodes changed;
+	# traversing every streamed mesh and rival here needlessly stalls a frame.
+	RaceGraphics.apply(world_environment)
+	RaceGraphics.apply(sun_light)
 
 
 ## Отладка окружения без перезапуска: перечитывает .tres трассы с диска (мимо
@@ -5769,6 +5799,7 @@ func _format_time(seconds: float) -> String:
 
 
 var _route_weather_clock: float = 0.0
+var _hitch_monitor := HitchMonitor.new()
 var _route_particles_intensity: float = -1.0
 var _route_weather_complete: WeatherType = null
 
@@ -5836,6 +5867,15 @@ func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		_process_editor(delta)
 		return
+	var hitch_usec: int = _hitch_monitor.sample(Time.get_ticks_usec(),
+		_stage_live and not _restarting and not is_paused and get_window().has_focus())
+	if hitch_usec > 0:
+		var context := {"track": track.resource_path if track != null else "",
+			"streaming": world_streamer.statistics() if is_instance_valid(world_streamer) else {}}
+		if is_instance_valid(car):
+			context["car_position"] = str(car.global_position)
+			context["speed_kmh"] = car.speed_kmh
+		_hitch_monitor.report(hitch_usec, context)
 	if not _stage_live or _restarting:
 		# Идёт генерация мира или переключение чанков при рестарте: машину и HUD не трогаем.
 		return
