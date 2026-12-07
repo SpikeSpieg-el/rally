@@ -4364,9 +4364,11 @@ func _dressing_corner_fence(
 	# Like streamed breakables, this batch can be far from the stage origin.
 	# Rebase the visual to its own geometry so visibility_range measures the
 	# fence, not (0, 0, 0); collision shapes retain their original transforms.
-	var local_bounds: AABB = mesh.get_aabb().transformed(transforms[0])
+	# В Godot 4 AABB трансформируется оператором `AABB * Transform3D`
+	# (метод transformed() в API 4.x не существует).
+	var local_bounds: AABB = mesh.get_aabb() * transforms[0]
 	for i in range(1, transforms.size()):
-		local_bounds = local_bounds.merge(mesh.get_aabb().transformed(transforms[i]))
+		local_bounds = local_bounds.merge(mesh.get_aabb() * transforms[i])
 	var visual_origin: Vector3 = local_bounds.get_center()
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D

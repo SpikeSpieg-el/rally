@@ -244,7 +244,9 @@ func _build_multimesh(k: int) -> void:
 	for item in _items:
 		if item["kind"] != k or item["broken"]:
 			continue
-		var item_bounds: AABB = (kind["bounds"] as AABB).transformed(item["xform"])
+		# В Godot 4 AABB трансформируется оператором `AABB * Transform3D`
+		# (метод transformed() в API 4.x не существует).
+		var item_bounds: AABB = (kind["bounds"] as AABB) * (item["xform"] as Transform3D)
 		local_bounds = item_bounds if not has_bounds else local_bounds.merge(item_bounds)
 		has_bounds = true
 	var visual_origin: Vector3 = local_bounds.get_center() if has_bounds else Vector3.ZERO
