@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://dwrqum6ory2fe"]
 
 [ext_resource type="PackedScene" uid="uid://btrdhu6bnqjg8" path="res://girls/Rinslet Walker/ri_t.gltf" id="23_fcj05"]
+[ext_resource type="PackedScene" uid="uid://p4wwf3wq33d6" path="res://girls/godot_ps1_character/racer_helmet_ps1.glb" id="24_1fgll"]
 [ext_resource type="PackedScene" uid="uid://bnolykrqylfnv" path="res://low_poly_lance_evo.tscn" id="car_model"]
 [ext_resource type="PackedScene" uid="uid://cpkdunodqqj5p" path="res://scenes/props/generator.tscn" id="generator"]
 [ext_resource type="Material" uid="uid://cj3vkgjqssae" path="res://materials/garage/brick_wall.tres" id="mat_brick_wall"]
@@ -1982,6 +1983,9 @@ text = "—"
 horizontal_alignment = 1
 
 [node name="ri_t2" parent="." unique_id=2049241212 instance=ExtResource("23_fcj05")]
-transform = Transform3D(1.23, 0, 0, 0, 1.23, 0, 0, 0, 1.23, 2.6182802, 0, -2.4548004)
+transform = Transform3D(0.9038324, 0, 0.8342584, 0, 1.23, 0, -0.8342584, 0, 0.9038324, 0.47779799, 2.3841858e-07, 3.82501)
+
+[node name="racer_helmet_ps1" parent="." unique_id=1055865121 instance=ExtResource("24_1fgll")]
+transform = Transform3D(1.345, 0, 0, 0, 1.345, 0, 0, 0, 1.345, -0.8364697, 1.6959882, -6.5358486)
 
 [editable path="Turntable/PreviewModel"]
