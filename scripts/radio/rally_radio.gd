@@ -100,8 +100,10 @@ func _ensure_bus(bus_name: String, volume_db: float, ceiling_db: float) -> void:
 	if AudioServer.get_bus_effect_count(index) == 0:
 		var limiter := AudioEffectLimiter.new()
 		limiter.resource_name = bus_name + " Limiter"
+		# Unity gain: a low threshold otherwise adds hidden makeup gain.
 		limiter.ceiling_db = ceiling_db
-		limiter.threshold_db = -10.0
+		limiter.threshold_db = ceiling_db
+		limiter.soft_clip_db = 0.0
 		AudioServer.add_bus_effect(index, limiter)
 
 

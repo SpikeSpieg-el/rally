@@ -495,6 +495,7 @@ func _process(delta: float) -> void:
 		return
 	_mute(false)
 	_refresh_engine_if_needed()
+	_update_view_mix()
 
 	# Пока звучит радио, машина чуть уступает ему место в середине микса.
 	# Переход плавный: никакого резкого провала при включении трека.
@@ -902,6 +903,17 @@ func _play_event(stream: AudioStream, volume: float, pitch_jitter: float = 0.0) 
 # ---------------------------------------------------------------------------
 # Камера
 # ---------------------------------------------------------------------------
+
+
+func _update_view_mix() -> void:
+	for bank in _banks:
+		for player in bank.players:
+			AudioSettingsType.apply_vehicle_view(player, car, "engine", true)
+	AudioSettingsType.apply_vehicle_view(_road_player, car, "surface", true)
+	AudioSettingsType.apply_vehicle_view(_spray_player, car, "surface", true)
+	AudioSettingsType.apply_vehicle_view(_wind_player, car, "wind", true)
+	for player in _event_players:
+		AudioSettingsType.apply_vehicle_view(player, car, "effects", true)
 
 
 func _camera_engine_gain() -> float:
