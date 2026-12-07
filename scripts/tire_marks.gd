@@ -198,7 +198,7 @@ func _add_segment(a: Dictionary, b: Dictionary, width: float) -> void:
 		_pc("wet_soil_color", Color(0.12, 0.075, 0.035)), wetness * _p("soil_wet_darken", 0.6)
 	)
 	var segment := {"vertices": [a.point - side_a, a.point + side_a, b.point - side_b, b.point + side_b], "colors": [color_a, color_a, color_b, color_b], "start_distance": a.distance, "end_distance": b.distance, "soil": _soil_vertices(a, b, side_a, side_b), "soil_color": soil_color}
-	var chunk_index: int = int(_next_segment / _chunk_size) % _chunk_count
+	var chunk_index: int = floori(float(_next_segment) / float(_chunk_size)) % _chunk_count
 	var slot: int = _next_segment % _chunk_size
 	var chunk: Dictionary = _chunks[chunk_index]
 	if slot == 0:

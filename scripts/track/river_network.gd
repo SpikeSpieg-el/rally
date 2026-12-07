@@ -184,7 +184,7 @@ func blocks(x: float, z: float, margin: float = 0.0) -> bool:
 
 ## Высота русла в точке с учётом естественного рельефа: дно у оси, откос
 ## к берегу, дальше — исходная земля.
-func carve(x: float, z: float, natural: float, cfg: RallyRiverConfig) -> float:
+func carve(x: float, z: float, natural: float, _cfg: RallyRiverConfig) -> float:
 	var info := channel_at(x, z)
 	if info.x == INF:
 		return natural

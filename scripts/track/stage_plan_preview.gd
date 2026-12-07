@@ -312,7 +312,7 @@ static func render_image(track: Resource, width_px: int = DEFAULT_WIDTH_PX) -> I
 	var near_pts := PackedVector2Array()
 	for curve_pts_value in pts_list:
 		var curve_pts := curve_pts_value as PackedVector3Array
-		var stride: int = maxi(1, curve_pts.size() / 600)
+		var stride: int = maxi(1, floori(float(curve_pts.size()) / 600.0))
 		for i in range(0, curve_pts.size(), stride):
 			near_pts.append(_to_px(curve_pts[i], min_x, min_z, origin_x, origin_y, scale))
 
