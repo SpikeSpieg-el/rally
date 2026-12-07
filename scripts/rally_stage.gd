@@ -1425,18 +1425,15 @@ func _nearest_other_road_distance(x: float, z: float, own_curve: int) -> float:
 
 ## Смешение высоты ленты полотна у стыка дорог.
 ##
-## Земля у перекрёстка уже смешивается к средней высоте всех дорог
-## (_apply_junction_blend) — но только ВНУTRI кармана, за обухом коридора:
-## на самом полотне земля держится за высоту СВОИ дороги. Пересекающиеся
-## ленты поэтому накладывались друг на друга ступенчато, а под щелью
-## просвечивала смешанная земля — получались стык, каша и бугры.
+## Пересекающиеся ленты строятся отдельно, поэтому одной средней высоты в
+## точке пересечения недостаточно: частичное смешение начиналось от оси
+## соседней дороги и уже у её обочины почти исчезало. На широком перекрёстке
+## это оставляло ступеньку между полотнами и бугор на стыке.
 ##
-## Лечение: каждая вершина ленты в окрестности ИНОЙ дороги сходится к
-## общей высоте перекрёстка (_junction_surface_height). Сила смешения
-## убывает от 1 на оси перекрёстка до 0 на кромке коридора — туда, где
-## начинается земляная часть _apply_junction_blend. Так полотно, обочина
-## и край лежат в одном седле, а в стороне от перекрёстка высота не
-## трогается.
+## Теперь весь коридор дороги-соседа (полотно + обочина) лежит на общей
+## высоте всех ближайших дорог; плавное затухание начинается только ЗА
+## кромкой коридора. Поэтому любая точка перекрытия двух лент получает один
+## и тот же Y независимо от того, какой кривой принадлежит вершина.
 ## Базу рельефа считает только после дешевой предпроверки _near_other_road.
 func _blend_lane_junction(x: float, z: float, own_curve: int, height: float) -> float:
 	if network == null or not network.sparse or network.curve_count() < 2:
@@ -1448,12 +1445,14 @@ func _blend_lane_junction(x: float, z: float, own_curve: int, height: float) -> 
 	var ring: int = ceili(radius / network.SPARSE_CELL)
 	var per_curve := {}
 	var other_dist: float = INF
+	var other_along: float = 0.0
 	for dz in range(-ring, ring + 1):
 		for dx in range(-ring, ring + 1):
 			for index_value in network._segments.get(key + Vector2i(dx, dz), []):
 				var i: int = int(index_value)
 				var a: Vector3 = network.samples[i]
-				var b: Vector3 = network.samples[int(network._sparse_ends[i])]
+				var end_index: int = int(network._sparse_ends[i])
+				var b: Vector3 = network.samples[end_index]
 				var sx: float = b.x - a.x
 				var sz: float = b.z - a.z
 				var length_squared: float = sx * sx + sz * sz
@@ -1468,15 +1467,17 @@ func _blend_lane_junction(x: float, z: float, own_curve: int, height: float) -> 
 				if dist >= radius:
 					continue
 				var c_idx: int = int(network.curve_of_sample[i])
+				var chord_along: float = lerpf(network.sample_dists[i], network.sample_dists[end_index], t)
 				if c_idx != own_curve and dist < other_dist:
 					other_dist = dist
+					other_along = chord_along
 				var prev = per_curve.get(c_idx)
 				if prev == null or dist < float(prev[0]):
-					per_curve[c_idx] = [dist, lerpf(a.y, b.y, t)]
+					per_curve[c_idx] = [dist, lerpf(a.y, b.y, t), chord_along]
 	if other_dist >= radius:
 		return height
-	var corridor: float = track.half_width_at(network.along_road(x, z)) + track.road_shoulder
-	var strength: float = 1.0 - smoothstep(0.0, corridor + 2.0, other_dist)
+	var other_corridor: float = track.half_width_at(other_along) + track.road_shoulder
+	var strength: float = 1.0 - smoothstep(other_corridor, other_corridor + 6.0, other_dist)
 	if strength <= 0.001:
 		return height
 	var acc: float = 0.0
@@ -1764,7 +1765,6 @@ func _spawn_river_banks() -> void:
 	var wall_transforms: Array = []
 	var wall_colors: Array = []
 	var samples: PackedVector3Array = river_network.samples
-	var reach: float = 0.0
 	var next_rock: float = 0.0
 	var next_wall: float = cfg.bank_wall_margin
 	var total: float = 0.0
@@ -2086,16 +2086,14 @@ func _build_terrain(light: bool = false, from_pct: float = 0.0, to_pct: float = 
 				distance = network.distance_to_road(x, z)
 				along = network.along_road(x, z)
 			distances[index] = distance
-			# Перепад «дорога − рельеф» пригодится ограничителю склонов:
-			# иначе он пересчитывал бы то же самое второй раз.
+			# Все пути сборки используют один базовый рельеф: авторский профиль,
+			# холмы и локальные patches. Иначе нестриминговый предпросмотр
+			# игнорировал countryside_terrain и озёра из ресурса трассы.
 			var road_y: float = network.height_at_along(along)
-			var base: float = network.regional_height(x, z) + _hills_at(x, z) * smoothstep(
-				track.hills_fade_start,
-				track.hills_fade_start + track.hills_fade_length,
-				distance
-			)
+			var base: float = _base_height(x, z, distance)
 			deltas[index] = road_y - base
-			heights[index] = _blend_height(road_y, base, distance, along)
+			var height: float = _blend_height(road_y, base, distance, along)
+			heights[index] = _apply_junction_blend(x, z, height, base, distance, along)
 		if light and gz % 24 == 23:
 			# Полоса прогресса: примерно до половины этого этапа — сетка высот.
 			_report_progress(lerpf(from_pct, to_pct, 0.5 * float(gz + 1) / float(rows)), "Рельеф…")
@@ -4363,14 +4361,24 @@ func _dressing_corner_fence(
 		container.add_child(fence)
 		fence.finalize()
 		return
+	# Like streamed breakables, this batch can be far from the stage origin.
+	# Rebase the visual to its own geometry so visibility_range measures the
+	# fence, not (0, 0, 0); collision shapes retain their original transforms.
+	var local_bounds: AABB = mesh.get_aabb().transformed(transforms[0])
+	for i in range(1, transforms.size()):
+		local_bounds = local_bounds.merge(mesh.get_aabb().transformed(transforms[i]))
+	var visual_origin: Vector3 = local_bounds.get_center()
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = mesh
 	multimesh.instance_count = transforms.size()
 	for i in range(transforms.size()):
-		multimesh.set_instance_transform(i, transforms[i])
+		var local_transform: Transform3D = transforms[i]
+		local_transform.origin -= visual_origin
+		multimesh.set_instance_transform(i, local_transform)
 	var visual := MultiMeshInstance3D.new()
 	visual.name = "CornerFence"
+	visual.position = visual_origin
 	visual.multimesh = multimesh
 	visual.visibility_range_end = cfg.corner_fence_visibility_range
 	visual.visibility_range_end_margin = 30.0
@@ -5839,10 +5847,10 @@ func _update_route_weather(delta: float) -> void:
 			next_weather.set(key, from_color.lerp(section.weather.get(key), blend))
 	if blend < 0.5:
 		next_weather.precipitation = previous.precipitation
-	# Тип — сам enum, а не int: присваивание enum'а в int-переменную движок
-	# помечает предупреждением INT_AS_ENUM_WITHOUT_CAST.
+	# precipitation хранится как int, поэтому приводим его к enum перед сравнением.
 	var previous_precipitation: WeatherType.Precipitation = (
-		weather.precipitation if weather != null else WeatherType.Precipitation.NONE
+		(weather.precipitation as WeatherType.Precipitation)
+		if weather != null else WeatherType.Precipitation.NONE
 	)
 	var had_weather: bool = weather != null
 	var previous_intensity: float = _route_particles_intensity

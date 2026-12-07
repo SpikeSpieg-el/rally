@@ -248,8 +248,8 @@ func reset_person() -> void:
 	if _hitbox != null:
 		if not _hitbox.body_entered.is_connected(_on_body_entered):
 			_hitbox.body_entered.connect(_on_body_entered)
-		_hitbox.monitoring = true
-		_hitbox.monitorable = true
+		_hitbox.set_deferred("monitoring", true)
+		_hitbox.set_deferred("monitorable", true)
 	set_physics_process(true)
 
 

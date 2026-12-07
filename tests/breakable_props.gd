@@ -131,6 +131,23 @@ func _run() -> void:
 	fence.finalize()
 	check(fence.item_count() == 5 and fence.collidable_count() == 5, "датчики на всех секциях")
 	check(fence.find_child("*", false, false) is MultiMeshInstance3D, "секции рисуются одним MultiMesh")
+	# A streamed chunk may be kilometres from the stage root (0, 0, 0).
+	# Its visibility range must be centred on the fence, while local rebasing
+	# still reproduces the same world transform used by its collision sensor.
+	var far_fence := BreakableProps.new()
+	far_fence.name = "FarFence"
+	far_fence.setup(settings)
+	var far_prop: RallyProp = Library.by_id("wooden_fence")
+	var far_kind: int = far_fence.add_kind(far_prop, bake(far_prop.scene), 320.0)
+	far_fence.add_instance(far_kind, Transform3D(Basis.IDENTITY, Vector3(1200.0, 0.0, 900.0)), false)
+	world.add_child(far_fence)
+	far_fence.finalize()
+	var far_visual := far_fence.get_child(0) as MultiMeshInstance3D
+	var visual_item: Transform3D = far_visual.global_transform * far_visual.multimesh.get_instance_transform(0)
+	check(visual_item.is_equal_approx(far_fence.item_transform(0)), "re-based far fence keeps its world transform")
+	check(far_visual.global_position.distance_to(far_fence.global_position) > 500.0,
+		"visibility origin follows far fence, not stage origin")
+	far_fence.queue_free()
 	var car := make_car(world)
 	var result: Array = await ram(car, 300)
 	var max_z: float = result[0]

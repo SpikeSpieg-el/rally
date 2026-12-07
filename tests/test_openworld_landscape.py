@@ -31,6 +31,29 @@ class OpenWorldLandscapeTest(unittest.TestCase):
                       'spawn_checkpoints = false', 'countryside_terrain = true'):
             self.assertIn(field, self.track)
 
+    def test_openworld_resource_enables_water_and_uses_authored_hills(self):
+        self.assertIn('river = ExtResource("land_river")', self.track)
+        self.assertIn('bridges = Array[ExtResource("land_bridge")]', self.track)
+        self.assertIn('terrain_patches = Array[ExtResource("land_patch")]', self.track)
+        self.assertIn('id="land_river"', self.track)
+        self.assertIn('path="res://data/stage/openworld_river.tres"', self.track)
+        bridge_uid = (ROOT / 'scripts/data/rally_bridge_placement.gd.uid').read_text().strip()
+        patch_uid = (ROOT / 'scripts/data/rally_terrain_patch.gd.uid').read_text().strip()
+        self.assertIn(
+            f'uid="{bridge_uid}" path="res://scripts/data/rally_bridge_placement.gd"',
+            self.track,
+        )
+        self.assertIn(
+            f'uid="{patch_uid}" path="res://scripts/data/rally_terrain_patch.gd"',
+            self.track,
+        )
+        values = dict(re.findall(r'^(\w+) = (.+)$',
+                                 self.track.split('[resource]', 1)[1], re.M))
+        # CountryTerrain already provides the broad plateau, escarpment and
+        # river valley; a second 24 m ridged-noise layer made unrelated peaks.
+        self.assertEqual(float(values['hills_height']), 4.0)
+        self.assertEqual(float(values['ridge_height']), 0.0)
+
     def test_track_resource_keeps_its_uid(self):
         header = self.track.splitlines()[0]
         self.assertRegex(
@@ -99,6 +122,11 @@ class OpenWorldLandscapeTest(unittest.TestCase):
             root = Path(folder)
             (root / 'data/tracks').mkdir(parents=True)
             (root / 'data/stage').mkdir(parents=True)
+            uid_dir = root / 'scripts/data'
+            uid_dir.mkdir(parents=True)
+            for name in ('rally_bridge_placement.gd.uid', 'rally_terrain_patch.gd.uid'):
+                source = ROOT / 'scripts/data' / name
+                (uid_dir / name).write_text(source.read_text())
             with patch.object(landscape, 'ROOT', root):
                 first = landscape.apply_landscape(self.track, self.samples)
                 second = landscape.apply_landscape(first, self.samples)
@@ -158,6 +186,11 @@ class OpenWorldLandscapeTest(unittest.TestCase):
         surface = stage.split('func _junction_surface_height(', 1)[1].split('\nfunc ', 1)[0]
         self.assertIn('network._segments', surface)
         self.assertIn('_blend_height(road_y, base, dist, chord_along)', surface)
+        lane = stage.split('func _blend_lane_junction(', 1)[1].split('\nfunc ', 1)[0]
+        self.assertIn('track.half_width_at(other_along)', lane)
+        self.assertIn('smoothstep(other_corridor, other_corridor + 6.0, other_dist)', lane)
+        builder = stage.split('func _build_terrain(', 1)[1].split('\nfunc ', 1)[0]
+        self.assertIn('_base_height(x, z, distance)', builder)
 
     def test_editor_has_whole_map_overview(self):
         preview = (ROOT / 'scripts/editor/stage_edit_preview.gd').read_text()

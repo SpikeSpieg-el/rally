@@ -40,9 +40,105 @@
 [ext_resource type="Curve3D" uid="uid://nxema0e5exgx" path="res://data/tracks/stage_openworld_farm_track_e.tres" id="37_farm_track_e"]
 [ext_resource type="Curve3D" uid="uid://duhskdw6eswon" path="res://data/tracks/stage_openworld_farm_track_n.tres" id="38_farm_track_n"]
 [ext_resource type="Curve3D" uid="uid://cv258tbt1myt" path="res://data/tracks/stage_openworld_farm_track_s.tres" id="39_farm_track_s"]
-[ext_resource type="Script" uid="uid://dhqqnoi54ek8o" path="res://scripts/data/rally_bridge_placement.gd" id="land_bridge"]
-[ext_resource type="Script" uid="uid://de4o0lhumtdtw" path="res://scripts/data/rally_terrain_patch.gd" id="land_patch"]
 [ext_resource type="Script" uid="uid://b2d0dbu27a666" path="res://scripts/data/rally_route_section.gd" id="sec_script"]
+
+[ext_resource type="Resource" path="res://data/stage/openworld_river.tres" id="land_river"]
+[ext_resource type="Script" uid="uid://dhqqnoi54ek8o" path="res://scripts/data/rally_bridge_placement.gd" id="land_bridge"]
+[ext_resource type="Script" uid="uid://1lkwjwzd01mei" path="res://scripts/data/rally_terrain_patch.gd" id="land_patch"]
+
+[sub_resource type="Resource" id="Land_Bridge_0"]
+script = ExtResource("land_bridge")
+display_name = "Мост · fosse_way"
+distance = 8379.168
+use_world_anchor = true
+world_anchor = Vector3(-260.023, -11.308, 904.553)
+open_radius = 22.0
+water_clearance = 2.5
+
+[sub_resource type="Resource" id="Land_Bridge_1"]
+script = ExtResource("land_bridge")
+display_name = "Мост · bourton_street"
+distance = 20629.769
+use_world_anchor = true
+world_anchor = Vector3(-167.179, -11.570, 936.072)
+open_radius = 22.0
+water_clearance = 2.5
+
+[sub_resource type="Resource" id="Land_Bridge_2"]
+script = ExtResource("land_bridge")
+display_name = "Мост · bourton_street"
+distance = 21526.525
+use_world_anchor = true
+world_anchor = Vector3(605.483, -18.677, 1162.218)
+open_radius = 22.0
+water_clearance = 2.5
+
+[sub_resource type="Resource" id="Land_Bridge_3"]
+script = ExtResource("land_bridge")
+display_name = "Мост · oddington_street"
+distance = 24599.136
+use_world_anchor = true
+world_anchor = Vector3(-266.877, -11.366, 902.402)
+open_radius = 22.0
+water_clearance = 2.5
+
+[sub_resource type="Resource" id="Land_Bridge_4"]
+script = ExtResource("land_bridge")
+display_name = "Мост · farm_track_w"
+distance = 29054.909
+use_world_anchor = true
+world_anchor = Vector3(-939.638, -23.669, 857.021)
+open_radius = 22.0
+water_clearance = 2.5
+
+[sub_resource type="Resource" id="Land_Bridge_5"]
+script = ExtResource("land_bridge")
+display_name = "Мост · farm_track_s"
+distance = 30241.161
+use_world_anchor = true
+world_anchor = Vector3(952.008, -12.655, 1141.132)
+open_radius = 22.0
+water_clearance = 2.5
+
+[sub_resource type="Resource" id="Land_Lake_0"]
+script = ExtResource("land_patch")
+center = Vector3(-92.000, -5.262, 1300.000)
+radius = Vector2(100.0, 75.0)
+height_offset = -3.0
+water = true
+bank_width = 28.0
+
+[sub_resource type="Resource" id="Land_Lake_1"]
+script = ExtResource("land_patch")
+center = Vector3(450.000, -14.249, 1360.000)
+radius = Vector2(140.0, 85.0)
+height_offset = -3.0
+water = true
+bank_width = 28.0
+
+[sub_resource type="Resource" id="Land_Lake_2"]
+script = ExtResource("land_patch")
+center = Vector3(-1600.000, -43.522, 1150.000)
+radius = Vector2(120.0, 85.0)
+height_offset = -3.0
+water = true
+bank_width = 28.0
+
+[sub_resource type="Resource" id="Land_Lake_3"]
+script = ExtResource("land_patch")
+center = Vector3(-1000.000, -20.718, -1560.000)
+radius = Vector2(150.0, 100.0)
+height_offset = -3.0
+water = true
+bank_width = 28.0
+
+[sub_resource type="Resource" id="Land_Lake_4"]
+script = ExtResource("land_patch")
+center = Vector3(1700.000, 5.148, 1450.000)
+radius = Vector2(120.0, 90.0)
+height_offset = -3.0
+water = true
+bank_width = 28.0
 
 [sub_resource type="Resource" id="RallyRouteSection_high_street"]
 script = ExtResource("sec_script")
@@ -434,6 +530,10 @@ rolling = 1.2
 transition_length = 60.0
 
 [resource]
+countryside_terrain = true
+river = ExtResource("land_river")
+bridges = Array[ExtResource("land_bridge")]([SubResource("Land_Bridge_0"), SubResource("Land_Bridge_1"), SubResource("Land_Bridge_2"), SubResource("Land_Bridge_3"), SubResource("Land_Bridge_4"), SubResource("Land_Bridge_5")])
+terrain_patches = Array[ExtResource("land_patch")]([SubResource("Land_Lake_0"), SubResource("Land_Lake_1"), SubResource("Land_Lake_2"), SubResource("Land_Lake_3"), SubResource("Land_Lake_4")])
 script = ExtResource("1_script")
 id = "openworld"
 display_name = "КОТСУОЛДС"
@@ -454,9 +554,9 @@ free_roam = true
 terrain_margin = 450.0
 terrain_cell = 7.0
 terrain_seed = 31415
-hills_height = 10.0
+hills_height = 4.0
 hills_frequency = 0.0021
-ridge_height = 24.0
+ridge_height = 0.0
 ridge_frequency = 0.0012
 hills_fade_length = 110.0
 max_terrain_slope_deg = 32.0
