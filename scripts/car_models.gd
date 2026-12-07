@@ -175,18 +175,18 @@ static func sync_registry(config: RallyGameConfig) -> void:
 		if config.has_vehicle(id):
 			push_warning("Машина %s: id %s уже занят, сцена пропущена" % [path, id])
 			continue
-		var vehicle := RallyVehicle.new()
-		vehicle.id = id
-		vehicle.display_name = id.to_upper().replace("_", " ")
-		vehicle.race_scene = path
-		vehicle.uses_livery_presets = false
+		var vehicle_res := RallyVehicle.new()
+		vehicle_res.id = id
+		vehicle_res.display_name = id.to_upper().replace("_", " ")
+		vehicle_res.race_scene = path
+		vehicle_res.uses_livery_presets = false
 		var setup_ids: Array[String] = []
 		for preset: Dictionary in PRESETS:
-			var setup := _make_setup(vehicle, preset)
+			var setup := _make_setup(vehicle_res, preset)
 			config.all_setups.append(setup)
 			setup_ids.append(setup.id)
-		vehicle.setup_ids = setup_ids
-		config.vehicles.append(vehicle)
+		vehicle_res.setup_ids = setup_ids
+		config.vehicles.append(vehicle_res)
 
 
 ## Занята ли сцена другой машиной реестра. Сравниваем по настоящему пути: поле
