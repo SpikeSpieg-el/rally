@@ -94,6 +94,9 @@ const SpriteSpeedometerType = preload("res://scripts/ui/sprite_speedometer.gd")
 
 ## Файлы-«пульты» по умолчанию (если поле в сцене пустое).
 const DEFAULT_SETTINGS_PATH := "res://data/stage/default_stage_settings.tres"
+## Общий дневной материал неба: его подхватывают сцены, чьи встроенные
+## настройки собраны до появления поля day_sky_material.
+const DAY_SKY_MATERIAL_PATH := "res://data/stage/day_sky_material.tres"
 const DEFAULT_SPAWN_PATH := "res://data/stage/default_spawn_layout.tres"
 const DEFAULT_FX_PATH := "res://data/stage/default_fx_profile.tres"
 const DEFAULT_SCENERY_PATH := "res://data/stage/default_scenery.tres"
@@ -325,6 +328,11 @@ var pause_buttons: Array[Button] = []
 var speed_rect: ColorRect = null
 var _rain_lens_rect: ColorRect = null
 var _rain_lens_mat: ShaderMaterial = null
+# Дневное небо: общий материал проекта (когда в settings пусто) и его
+# закэшированный дубликат для погодных uniform'ов — см. _configure_day_sky().
+var _day_sky_default: ShaderMaterial = null
+var _day_sky_mat: ShaderMaterial = null
+var _day_sky_mat_source: ShaderMaterial = null
 
 
 func _enter_tree() -> void:
@@ -4798,18 +4806,28 @@ func _spawn_checkpoints() -> void:
 # ---------------------------------------------------------------- окружение
 
 
-## Дневное небо из шейдера sky_day_sunset, если материал задан в настройках
-## этапа (`day_sky_material`). Погода двигает uniform'ы: цвета трассы с
-## погодной тонировкой, цвет земли и облачность (при осадках — не ниже
-## 0.85). Пишем в ДУБЛИКАТ материала: ресурс из инспектора остаётся с
-## ручными значениями пользователя и не пачкается при каждой пересборке.
-## false — материала нет, вызывающий код ставит запасное процедурное небо.
+## Дневное небо из шейдера sky_day_sunset. Материал берётся из настроек
+## этапа (`day_sky_material`), а при пустом поле — из общего ресурса
+## data/stage/day_sky_material.tres: встроенные settings сцен (rally_stage,
+## forest, england, openworld, nort) собраны до появления поля и иначе
+## молча падали в процедурное небо. Погода двигает uniform'ы: цвета трассы
+## с погодной тонировкой, цвет земли и облачность (при осадках — не ниже
+## 0.85). Пишем в закэшированный ДУБЛИКАТ: ресурс из инспектора остаётся
+## с ручными значениями, а route-погода не плодит материалы раз в секунду.
+## false — шейдер недоступен, вызывающий код ставит запасное процедурное.
 func _configure_day_sky(sky: Sky, sky_top: Color, sky_horizon: Color, ground: Color) -> bool:
 	var cfg := s_settings()
 	var source: ShaderMaterial = cfg.day_sky_material
+	if source == null:
+		if _day_sky_default == null:
+			_day_sky_default = load(DAY_SKY_MATERIAL_PATH) as ShaderMaterial
+		source = _day_sky_default
 	if source == null or source.shader == null:
 		return false
-	var mat := source.duplicate() as ShaderMaterial
+	if _day_sky_mat == null or _day_sky_mat_source != source:
+		_day_sky_mat = source.duplicate() as ShaderMaterial
+		_day_sky_mat_source = source
+	var mat := _day_sky_mat
 	mat.set_shader_parameter("day_top_color", sky_top)
 	mat.set_shader_parameter("day_horizon_color", sky_horizon)
 	mat.set_shader_parameter("ground_color", ground)
