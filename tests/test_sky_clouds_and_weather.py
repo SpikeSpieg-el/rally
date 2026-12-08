@@ -128,7 +128,64 @@ class SkyCloudLayersTest(unittest.TestCase):
         self.assertIn("haze_tinted", below)
         self.assertIn("sky_color = mix(far_ground, sky_color, sink);", below)
         # Дальние облака тоже съедает дымка, иначе они «висят» над краем.
-        self.assertIn("cloud_color = mix(cloud_color, haze_tinted, haze_mix * 0.85);", shader)
+        self.assertIn("cloud_color = mix(cloud_color, haze_tinted, melt * 0.85);", shader)
+
+    def test_cloud_shapes_are_domain_warped(self):
+        shader = read("shaders/sky_day_sunset.gdshader")
+        # Доменное искажение: без него форма облака повторяется через ячейку
+        # шума, и на небе видна регулярная сетка.
+        self.assertIn("vec2 warp = vec2(", shader)
+        self.assertIn("q += warp * (0.55 + 0.85 * billow);", shader)
+
+    def test_clouds_have_volume(self):
+        shader = read("shaders/sky_day_sunset.gdshader")
+        # Рост облака вверх: вторая выборка слоя на 22 % выше.
+        self.assertIn("float cloud_layer_rise(vec2 p, float billow) {", shader)
+        self.assertIn("return cloud_layer_density(p * 1.22, billow);", shader)
+        low = shader.split("// --- нижний слой")[1].split("// Диск рисуется")[0]
+        self.assertIn("rise_density = cloud_layer_rise(low_p, billow);", low)
+        # Толщина задаёт свет: верх и кромка светлее, плотный низ темнее.
+        self.assertIn("float thickness = clamp(", low)
+        self.assertIn("(1.0 - thickness) * 0.55", low)
+        # Серебристая кромка против солнца.
+        self.assertIn("float lining = pow(clamp(1.0 - thickness, 0.0, 1.0), 2.0)", low)
+        self.assertIn("cloud_color += cloud_lit * lining * 0.20;", low)
+
+    def test_low_power_skips_the_extra_cloud_sample(self):
+        shader = read("shaders/sky_day_sunset.gdshader")
+        low = shader.split("// --- нижний слой")[1].split("// Диск рисуется")[0]
+        self.assertIn("if (cloud_quality > 0.55) {", low)
+
+    def test_layers_melt_into_haze_without_a_seam(self):
+        shader = read("shaders/sky_day_sunset.gdshader")
+        self.assertIn("float melt = clamp(", shader)
+        # Верхняя пелена и перистые тают в том же тоне, что и кучевые.
+        self.assertIn("high_color = mix(high_color, haze_tinted, melt);", shader)
+        self.assertIn("vec3 cirrus_color = mix(cloud_lit * 0.92, haze_tinted, melt);", shader)
+        # Нижний слой растворяется в дымке широкой полосой, а не обрывом.
+        self.assertIn("mask *= smoothstep(0.002, mix(0.07, 0.18, coverage), elevation);", shader)
+
+    def test_low_layer_yields_to_the_high_veil(self):
+        shader = read("shaders/sky_day_sunset.gdshader")
+        self.assertIn("float high_layer_mask = 0.0;", shader)
+        self.assertIn("high_layer_mask = high_mask;", shader)
+        low = shader.split("// --- нижний слой")[1].split("// Диск рисуется")[0]
+        # Где пелена уже закрыла небо, кучевые не спорят с ней вторым слоем.
+        self.assertIn("mask *= 1.0 - high_layer_mask * 0.45;", low)
+
+    def test_sun_does_not_burn_through_clouds(self):
+        shader = read("shaders/sky_day_sunset.gdshader")
+        self.assertIn("float low_layer_mask = 0.0;", shader)
+        # Диск рисуется после кучевых, но гаснет под ними: иначе солнце
+        # висело бы плоской наклейкой поверх облака.
+        self.assertIn("low_layer_mask = mask;", shader)
+        self.assertIn("* (1.0 - low_layer_mask * 0.85);", shader)
+
+    def test_sky_gradient_has_enough_steps(self):
+        tres = read("data/stage/day_sky_material.tres")
+        # 8 ступеней на канал давали на небе заметные полосы: гладкий градиент
+        # читался «плоским». 12 — ещё ретро, но без лесенки.
+        self.assertIn("shader_parameter/color_levels = 12.0", tres)
 
     def test_sun_hides_behind_overcast(self):
         shader = read("shaders/sky_day_sunset.gdshader")
