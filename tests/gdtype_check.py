@@ -321,6 +321,11 @@ def check_file(text):
                     continue
                 if method == 'merge' and kind in ('Rect2', 'AABB'):
                     continue
+                # `Rect2.intersection(Rect2)` и `encloses` берут такую же
+                # коробку, а не плоскую точку: только `expand`/`has_point`
+                # ждут Vector2.
+                if method in ('intersection', 'encloses') and kind == owner:
+                    continue
                 if kind != expected:
                     problems.append((number, method, kind, owner, expected))
 

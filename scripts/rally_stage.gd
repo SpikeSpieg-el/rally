@@ -1144,10 +1144,12 @@ func _build_world_async(fast_mode: bool = false) -> void:
 	_build_river()
 	_build_lakes()
 	_spawn_bridges()
-	if not fast_mode and not streaming:
+	if not fast_mode:
 		# Склоны за обстановкой не должны оставаться голыми: сплошной ковёр
 		# травы по карте и плотная лесополоса вдоль вала. Потоковая карта
-		# строит свои тайлы (WorldStreamer), ей эти узлы не нужны.
+		# тоже: WorldStreamer возит рельеф и обстановку тайлами, но траву и
+		# полосу леса не строит — без этих узлов потоковая трасса оставалась
+		# пустым полигоном (см. tests/test_grass_field.py, StageWiringTest).
 		if has_progress:
 			_report_progress(0.82, "Трава на холмах и лесополоса…")
 			await get_tree().process_frame
@@ -2853,19 +2855,63 @@ func _build_grass_field() -> void:
 		return
 	if terrain_rect.size.x <= 24.0 or terrain_rect.size.y <= 24.0:
 		return
+	# Поле живёт только в полосе вдоль полотна (см. _grass_field_at), поэтому
+	# прямоугольник сборки — коридор вокруг дорог: пустые километры карты не
+	# тратят кадры загрузки.
+	var rect: Rect2 = terrain_rect.grow(-2.0)
+	var corridor: Rect2 = _road_corridor_rect(rect, cfg)
+	if corridor.size.x > 8.0 and corridor.size.y > 8.0:
+		rect = corridor
+	if rect.size.x <= 8.0 or rect.size.y <= 8.0:
+		push_warning("GrassField: полоса вдоль дороги пуста — трава не поставлена")
+		return
 	var field := GrassField.new()
 	field.name = "GrassField"
 	generated.add_child(field)
-	var rect: Rect2 = terrain_rect.grow(-2.0)
 	# Слабые машины получают половину кустиков: поле остаётся, кадр дешевле.
 	var budget: int = cfg.grass_field_max_instances
 	if GameSettings.is_low_power_runtime():
 		budget = maxi(4000, int(float(budget) * 0.5))
 	if not await field.build(cfg, budget, rect, Callable(self, "ground_height"), Callable(self, "_grass_field_at")):
+		push_warning("GrassField: поле не собрано (%.0f×%.0f м, бюджет %d)" % [rect.size.x, rect.size.y, budget])
 		field.queue_free()
 		return
 	_grass_field = field
 	_apply_grass_weather()
+	# Счётчики в консоль: «трава не видна» иначе не отличить от «трава не
+	# собрана», а в песочнице рендера нет — остаётся лог.
+	print("GrassField: %d кустиков, %d чанков, полоса %.0f×%.0f м" % [
+		field.instance_count, field.chunk_count, rect.size.x, rect.size.y
+	])
+
+
+## Прямоугольник коридора вдоль дорог: габарит выборки сети, раздутый на
+## ширину полосы травы, обрезанный по площади рельефа.
+##
+## Без дорожной сети траву не к чему привязывать — возвращается весь `bounds`.
+func _road_corridor_rect(bounds: Rect2, cfg: RallyStageSettings) -> Rect2:
+	if network == null or network.samples.is_empty():
+		return bounds
+	var min_x: float = INF
+	var min_z: float = INF
+	var max_x: float = -INF
+	var max_z: float = -INF
+	for point in network.samples:
+		min_x = minf(min_x, point.x)
+		max_x = maxf(max_x, point.x)
+		min_z = minf(min_z, point.z)
+		max_z = maxf(max_z, point.z)
+	var band: float = (
+		corridor_half()
+		+ maxf(0.0, cfg.grass_field_road_margin)
+		+ maxf(0.0, cfg.grass_field_band)
+		+ 8.0
+	)
+	var rect := Rect2(
+		Vector2(min_x - band, min_z - band),
+		Vector2(max_x - min_x + band * 2.0, max_z - min_z + band * 2.0)
+	)
+	return rect.intersection(bounds)
 
 
 ## Плотность травы в точке: x — доля от заданной плотности (0 — травы нет),
@@ -2907,9 +2953,12 @@ func _build_world_edge_forest() -> void:
 		return
 	var rect: Rect2 = _world_bounds_rect
 	if rect.size.x < 16.0 or rect.size.y < 16.0:
+		# Вал не построен (или карта крошечная) — полосе не вдоль чего расти.
+		push_warning("EdgeForest: нет прямоугольника края карты — лесополоса не поставлена")
 		return
 	var library := s_props()
 	if library == null:
+		push_warning("EdgeForest: нет библиотеки пропсов — лесополоса не поставлена")
 		return
 	var kinds: Array[RallyProp] = []
 	var meshes: Array = []
@@ -2923,6 +2972,7 @@ func _build_world_edge_forest() -> void:
 		kinds.append(prop)
 		meshes.append(baked)
 	if kinds.is_empty():
+		push_warning("EdgeForest: ни один пропс полосы не испёкся — лесополоса не поставлена")
 		return
 	var rows: int = clampi(cfg.world_edge_forest_rows, 1, 8)
 	var spacing: float = maxf(2.0, cfg.world_edge_forest_spacing)
@@ -3008,6 +3058,7 @@ func _build_world_edge_forest() -> void:
 				tree_colors.append(Color(shade, shade, shade, 1.0))
 				instances += 1
 	if buckets.is_empty():
+		push_warning("EdgeForest: ряды полосы не дали ни одного дерева")
 		return
 	var root := Node3D.new()
 	root.name = "EdgeForest"
@@ -3048,6 +3099,9 @@ func _build_world_edge_forest() -> void:
 		root.add_child(instance)
 	# Печёные меши полосы больше не нужны: обстановка испечёт свои.
 	_prop_mesh_cache.clear()
+	# Тот же счётчик в консоль, что и у травы: «пусто» иначе не отличить от
+	# «не собралось».
+	print("EdgeForest: %d деревьев в %d MultiMesh" % [instances, buckets.size()])
 
 
 ## Ветер, влага, снег и цвет солнца — в шейдер травяного ковра.

@@ -190,6 +190,24 @@ class GodotPlanAutomationWiringTest(unittest.TestCase):
         ):
             self.assertEqual(gdtype.check_file((ROOT / rel).read_text(encoding="utf-8")), [], rel)
 
+    def test_box_intersection_takes_a_box_not_a_point(self):
+        """`Rect2.intersection(Rect2)` — законная форма, а не ошибка типа.
+
+        Шаблон `_road_corridor_rect` в `rally_stage.gd` обрезает коридор
+        травы по площади рельефа ровно так: `rect.intersection(bounds)`.
+        """
+        gdtype = _load_gdtype()
+        legal = (
+            "func f(rect: Rect2, bounds: Rect2) -> Rect2:\n"
+            "\treturn rect.intersection(bounds)\n"
+        )
+        self.assertEqual(gdtype.check_file(legal), [])
+        mismatched = (
+            "func f(rect: Rect2, box: AABB) -> Rect2:\n"
+            "\treturn rect.intersection(box)\n"
+        )
+        self.assertEqual(len(gdtype.check_file(mismatched)), 1)
+
     def test_settings_and_hooks_are_wired(self):
         for rel in (
             "scripts/data/rally_stage_settings.gd",

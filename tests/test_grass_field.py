@@ -143,6 +143,15 @@ class GrassFieldCodeTest(unittest.TestCase):
         # Дальние кустики крупнее: иначе на 150 м поле читается точками.
         self.assertIn("grass_field_clump_growth", text)
 
+    def test_probe_mask_skips_empty_cells(self):
+        """Пустые крупные клетки пропускаются: иначе полоса грузится секундами."""
+        text = read(FIELD)
+        self.assertIn("var occupied := PackedByteArray()", text)
+        self.assertIn("var taken_rows := PackedByteArray()", text)
+        self.assertIn("occupied[pj * probe_cols + pi] = 1", text)
+        self.assertIn("occupied[mask_row + int(float(i) / float(PROBE))] == 0", text)
+        self.assertIn("taken_rows[int(float(j) / float(PROBE))] == 0", text)
+
     def test_placement_is_deterministic(self):
         text = read(FIELD)
         self.assertIn("static func _hash01(", text)
@@ -229,6 +238,15 @@ class GrassSettingsTest(unittest.TestCase):
         self.assertLessEqual(int(values["grass_field_max_instances"]), 200000)
         self.assertEqual(values["grass_field_draw_distance"], "150.0")
 
+    def test_huge_maps_grow_the_cell_step(self):
+        """Потолок клеток: огромная карта не должна грузить ковёр минутами."""
+        values = _grass_settings(read(SETTINGS))
+        self.assertGreaterEqual(int(values["grass_field_max_cells"]), 200000)
+        text = read(FIELD)
+        self.assertIn("var cell_cap: int = maxi(4096, cfg.grass_field_max_cells)", text)
+        self.assertIn("while ilen * jlen > cell_cap and step < 6.0:", text)
+        self.assertIn("step *= 1.2", text)
+
     def test_height_range_is_a_range(self):
         values = _grass_settings(read(SETTINGS))
         low, high = re.findall(r"\d+\.\d+", values["grass_field_height"])
@@ -260,11 +278,42 @@ class StageWiringTest(unittest.TestCase):
         self.assertIn("GameSettings.is_low_power_runtime()", text)
         self.assertIn("await field.build(cfg, budget, rect, Callable(self, \"ground_height\")", text)
 
-    def test_streamed_maps_do_not_build_the_carpet(self):
+    def test_streamed_maps_get_the_carpet_too(self):
+        """Потоковая карта (WorldStreamer) травы и полосы леса не строит сама.
+
+        Раньше ковёр собирался только вне потока, и трасса с
+        ``stream_world = true`` оставалась голым полигоном — ни травы, ни
+        лесополосы. Теперь ковёр строится всегда, кроме ``fast_mode``.
+        """
         text = read(STAGE)
-        block = text[text.index("if not fast_mode and not streaming:\n\t\t# Склоны"):]
-        self.assertIn("_build_grass_field()", block[:600])
-        self.assertIn("_build_world_edge_forest()", block[:600])
+        call = text.index("await _build_grass_field()")
+        guard = text.rindex("if not fast_mode", 0, call)
+        self.assertNotIn("streaming", text[guard:call])
+        self.assertIn("streaming", text[text.index("var streaming: bool"):call])
+        belt = text[text.index("_build_world_edge_forest()\n", call):]
+        self.assertTrue(belt.startswith("_build_world_edge_forest()"))
+        self.assertNotIn("streaming", text[guard:call + 80])
+
+    def test_build_rect_is_clipped_to_the_road_corridor(self):
+        """Поле живёт в полосе у дороги — пустые километры карты не перебираем."""
+        text = read(STAGE)
+        block = text[text.index("func _build_grass_field() -> void:"):]
+        block = block[: block.index("\nfunc ", 1)]
+        self.assertIn("_road_corridor_rect(rect, cfg)", block)
+        self.assertIn("rect = corridor", block)
+        corridor = text[text.index("func _road_corridor_rect("):]
+        corridor = corridor[: corridor.index("\nfunc ", 1)]
+        self.assertIn("network.samples", corridor)
+        self.assertIn("grass_field_band", corridor)
+        self.assertIn("rect.intersection(bounds)", corridor)
+
+    def test_empty_skips_are_reported_to_the_console(self):
+        """«Пусто» иначе не отличить от «не собралось»: счётчики в консоль."""
+        text = read(STAGE)
+        self.assertIn('print("GrassField: %d кустиков', text)
+        self.assertIn('print("EdgeForest: %d деревьев', text)
+        self.assertIn('push_warning("GrassField:', text)
+        self.assertIn('push_warning("EdgeForest:', text)
 
     def test_grass_follows_the_car_every_frame(self):
         text = read(STAGE)
