@@ -44,7 +44,7 @@ func send(event: InputEvent) -> void:
 func _run() -> void:
 	var manager := root.get_node("ControllerManager")
 	var service: RefCounted = manager.get("bindings")
-	var original_path: String = service.get("path")
+	var original_path: String = service.get("path", "")
 	service.set("path", "user://input_rebinding_test.cfg")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://input_rebinding_test.cfg"))
 	service.call("load_bindings")

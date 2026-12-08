@@ -480,11 +480,12 @@ def check_fx_profiles():
 SHADER_CODE_PAIRS = [
     ("shaders/grass_field.gdshader", "scripts/track/grass_field.gd"),
 ]
-## Константы, которые обязаны совпадать в шейдере и в скрипте (размер
-## uniform-массива): рассинхрон — либо чтение за границей массива, либо
-## «лишние» точки колеи, которые шейдер не увидит.
-SHADER_CONSTANT_PAIRS = [
-    ("shaders/grass_field.gdshader", "scripts/track/grass_field.gd", "TRAIL_MAX"),
+## Размер uniform-массива в шейдере и константа в коде обязаны совпадать:
+## рассинхрон — либо чтение за границей массива, либо «лишние» точки, которые
+## шейдер не увидит. Размер в шейдере пишется литералом (макрос в размере
+## массива компилятор не обязан понимать), поэтому сверяем его здесь.
+SHADER_ARRAY_PAIRS = [
+    ("shaders/grass_field.gdshader", "scripts/track/grass_field.gd", "car_trail", "TRAIL_MAX"),
 ]
 
 
@@ -511,7 +512,7 @@ def check_shader_code_pairs():
         for name in sorted(set_params - uniforms):
             errors.append("%s: set_shader_parameter(%r) — такого uniform нет в %s"
                           % (code_rel, name, shader_rel))
-    for shader_rel, code_rel, constant in SHADER_CONSTANT_PAIRS:
+    for shader_rel, code_rel, uniform, constant in SHADER_ARRAY_PAIRS:
         shader_path = os.path.join(ROOT, shader_rel)
         code_path = os.path.join(ROOT, code_rel)
         if not (os.path.exists(shader_path) and os.path.exists(code_path)):
@@ -520,16 +521,16 @@ def check_shader_code_pairs():
             shader = handle.read()
         with open(code_path, encoding="utf-8") as handle:
             code = handle.read()
-        shader_value = re.search(r"\bconst\s+int\s+%s\s*=\s*(\d+)" % re.escape(constant), shader)
-        if shader_value is None:
-            shader_value = re.search(r"^\s*#define\s+%s\s+(\d+)" % re.escape(constant), shader, re.M)
-        code_value = re.search(r"\bconst\s+%s\s*:?=\s*(\d+)" % re.escape(constant), code)
-        if shader_value is None or code_value is None:
-            errors.append("%s / %s: константа %s не найдена" % (shader_rel, code_rel, constant))
+        size = re.search(r"^uniform\s+\w+\s+%s\s*\[\s*(\d+)\s*\]" % re.escape(uniform), shader, re.M)
+        constant_value = re.search(r"\bconst\s+%s\s*:?=\s*(\d+)" % re.escape(constant), code)
+        if size is None or constant_value is None:
+            errors.append("%s / %s: не найдено %s[размер] или const %s"
+                          % (shader_rel, code_rel, uniform, constant))
             continue
-        if shader_value.group(1) != code_value.group(1):
-            errors.append("%s: %s = %s, а в %s — %s"
-                          % (shader_rel, constant, shader_value.group(1), code_rel, code_value.group(1)))
+        if size.group(1) != constant_value.group(1):
+            errors.append("%s: %s[%s], а %s = %s в %s"
+                          % (shader_rel, uniform, size.group(1), constant,
+                             constant_value.group(1), code_rel))
     return errors
 
 
@@ -935,6 +936,120 @@ def check_gdscript_strict():
             errors.extend(_infer_dynamic_arithmetic(rel, lines))
             errors.extend(_wrong_base_globals(rel, lines))
             errors.extend(_duplicate_locals(rel, lines))
+            with open(path, encoding="utf-8") as handle:
+                source = handle.read()
+            errors.extend(_typed_from_nil(rel, source))
+    return errors
+
+
+## Типы, которые в Godot 4 НЕ принимают null. Присваивание Nil такому
+## объявлению — ошибка рантайма: «Trying to assign value of type 'Nil' to a
+## variable of type 'Dictionary'». Источник Nil почти всегда один и тот же:
+## Dictionary.get(ключ) без значения по умолчанию (и Array.pop_*()).
+NON_NULL_TYPES = (
+    "Dictionary", "Array", "String", "StringName", "NodePath", "Callable",
+    "Signal", "int", "float", "bool",
+    "Vector2", "Vector2i", "Vector3", "Vector3i", "Vector4", "Rect2", "Rect2i",
+    "AABB", "Basis", "Transform2D", "Transform3D", "Quaternion", "Color",
+    "PackedByteArray", "PackedInt32Array", "PackedInt64Array",
+    "PackedFloat32Array", "PackedFloat64Array", "PackedStringArray",
+    "PackedVector2Array", "PackedVector3Array", "PackedVector4Array",
+    "PackedColorArray",
+)
+
+
+def _statement_rhs(text, start):
+    """Выражение от `start` до конца инструкции: скобки и строки учитываются."""
+    depth = 0
+    index = start
+    quote = ""
+    while index < len(text):
+        char = text[index]
+        if quote:
+            if char == "\\":
+                index += 2
+                continue
+            if char == quote:
+                quote = ""
+        elif char in "\"'":
+            quote = char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif char == "\n" and depth <= 0:
+            break
+        index += 1
+    return text[start:index]
+
+
+def _get_without_default(rhs):
+    """Присваивается ли РЕЗУЛЬТАТ .get(...) без второго аргумента (то есть Nil).
+
+    Опасна только прямая передача: `var x: T = d.get(k)`. Если результат
+    заворачивают в вызов (`bool(d.get(k))`, `int(...)`), продолжают цепочкой
+    (`.size()`) или прикрывают тернарником, Nil до переменной не доходит —
+    такие строки не трогаем, иначе чек ругается на рабочий код.
+    """
+    for match in re.finditer(r"\.get\(", rhs):
+        depth = 1
+        index = match.end()
+        commas = 0
+        quote = ""
+        while index < len(rhs) and depth > 0:
+            char = rhs[index]
+            if quote:
+                if char == quote:
+                    quote = ""
+            elif char in "\"'":
+                quote = char
+            elif char in "([{":
+                depth += 1
+            elif char in ")]}":
+                depth -= 1
+            elif char == "," and depth == 1:
+                commas += 1
+            index += 1
+        if commas > 0:
+            continue
+        tail = rhs[index:].strip()
+        if tail and not tail.startswith("as "):
+            continue
+        return True
+    return False
+
+
+def _typed_from_nil(rel, text):
+    """`var x: Dictionary = d.get(k)` — Nil в не-nullable тип.
+
+    Dictionary/Array/int/Vector* в Godot 4 null не принимают, и падение
+    случается в рантайме, уже после загрузки: поле, таблица или очередь
+    остаются пустыми, а игра останавливается с «assign Nil to Dictionary».
+    gdparse такое пропускает.
+    """
+    errors = []
+    pattern = re.compile(
+        r"^[ \t]*var\s+(\w+)\s*:\s*([A-Za-z_]\w*(?:\[[^\]]*\])?)\s*=\s*",
+        re.M,
+    )
+    for match in pattern.finditer(text):
+        type_name = match.group(2).split("[")[0]
+        if type_name not in NON_NULL_TYPES:
+            continue
+        rhs = _statement_rhs(text, match.end())
+        # `A.get(k) if c else B` — ветку прикрывает само условие; `int(x.get(k))`
+        # — значение заворачивают в преобразование, Nil до переменной не дойдёт.
+        if re.search(r"\bif\b.+\belse\b", rhs):
+            continue
+        if re.match(r"^[A-Za-z_]\w*\(", rhs.strip()):
+            continue
+        if not _get_without_default(rhs):
+            continue
+        line = text.count("\n", 0, match.start()) + 1
+        errors.append(
+            "%s:%d: %s = .get() без значения по умолчанию даёт Nil — "
+            "нужно .get(ключ, значение)" % (rel, line, match.group(1))
+        )
     return errors
 
 

@@ -22,7 +22,10 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 // Точки недавнего пути машины: (x, z, сила приминания, радиус). Массив без
 // значений по умолчанию — иначе Godot не скомпилирует шейдер (см.
 // tools/check_project.py, check_shader_arrays).
-#define TRAIL_MAX 5
+//
+// Размер — литералом: шейдерный компилятор не обязан понимать ни макрос, ни
+// const в размере массива. Совпадение с GrassField.TRAIL_MAX сверяет
+// check_project.py (SHADER_ARRAY_PAIRS), а не глаз.
 
 varying float v_weight;
 varying float v_hue;
@@ -48,7 +51,7 @@ uniform float gust_amount : hint_range(0.0, 1.0) = 0.55;
 uniform float wave_scale : hint_range(0.01, 1.0) = 0.09;
 
 // Колея от машины.
-uniform vec4 car_trail[TRAIL_MAX];
+uniform vec4 car_trail[5];
 uniform float car_trail_count = 0.0;
 uniform float press_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float press_height : hint_range(0.0, 1.5) = 0.55;
@@ -108,7 +111,8 @@ void vertex() {
 	float press = 0.0;
 	vec2 press_dir = vec2(0.0, 0.0);
 	if (car_trail_count >= 2.0) {
-		for (int i = 0; i < TRAIL_MAX - 1; i++) {
+		// 4 отрезка между 5 точками (массив выше).
+		for (int i = 0; i < 4; i++) {
 			if (float(i + 1) >= car_trail_count) {
 				break;
 			}

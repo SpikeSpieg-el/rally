@@ -683,7 +683,7 @@ func _refresh() -> void:
 			elif kind == "toggle":
 				readonly.text = "Вкл." if bool(setup.get(key)) else "Выкл."
 			elif kind == "color":
-				var color: Color = setup.get(key)
+				var color: Color = setup.get(key, Color.WHITE)
 				readonly.text = "#" + color.to_html(false).to_upper()
 		if kind == "gear":
 			var gear: int = field["gear"]

@@ -78,7 +78,7 @@ class GrassShaderTest(unittest.TestCase):
 
     def test_trail_presses_the_grass(self):
         text = read(SHADER)
-        self.assertIn("uniform vec4 car_trail[TRAIL_MAX];", text)
+        self.assertIn("uniform vec4 car_trail[5];", text)
         self.assertIn("car_trail_count", text)
         self.assertIn("press_height", text)
         # Расстояние до отрезка пути, а не до точки: колея — полоса.
@@ -149,6 +149,19 @@ class GrassFieldCodeTest(unittest.TestCase):
         self.assertIn("static func _patch01(", text)
         self.assertNotIn("randf(", text)
 
+    def test_field_has_no_typed_nil_assignments(self):
+        """`var bucket: Dictionary = buckets.get(key)` падало в рантайме.
+
+        Dictionary в Godot 4 не бывает null, поэтому у .get() обязано быть
+        значение по умолчанию — иначе «assign Nil to Dictionary» и поле не
+        собирается вовсе.
+        """
+        for path in (FIELD, STAGE):
+            errors = CHECK._typed_from_nil(str(path), read(path))
+            self.assertEqual(errors, [], path.name)
+        self.assertIn("buckets.get(key, {})", read(FIELD))
+        self.assertIn("buckets.get(key, {})", read(STAGE))
+
     def test_trail_is_limited_and_recovers(self):
         text = read(FIELD)
         self.assertIn("while _trail.size() > TRAIL_MAX", text)
@@ -156,7 +169,7 @@ class GrassFieldCodeTest(unittest.TestCase):
         self.assertIn("_decay_trail(", text)
 
     def test_trail_max_matches_shader_array(self):
-        shader = re.search(r"#define\s+TRAIL_MAX\s+(\d+)", read(SHADER))
+        shader = re.search(r"uniform\s+vec4\s+car_trail\s*\[\s*(\d+)\s*\]", read(SHADER))
         code = re.search(r"const\s+TRAIL_MAX\s*:?=\s*(\d+)", read(FIELD))
         self.assertIsNotNone(shader)
         self.assertIsNotNone(code)
@@ -344,21 +357,23 @@ class GrassCheckProjectTest(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("trail", errors[0])
 
-    def test_constant_mismatch_is_reported(self):
-        original = (CHECK.ROOT, CHECK.SHADER_CONSTANT_PAIRS, CHECK.SHADER_CODE_PAIRS)
+    def test_array_size_mismatch_is_reported(self):
+        original = (CHECK.ROOT, CHECK.SHADER_ARRAY_PAIRS, CHECK.SHADER_CODE_PAIRS)
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "shaders").mkdir()
             (root / "scripts").mkdir()
-            (root / "shaders" / "s.gdshader").write_text("#define TRAIL_MAX 5\n", encoding="utf-8")
+            (root / "shaders" / "s.gdshader").write_text(
+                "shader_type spatial;\nuniform vec4 trail[5];\n", encoding="utf-8"
+            )
             (root / "scripts" / "c.gd").write_text("const TRAIL_MAX := 4\n", encoding="utf-8")
             CHECK.ROOT = str(root)
             CHECK.SHADER_CODE_PAIRS = []
-            CHECK.SHADER_CONSTANT_PAIRS = [("shaders/s.gdshader", "scripts/c.gd", "TRAIL_MAX")]
+            CHECK.SHADER_ARRAY_PAIRS = [("shaders/s.gdshader", "scripts/c.gd", "trail", "TRAIL_MAX")]
             try:
                 errors = CHECK.check_shader_code_pairs()
             finally:
-                CHECK.ROOT, CHECK.SHADER_CONSTANT_PAIRS, CHECK.SHADER_CODE_PAIRS = original
+                CHECK.ROOT, CHECK.SHADER_ARRAY_PAIRS, CHECK.SHADER_CODE_PAIRS = original
         self.assertEqual(len(errors), 1)
         self.assertIn("TRAIL_MAX", errors[0])
 

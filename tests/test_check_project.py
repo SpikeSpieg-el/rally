@@ -140,6 +140,58 @@ class ShowcaseUniformTest(unittest.TestCase):
         self.assertIn("flash", errors[1])
 
 
+class TypedFromNilTest(unittest.TestCase):
+    """Dictionary/Array/int/Vector* в Godot 4 не принимают null.
+
+    `var bucket: Dictionary = buckets.get(key)` падал уже в игре:
+    «Trying to assign value of type 'Nil' to a variable of type 'Dictionary'»,
+    и поле травы не собиралось вовсе. gdparse такое пропускает.
+    """
+
+    def test_repository_has_no_typed_nil_assignments(self):
+        # В check_gdscript_strict живут и другие правила — берём только это.
+        nil_errors = [e for e in CHECK.check_gdscript_strict() if "даёт Nil" in e]
+        self.assertEqual(nil_errors, [])
+
+    def test_get_without_default_is_reported(self):
+        errors = CHECK._typed_from_nil(
+            "demo.gd", "func f(buckets):\n\tvar bucket: Dictionary = buckets.get(key)\n"
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertIn("bucket", errors[0])
+
+    def test_get_with_default_is_accepted(self):
+        self.assertEqual(
+            CHECK._typed_from_nil(
+                "demo.gd", 'func f(d):\n\tvar b: Dictionary = d.get(key, {})\n'
+                '\tvar a: Array = d.get("list", [])\n'
+            ),
+            [],
+        )
+
+    def test_wrapped_and_chained_values_are_accepted(self):
+        self.assertEqual(
+            CHECK._typed_from_nil("demo.gd", "\n".join([
+                "func f(d, game, car):",
+                '\tvar n: int = game.get("times").size()',
+                '\tvar ok: bool = car != null and bool(car.get("external"))',
+                '\tvar t: Color = d.get("c") if d.get("c") is Color else Color.WHITE',
+                '\tvar total: int = int(d.get("n")) + 1',
+                '\tvar node: Node3D = d.get("node")',
+            ])),
+            [],
+        )
+
+    def test_multiline_get_with_default_is_accepted(self):
+        self.assertEqual(
+            CHECK._typed_from_nil(
+                "demo.gd",
+                'func f(d):\n\tvar rec: Dictionary = d.get(\n\t\tkey,\n\t\t{}\n\t)\n',
+            ),
+            [],
+        )
+
+
 class ShadowedNameTest(unittest.TestCase):
     """Имена параметров не должны затенять члены базовых классов."""
 

@@ -186,16 +186,21 @@ func build(
 			var cx: int = clampi(int((x - rect.position.x) / chunk), 0, cols - 1)
 			var cz: int = clampi(int((z - rect.position.y) / chunk), 0, rows - 1)
 			var key: int = cz * cols + cx
-			var bucket: Dictionary = buckets.get(key)
-			if bucket == null:
+			# Dictionary в Godot 4 не бывает null: у .get() обязано быть
+			# значение по умолчанию, иначе «assign Nil to Dictionary».
+			var bucket: Dictionary = buckets.get(key, {})
+			if bucket.is_empty():
 				bucket = {"xform": [], "custom": []}
 				buckets[key] = bucket
-			(bucket["xform"] as Array).append(Transform3D(blade_basis, Vector3(x, ground - GROUND_SINK, z)))
+			var xform_list: Array = bucket["xform"]
+			var custom_list: Array = bucket["custom"]
+			xform_list.append(Transform3D(blade_basis, Vector3(x, ground - GROUND_SINK, z)))
 			# INSTANCE_CUSTOM: (фаза ветра, жёсткость, запас высоты, сухость).
-			(bucket["custom"] as Array).append(Color(h1, h2, clampf(patch_scale * 0.5, 0.0, 1.0), dry))
+			custom_list.append(Color(h1, h2, clampf(patch_scale * 0.5, 0.0, 1.0), dry))
 	var built: int = 0
 	for key in buckets:
-		_build_chunk(int(key), buckets[key] as Dictionary, cols, chunk, rect)
+		var payload: Dictionary = buckets[key]
+		_build_chunk(int(key), payload, cols, chunk, rect)
 		built += 1
 		if built % 16 == 15:
 			await get_tree().process_frame
@@ -301,7 +306,8 @@ func _build_chunk(key: int, bucket: Dictionary, cols: int, chunk: float, rect: R
 		rect.position.y + (float(cz) + 0.5) * chunk
 	)
 	for i in range(count):
-		centre.y += (xforms[i] as Transform3D).origin.y
+		var point: Transform3D = xforms[i]
+		centre.y += point.origin.y
 	centre.y /= float(count)
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -318,7 +324,8 @@ func _build_chunk(key: int, bucket: Dictionary, cols: int, chunk: float, rect: R
 		low_y = minf(low_y, xform.origin.y)
 		high_y = maxf(high_y, xform.origin.y)
 		multimesh.set_instance_transform(i, xform)
-		multimesh.set_instance_custom_data(i, customs[i] as Color)
+		var custom: Color = customs[i]
+		multimesh.set_instance_custom_data(i, custom)
 	var reach: float = chunk * 0.75 + 2.0
 	var box := AABB(
 		Vector3(-reach, low_y - 2.0, -reach),
