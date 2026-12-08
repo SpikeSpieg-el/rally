@@ -66,6 +66,7 @@ const NeedleTexture = preload("res://textures/environment/needles.png")
 const RockTexture = preload("res://textures/environment/rock.png")
 const BarkTexture = preload("res://textures/environment/bark.png")
 const SpeedShader = preload("res://shaders/speed_fx.gdshader")
+const RainLensShader = preload("res://shaders/rain_drops.gdshader")
 const Ps1Materials = preload("res://scripts/ps1_materials.gd")
 const NightSkyShader = preload("res://shaders/night_sky.gdshader")
 const RoadSignScene = preload("res://scenes/props/road_sign.tscn")
@@ -322,6 +323,8 @@ var resume_button: Button = null
 var again_button: Button = null
 var pause_buttons: Array[Button] = []
 var speed_rect: ColorRect = null
+var _rain_lens_rect: ColorRect = null
+var _rain_lens_mat: ShaderMaterial = null
 
 
 func _enter_tree() -> void:
@@ -5296,6 +5299,7 @@ func _setup_world_effects() -> void:
 			_screen_look.configure_for_track(track)
 		if speed_rect.get_parent() == hud and hud.get_node_or_null("RallyHUD") != null:
 			hud.move_child(speed_rect, 0)
+		_setup_rain_lens()
 		return
 	# Старый простой ColorRect без скрипта экрана: числа всё равно из узла.
 	speed_rect = hud.get_node_or_null("SpeedShaderRect") as ColorRect
@@ -5320,6 +5324,82 @@ func _setup_world_effects() -> void:
 			float(cfg.retro_resolution_height), cfg.color_bits_for(track), cfg.dither_for(track)
 		)
 		cfg.apply_shader_overrides(speed_fx_material, cfg.screen_shader_overrides)
+	_setup_rain_lens()
+
+
+## Капли на линзе — экранный слой rain_drops ПОД ретро-фильтром speed_fx
+## (порядок слоёв из shaders/README_RU.md). Создаётся один раз при сборке
+## HUD, дальше живёт только на uniform'ах: интенсивность из погоды,
+## диагональ смаза — из узла Speed.
+func _setup_rain_lens() -> void:
+	if hud == null or speed_rect == null or speed_rect.get_parent() != hud:
+		return
+	if _rain_lens_rect != null and is_instance_valid(_rain_lens_rect):
+		return
+	_rain_lens_rect = ColorRect.new()
+	_rain_lens_rect.name = "RainRect"
+	_rain_lens_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rain_lens_mat = ShaderMaterial.new()
+	_rain_lens_mat.shader = RainLensShader
+	_rain_lens_rect.material = _rain_lens_mat
+	_rain_lens_rect.visible = false
+	hud.add_child(_rain_lens_rect)
+	_rain_lens_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Ниже SpeedShaderRect — фильтр пикселизует капли, выше панелей HUD нет:
+	# вставка перед фильтром оставляет порядок [Rain, Speed, RallyHUD].
+	hud.move_child(_rain_lens_rect, speed_rect.get_index())
+	if _screen_look != null:
+		_rain_lens_mat.set_shader_parameter("resolution_y", float(_screen_look.pixel_height))
+
+
+## Каждый кадр: капли на линзе — из погоды (только дождь) и из скорости.
+## Без осадков слой гасится целиком — кадр не платит за выборку экрана.
+func _update_rain_lens(speed_kmh: float) -> void:
+	if _rain_lens_mat == null or _rain_lens_rect == null or not is_instance_valid(_rain_lens_rect):
+		return
+	var base := 0.0
+	if weather != null and weather.has_precipitation() \
+			and weather.precipitation == WeatherType.Precipitation.RAIN:
+		base = clampf(weather.precipitation_intensity, 0.0, 1.0)
+	if base <= 0.001:
+		_rain_lens_rect.visible = false
+		return
+	var speed_f := 0.0
+	if _speed_feel != null:
+		speed_f = _speed_feel.intensity_for(speed_kmh, _track_allows_speed())
+	else:
+		speed_f = clampf(speed_kmh / 220.0, 0.0, 1.0)
+	_rain_lens_rect.visible = true
+	# На ходу брызг на стекле ощутимо больше — но ливень важнее лимита.
+	_rain_lens_mat.set_shader_parameter("intensity", minf(1.0, base * (1.0 + 0.45 * speed_f)))
+	_rain_lens_mat.set_shader_parameter("speed", speed_f)
+
+
+## Каждый кадр: штрихи мирового дождя наклоняются по относительной
+## скорости капли (падение + ветер − скорость машины) и вытягиваются —
+## на трассе дождь читается объёмным, а не вертикальным полотном.
+func _update_rain_streak(car_velocity: Vector3) -> void:
+	if _weather_particles == null or weather == null:
+		return
+	if weather.precipitation != WeatherType.Precipitation.RAIN:
+		return
+	var quad := _weather_particles.draw_pass_1 as QuadMesh
+	if quad == null:
+		return
+	var mat := quad.material as ShaderMaterial
+	if mat == null or mat.shader == null:
+		return
+	var fall := 25.0
+	var pm := _weather_particles.process_material as ParticleProcessMaterial
+	if pm != null:
+		fall = (pm.initial_velocity_min + pm.initial_velocity_max) * 0.5
+	var wind := Vector3(weather.wind_speed, 0.0, weather.wind_speed * 0.35)
+	var relative := wind + Vector3(0.0, -fall, 0.0) - car_velocity
+	if relative.length_squared() < 0.25:
+		relative = Vector3(0.0, -1.0, 0.0)
+	var horizontal := Vector2(relative.x, relative.z).length()
+	mat.set_shader_parameter("rain_dir", relative.normalized())
+	mat.set_shader_parameter("stretch", clampf(1.0 + horizontal / 25.0, 1.0, 3.0))
 
 
 ## Узел с числами эффекта скорости. Нет в сцене — добавляем из шаблона,
@@ -5923,6 +6003,7 @@ func _process(delta: float) -> void:
 	# остаются в мировых координатах и не перемещаются вместе с машиной.
 	if _weather_particles != null and car != null and not get_tree().paused:
 		_weather_particles.global_position = _anchor_for(car.global_position, car.linear_velocity)
+		_update_rain_streak(car.linear_velocity)
 	# Во время переназначения и в кадре закрытия клавиша паузы не должна
 	# закрывать саму паузу или запускать повторно назначенное действие.
 	if input_settings != null and input_settings.blocks_actions():
@@ -5978,6 +6059,7 @@ func _process(delta: float) -> void:
 		var intensity: float = _speed_feel.intensity_for(speed, _track_allows_speed())
 		speed_fx_material.set_shader_parameter("speed_intensity", intensity)
 		speed_fx_material.set_shader_parameter("camera_mode", camera_mode)
+	_update_rain_lens(speed)
 	_report_speed_fx(speed)
 	_hud_clock += delta
 	if _hud_clock >= HUD_REFRESH:

@@ -79,6 +79,6 @@ void fragment() {
 	ALBEDO = mix(wet * 0.55, wet, clamp(coverage, 0.0, 1.0));
 	ROUGHNESS = mix(0.22, 0.55, speckle);
 	SPECULAR = mix(0.18, 0.55, blood_gloss);
-	EMISSION = blood_color * 0.1 * coverage;
+	// Без EMISSION: кровь не светится в темноте — её даёт только свет сцены.
 	ALPHA = clamp(coverage * 1.85, 0.0, 0.95);
 }

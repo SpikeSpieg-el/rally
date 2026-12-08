@@ -35,9 +35,10 @@
 ## Экранные слои: порядок и подключение
 
 В игре уже есть ретро-фильтр `speed_fx` на `HUD/SpeedShaderRect`
-(`RallyScreenLook`). Новые слои ставятся рядом, ColorRect'ами с
-`mouse_filter = MOUSE_FILTER_IGNORE`. Порядок важен: фильтр обязан быть
-**выше** того, что он пикселизует:
+(`RallyScreenLook`) и капли `rain_drops` на `HUD/RainRect` — их создаёт
+`rally_stage._setup_rain_lens()` при сборке HUD. Новые слои ставятся
+рядом, ColorRect'ами с `mouse_filter = MOUSE_FILTER_IGNORE`. Порядок
+важен: фильтр обязан быть **выше** того, что он пикселизует:
 
 ```
 CanvasLayer (HUD)
@@ -160,7 +161,10 @@ UV дробится на `flame_cells` «пикселей» — языки рв�
 `rect.visible = intensity > 0.0`.
 
 Ключевые uniform'ы: `intensity` (0–1), `drop_scale` (меньше — крупнее
-капли), `fall_speed`, `refraction`, `color_levels`, `resolution_y`.
+капли), `fall_speed`, `speed` (0–1 — на ходу поток сносит вбок и
+ускоряется), `refraction`, `color_levels`, `resolution_y`. В игре слой
+создаёт `rally_stage._setup_rain_lens()` под `speed_fx`; `intensity`
+из погоды, `speed` — из узла Speed, пушит `_update_rain_lens()`.
 
 ### 8. `mud_splat.gdshader` — грязь на лобовом
 
@@ -211,8 +215,10 @@ UV дробится на `flame_cells` «пикселей» — языки рв�
   `mud_splat` на экране: `coverage` растёт от пыли этапа, стеклоочиститель
   гоняет `wipe` (0 → 1 за проход), после прохода `coverage` сбрасывается.
 - **Осадки** (`scripts/effects/rally_precipitation_effect.gd`) —
-  `rain_drops` рядом с каплями геометрии: линза мокрая, когда идёт дождь
-  (`intensity` синхронизируйте с силой осадков).
+  `rain_streak` на мировых каплях: струя наклоняется и вытягивается по
+  относительной скорости машины (`rally_stage._update_rain_streak`);
+  `rain_drops` на линзе: линза мокрая, когда идёт дождь, а на ходу
+  поток сносит вбок (`_update_rain_lens` пушит `intensity` и `speed`).
 - **Окружение этапа** — `sky_day_sunset` уже стоит дневным небом основной
   игры (`rally_stage._configure_world()`): материал `day_sky_material` в
   `RallyStageSettings` целиком правится в инспекторе, а погода накидывает

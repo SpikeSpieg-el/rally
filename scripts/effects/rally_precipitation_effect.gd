@@ -127,6 +127,9 @@ const ADVANCED := [
 		_refresh()
 
 var _applying := false
+## Мировой дождь-струя: квады билбордятся вдоль относительного направления
+## капли (см. shaders/rain_streak.gdshader), у снега — прежний StandardMaterial.
+const RainStreakShader = preload("res://shaders/rain_streak.gdshader")
 
 
 func _ready() -> void:
@@ -223,16 +226,27 @@ func _apply_visuals() -> void:
 		quad = QuadMesh.new()
 		draw_pass_1 = quad
 	quad.size = particle_size
-	var mat := quad.material as StandardMaterial3D
-	if mat == null:
-		mat = StandardMaterial3D.new()
-		quad.material = mat
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.billboard_keep_scale = true
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y if kind == Kind.RAIN else BaseMaterial3D.BILLBOARD_ENABLED
-	mat.albedo_color = color
+	if kind == Kind.RAIN:
+		# Дождь получает свой шейдер: струя наклоняется и вытягивается по
+		# относительной скорости капли — rally_stage._update_rain_streak().
+		var streak := quad.material as ShaderMaterial
+		if streak == null or streak.shader == null:
+			streak = ShaderMaterial.new()
+			streak.shader = RainStreakShader
+			quad.material = streak
+		streak.set_shader_parameter("rain_color", color)
+	else:
+		# Снег — прежний билборд-квад, флейки не «течут» вдоль потока.
+		var mat := quad.material as StandardMaterial3D
+		if mat == null:
+			mat = StandardMaterial3D.new()
+			quad.material = mat
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.billboard_keep_scale = true
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.albedo_color = color
 	lifetime = maxf(0.2, lifetime_seconds)
 	preprocess = minf(lifetime, 2.0)
 	visibility_aabb = visible_bounds

@@ -1,6 +1,8 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+render_mode cull_disabled, depth_draw_never, blend_mix;
 
+// Следы шин освещаются сценой (без unshaded): ночью и под фарами следы
+// ведут себя как часть дороги, а не как наклеенная плоскость.
 void fragment() {
 	// Неровный, полупрозрачный отпечаток, а не сплошная нарисованная полоса.
 	float edge = smoothstep(0.0, 0.22, UV.x) * smoothstep(0.0, 0.22, 1.0 - UV.x);
