@@ -54,6 +54,43 @@ class ShaderArrayTest(unittest.TestCase):
         self.assertIn("uniform-массива", errors[0])
 
 
+class ShaderBuiltinTest(unittest.TestCase):
+    """GDScript-функции в шейдере валят компиляцию целиком.
+
+    `deg_to_rad()` есть только в GDScript. Небо однажды именно так и пропало:
+    «Не найдена соответствующая функция для: deg_to_rad» + «Shader compilation
+    failed», и на месте неба остался пустой цвет. В шейдере — только GLSL и
+    встроенные PI/TAU/E.
+    """
+
+    def test_repository_shaders_use_glsl_only(self):
+        self.assertEqual(CHECK.check_shader_builtins(), [])
+
+    def test_gdscript_helper_is_reported(self):
+        import tempfile
+
+        original = CHECK.SHADERS_DIR
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "shaders"
+            path.mkdir()
+            (path / "bad.gdshader").write_text(
+                "shader_type sky;\nvoid sky() {\n\tfloat a = deg_to_rad(90.0);\n}\n",
+                encoding="utf-8",
+            )
+            (path / "fine.gdshaderinc").write_text(
+                "// deg_to_rad() в комментарии — не ошибка\n"
+                "float f(float v) { return clamp(v, 0.0, 1.0); }\n",
+                encoding="utf-8",
+            )
+            CHECK.SHADERS_DIR = str(path)
+            try:
+                errors = CHECK.check_shader_builtins()
+            finally:
+                CHECK.SHADERS_DIR = original
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("deg_to_rad", errors[0])
+
+
 class MaterialPropertyTest(unittest.TestCase):
     """`specular` — имя из Godot 3.x; в 4.x это metallic_specular."""
 

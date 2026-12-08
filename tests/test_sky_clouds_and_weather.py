@@ -97,6 +97,11 @@ class SkyCloudLayersTest(unittest.TestCase):
         # Облако перетекает само в себя: форма не «застывшая картинка».
         self.assertIn("vec2 evolve = vec2(TIME * 0.02, -TIME * 0.012);", density)
 
+    def test_wind_angle_is_converted_inside_the_shader(self):
+        shader = read("shaders/sky_day_sunset.gdshader")
+        # deg_to_rad() живёт в GDScript: в шейдере он валит компиляцию целиком.
+        self.assertIn("float wind_rad = cloud_wind_angle * 0.017453292519943295;", shader)
+
     def test_weather_drives_shape_height_and_wind(self):
         shader = read("shaders/sky_day_sunset.gdshader")
         for name in FLOAT_UNIFORMS:

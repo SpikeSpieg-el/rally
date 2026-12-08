@@ -263,6 +263,20 @@ SURFACE_EFFECTS = "scripts/surface_effects.gd"
 SHOWCASE_CODE = "scripts/effects/shader_showcase.gd"
 SHADERS_DIR = "shaders"
 
+# Функции GDScript, которых в шейдере НЕТ. Движок валит компиляцию целиком
+# («Не найдена соответствующая функция для: deg_to_rad»), и небо/эффект молча
+# пропадает из кадра: так уже случилось с sky_day_sunset.gdshader, где угол
+# ветра переводили в радианы через deg_to_rad(). В шейдере — только GLSL и
+# встроенные константы (PI, TAU, E).
+GDSCRIPT_ONLY_IN_SHADERS = (
+    "deg_to_rad", "rad_to_deg", "clampf", "clampi", "maxf", "maxi",
+    "minf", "mini", "lerpf", "absf", "signf", "wrapf", "wrapi",
+    "snappedf", "snappedi", "is_zero_approx", "is_equal_approx",
+    "randf", "randf_range", "randi_range", "move_toward", "fposmod",
+)
+# Типы GDScript: в шейдере они называются vec2/vec3/vec4/mat3/mat4.
+GDSCRIPT_TYPES_IN_SHADERS = ("Vector2", "Vector3", "Vector4", "Color", "Basis", "Transform3D", "Quaternion")
+
 
 def check_shader_arrays():
     """Uniform-массивы без значений по умолчанию.
@@ -290,6 +304,44 @@ def check_shader_arrays():
                 "скомпилирует шейдер: %s"
                 % (rel, index + 1, stripped.rstrip(";"))
             )
+    return errors
+
+
+
+def check_shader_builtins():
+    """GDScript-функции и типы в шейдерах.
+
+    Godot shading language умеет `clamp`, `max`, `min`, `mix`, но не
+    `clampf`/`maxf`/`mixf`, а `deg_to_rad()` и `Vector3()` живут только в
+    GDScript. Одна такая строка — и шейдер не компилируется целиком: в консоли
+    «Shader compilation failed», в кадре — голый цвет или пустое небо.
+    Проверяем весь пак шейдеров, включая инклюды.
+    """
+    errors = []
+    root = os.path.join(ROOT, SHADERS_DIR)
+    for name in sorted(os.listdir(root)):
+        if not name.endswith((".gdshader", ".gdshaderinc")):
+            continue
+        rel = "%s/%s" % (SHADERS_DIR, name)
+        with open(os.path.join(root, name), encoding="utf-8") as handle:
+            lines = handle.read().split("\n")
+        for index, line in enumerate(lines):
+            # Комментарии не считаем: в них эти имена как раз и объясняются.
+            code = line.split("//")[0]
+            for function in GDSCRIPT_ONLY_IN_SHADERS:
+                if re.search(r"\b%s\s*\(" % function, code):
+                    errors.append(
+                        "%s:%d: %s() есть только в GDScript — шейдер не "
+                        "скомпилируется (нужен GLSL: clamp/max/min/radians)"
+                        % (rel, index + 1, function)
+                    )
+            for type_name in GDSCRIPT_TYPES_IN_SHADERS:
+                if re.search(r"\b%s\s*\(" % type_name, code):
+                    errors.append(
+                        "%s:%d: %s() — тип GDScript, в шейдере нужен "
+                        "vec2/vec3/vec4/mat3/mat4/Color-эквивалент"
+                        % (rel, index + 1, type_name)
+                    )
     return errors
 
 
@@ -1173,6 +1225,7 @@ def main():
         + check_constructors()
         + check_fx_profiles()
         + check_shader_arrays()
+        + check_shader_builtins()
         + check_showcase_uniforms()
         + check_material_props()
         + check_shadowed_names()
