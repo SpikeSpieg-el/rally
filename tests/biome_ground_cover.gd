@@ -63,8 +63,14 @@ func _run() -> void:
 	var defaults = load("res://data/stage/default_prop_library.tres")
 	var cfg = load("res://data/stage/default_scenery.tres")
 	var covers: Array[RallyProp] = defaults.ground_cover_props(cfg.ground_cover_prop_ids)
-	check(covers.size() == 4, "grass2, grass3, грибы и цветы зарегистрированы как заполнение")
-	check(defaults.by_id("grass2").supports_biome("forest"), "grass2 растёт в лесу")
+	check(covers.size() == 2, "по умолчанию заполнением остаются грибы и цветы, без травяных карточек")
+	check(cfg.ground_cover_prop_ids.is_empty(), "старый массовый список травы выключен")
+	check(cfg.extra_grass_prop_ids.is_empty(), "дополнительный проход карточной травы выключен")
+	check(is_zero_approx(cfg.extra_grass_density), "дополнительная плотность карточной травы равна нулю")
+	check(is_zero_approx(defaults.by_id("grass").weight), "обычная карточная трава не попадает в рассадку")
+	check(not defaults.by_id("grass2").ground_cover, "grass2 не включён в массовый покров")
+	check(not defaults.by_id("grass3").ground_cover, "grass3 не включён в массовый покров")
+	check(defaults.by_id("grass2").supports_biome("forest"), "grass2 сохраняет фильтр биома для совместимости")
 	check(
 		not defaults.by_id("grass3").supports_biome("forest"),
 		"grass3 не смешивается с лесной травой"

@@ -21,11 +21,14 @@ class ResourceIntegrityTest(unittest.TestCase):
                 bad.append(str(path.relative_to(ROOT)))
         self.assertEqual(bad, [], "Unresolved merge markers in Godot files")
 
-    def test_default_scenery_preserves_both_density_settings(self):
+    def test_default_scenery_keeps_decorative_fill_but_disables_legacy_grass(self):
         text = (ROOT / "data/stage/default_scenery.tres").read_text(encoding="utf-8")
-        for name in ("ground_cover_density", "extra_grass_density"):
-            assignments = re.findall(rf"^{name}\s*=\s*(.+)$", text, re.MULTILINE)
-            self.assertEqual(assignments, ["2.5"], name)
+        assignments = {
+            name: re.findall(rf"^{name}\s*=\s*(.+)$", text, re.MULTILINE)
+            for name in ("ground_cover_density", "extra_grass_density")
+        }
+        self.assertEqual(assignments["ground_cover_density"], ["2.5"])
+        self.assertEqual(assignments["extra_grass_density"], ["0.0"])
 
 
 if __name__ == "__main__":
