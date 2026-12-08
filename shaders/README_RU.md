@@ -213,9 +213,11 @@ UV дробится на `flame_cells` «пикселей» — языки рв�
 - **Осадки** (`scripts/effects/rally_precipitation_effect.gd`) —
   `rain_drops` рядом с каплями геометрии: линза мокрая, когда идёт дождь
   (`intensity` синхронизируйте с силой осадков).
-- **Окружение этапа** (`scripts/track/stage_dressing.gd`, сцены трасс) —
-  `foliage_wind` на траве/флагах, `sky_day_sunset` в `WorldEnvironment`
-  для дневных трасс, `gravel_spray` для пыли на раскатах.
+- **Окружение этапа** — `sky_day_sunset` уже стоит дневным небом основной
+  игры (`rally_stage._configure_world()`): материал `day_sky_material` в
+  `RallyStageSettings` целиком правится в инспекторе, а погода накидывает
+  в дубликат цвета трассы, землю и облачность (`RallyWeatherConfig.cloudiness`).
+  Там же `foliage_wind` на траве/флагах и `gravel_spray` для пыли на раскатах.
 - **Гараж и меню** — `car_paint_rally` на болидах в шоуруме
   (`sun_direction` — свет шоурума).
 - **Скорость** — `speed_streaks` рядом с уже имеющимся `speed_fx`

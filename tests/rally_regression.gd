@@ -56,7 +56,15 @@ func _run() -> void:
 	day_track.night_mode = false
 	stage.track = day_track
 	stage._configure_world()
-	_check(environment_node.environment.sky.sky_material is ProceduralSkyMaterial, "дневные трассы должны сохранять обычное небо")
+	var day_sky := environment_node.environment.sky.sky_material as ShaderMaterial
+	_check(day_sky != null, "дневные трассы должны получить шейдер неба")
+	if day_sky != null:
+		_check(
+			day_sky.shader != null
+				and day_sky.shader.resource_path.ends_with("sky_day_sunset.gdshader"),
+			"днём должен работать sky_day_sunset"
+		)
+		_check(_shader_has_uniform(day_sky.shader, "cloud_amount"), "погода должна двигать облачность")
 	stage.free()
 	environment_node.free()
 	moon.free()

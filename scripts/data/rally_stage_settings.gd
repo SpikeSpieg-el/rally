@@ -114,6 +114,14 @@ extends Resource
 @export_range(0.0, 200.0, 1.0) var anchor_velocity_limit: float = 50.0
 
 @export_group("Окружение и постобработка")
+## Дневное небо — шейдер `sky_day_sunset.gdshader`. Откройте материал в
+## инспекторе: там все uniform'ы (палитра, закат, солнце, облака, сетка,
+## ступени тона). При заезде код обновляет в ДУБЛИКАТЕ материала только
+## погодные поля: day_top_color / day_horizon_color / ground_color из
+## трассы с тонировкой погоды и cloud_amount из RallyWeatherConfig —
+## ваши ручные значения в ресурсе не затираются. Пусто — запасное
+## процедурное небо, как до появления шейдера.
+@export var day_sky_material: ShaderMaterial = null
 ## Свечение (glow) в PS1-режиме и без него.
 @export_range(0.0, 4.0, 0.01) var glow_intensity_ps1: float = 0.20
 @export_range(0.0, 4.0, 0.01) var glow_intensity_normal: float = 0.45

@@ -4795,6 +4795,30 @@ func _spawn_checkpoints() -> void:
 # ---------------------------------------------------------------- окружение
 
 
+## Дневное небо из шейдера sky_day_sunset, если материал задан в настройках
+## этапа (`day_sky_material`). Погода двигает uniform'ы: цвета трассы с
+## погодной тонировкой, цвет земли и облачность (при осадках — не ниже
+## 0.85). Пишем в ДУБЛИКАТ материала: ресурс из инспектора остаётся с
+## ручными значениями пользователя и не пачкается при каждой пересборке.
+## false — материала нет, вызывающий код ставит запасное процедурное небо.
+func _configure_day_sky(sky: Sky, sky_top: Color, sky_horizon: Color, ground: Color) -> bool:
+	var cfg := s_settings()
+	var source: ShaderMaterial = cfg.day_sky_material
+	if source == null or source.shader == null:
+		return false
+	var mat := source.duplicate() as ShaderMaterial
+	mat.set_shader_parameter("day_top_color", sky_top)
+	mat.set_shader_parameter("day_horizon_color", sky_horizon)
+	mat.set_shader_parameter("ground_color", ground)
+	if weather != null:
+		var clouds := weather.cloudiness
+		if weather.has_precipitation():
+			clouds = maxf(clouds, 0.85)
+		mat.set_shader_parameter("cloud_amount", clouds)
+	sky.sky_material = mat
+	return true
+
+
 func _configure_world() -> void:
 	# Погода «КАК НА ТРАССЕ» (weather == null) оставляет всё как в .tres.
 	# Все константы постобработки живут в RallyStageSettings (инспектор).
@@ -4950,13 +4974,19 @@ func _configure_world() -> void:
 			night_material.set_shader_parameter("star_intensity", star_intensity)
 			sky.sky_material = night_material
 		else:
-			var day_material := ProceduralSkyMaterial.new()
-			day_material.sky_top_color = sky_top
-			day_material.sky_horizon_color = sky_horizon
-			day_material.ground_bottom_color = track.ground_color * (0.28 if explicit_time == WeatherType.TimeOfDay.MORNING else 0.4)
-			day_material.ground_horizon_color = sky_horizon
-			day_material.sky_curve = sky_curve
-			sky.sky_material = day_material
+			var day_ground := track.ground_color * (
+				0.28 if explicit_time == WeatherType.TimeOfDay.MORNING else 0.4
+			)
+			# Дневное небо — шейдер sky_day_sunset (погода двигает цвета и
+			# облачность); без материала в настройках — прежнее процедурное.
+			if not _configure_day_sky(sky, sky_top, sky_horizon, day_ground):
+				var day_material := ProceduralSkyMaterial.new()
+				day_material.sky_top_color = sky_top
+				day_material.sky_horizon_color = sky_horizon
+				day_material.ground_bottom_color = day_ground
+				day_material.ground_horizon_color = sky_horizon
+				day_material.sky_curve = sky_curve
+				sky.sky_material = day_material
 		env.background_mode = Environment.BG_SKY
 		env.background_energy_multiplier = 1.0
 		env.sky = sky
