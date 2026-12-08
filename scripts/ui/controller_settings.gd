@@ -333,7 +333,8 @@ func _on_lightbar_pressed() -> void:
 	var palette: Array = controller.call("lightbar_palette")
 	if palette.is_empty():
 		return
-	var current: Color = controller.get("lightbar_color", Color.WHITE)
+	var raw_current: Variant = controller.get("lightbar_color")
+	var current: Color = raw_current if raw_current is Color else Color.WHITE
 	var index: int = 0
 	var best_distance: float = INF
 	for i in range(palette.size()):

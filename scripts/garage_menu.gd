@@ -683,7 +683,10 @@ func _refresh() -> void:
 			elif kind == "toggle":
 				readonly.text = "Вкл." if bool(setup.get(key)) else "Выкл."
 			elif kind == "color":
-				var color: Color = setup.get(key, Color.WHITE)
+				# Object/Resource.get() принимает ТОЛЬКО имя свойства (дефолта
+				# нет, в отличие от Dictionary.get()), поэтому Nil ловим сами.
+				var raw_color: Variant = setup.get(key)
+				var color: Color = raw_color if raw_color is Color else Color.WHITE
 				readonly.text = "#" + color.to_html(false).to_upper()
 		if kind == "gear":
 			var gear: int = field["gear"]

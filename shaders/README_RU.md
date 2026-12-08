@@ -322,9 +322,11 @@ UV дробится на `flame_cells` «пикселей» — языки рв�
   `scripts/track/grass_field.gd`, включая размер массива `car_trail[5]` против
   константы `TRAIL_MAX` — в шейдере он литералом, потому что компилятор не
   обязан понимать макрос в размере массива), и поля настроек, которые читает
-  код (`check_settings_consumers`). Там же `_typed_from_nil`: `var x: Dictionary
-  = d.get(k)` — это Nil в не-nullable тип и падение в рантайме, у `.get()`
-  обязано быть значение по умолчанию.
+  код (`check_settings_consumers`). Там же два правила про `.get()`:
+  `_typed_from_nil` (результат `.get()` в не-nullable тип — это Nil и падение
+  в рантайме) и `_object_get_arity` (дефолт есть только у `Dictionary.get()`,
+  у `Object.get()` ровно один аргумент — иначе Parse Error и скрипт не
+  грузится).
 - `python3 tools/check_project.py` сверяет uniform'ы витрины с шейдерами:
   опечатка в `_shader_material(...)` или `set_shader_parameter(...)` всплывает
   как ошибка (Godot молча игнорирует такие имена). Тот же чек гоняют

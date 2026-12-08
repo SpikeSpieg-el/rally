@@ -192,6 +192,78 @@ class TypedFromNilTest(unittest.TestCase):
         )
 
 
+class ObjectGetArityTest(unittest.TestCase):
+    """Dictionary.get(key, default) ≠ Object.get(property).
+
+    У Object/Resource/RefCounted `.get()` принимает РОВНО один аргумент. Когда
+    «на всякий случай» дописали дефолт, Godot выдал «Parse Error: Too many
+    arguments for get() call. Expected at most 1 but received 2» и не загрузил
+    скрипт целиком — каскадом упали все, кто его прелоадит (title_screen,
+    input_settings, rally_visual_effects).
+    """
+
+    def test_repository_has_no_two_argument_object_get(self):
+        arity_errors = [e for e in CHECK.check_gdscript_strict() if "Object.get()" in e]
+        self.assertEqual(arity_errors, [])
+
+    def test_object_receiver_with_default_is_reported(self):
+        errors = CHECK._object_get_arity("demo.gd", "\n".join([
+            "extends Node",
+            "var controller: Object",
+            "func f(setup: PropType):",
+            '\tvar a: Color = setup.get("tint", Color.WHITE)',
+            '\tvar b: Color = controller.get("lightbar_color", Color.WHITE)',
+            "",
+        ]))
+        self.assertEqual(len(errors), 2)
+        self.assertIn("setup", errors[0])
+        self.assertIn("controller", errors[1])
+
+    def test_multiline_signature_parameter_is_reported(self):
+        errors = CHECK._object_get_arity("demo.gd", "\n".join([
+            "extends Node",
+            "func f(",
+            "\tcfg: RallyStageSettings,",
+            "\tother: int",
+            ") -> void:",
+            '\tvar overrides: Array = cfg.get("screen_shader_overrides", [])',
+            "",
+        ]))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("cfg", errors[0])
+
+    def test_dictionary_and_variant_receivers_are_accepted(self):
+        self.assertEqual(
+            CHECK._object_get_arity("demo.gd", "\n".join([
+                "extends Node",
+                "func f(map: Dictionary, raw: Variant, untyped):",
+                '\tvar a: int = map.get("x", 0)',
+                '\tvar b: Variant = raw.get("x", 1)',
+                '\tvar c: Variant = untyped.get("x", 2)',
+                "",
+            ])),
+            [],
+        )
+
+    def test_same_name_in_another_function_does_not_leak(self):
+        """`a`/`b` из соседней функции не должны делать лямбду «Vector3».
+
+        На этом правило один раз уже соврало на route_analysis.gd.
+        """
+        self.assertEqual(
+            CHECK._object_get_arity("demo.gd", "\n".join([
+                "extends Node",
+                "func one():",
+                "\tvar a: Vector3 = Vector3.ZERO",
+                "func two():",
+                "\tvar rows: Array = []",
+                "\trows.sort_custom(func(a, b): return float(a.get(\"d\", 0.0)) < float(b.get(\"d\", 0.0)))",
+                "",
+            ])),
+            [],
+        )
+
+
 class ShadowedNameTest(unittest.TestCase):
     """Имена параметров не должны затенять члены базовых классов."""
 
