@@ -1,6 +1,457 @@
 [gd_scene format=3 uid="uid://cj3suxs6mfbqk"]
 
 [ext_resource type="Script" uid="uid://d1tpajwwa6iap" path="res://scripts/effects/shader_showcase.gd" id="1_showcase"]
+[ext_resource type="Shader" uid="uid://drb7cju0tvdv5" path="res://shaders/sky_day_sunset.gdshader" id="2_sky"]
+[ext_resource type="Shader" uid="uid://cq0obk5m43y21" path="res://shaders/car_paint_rally.gdshader" id="3_paint"]
+[ext_resource type="Shader" uid="uid://ddiibqvqtbeve" path="res://shaders/foliage_wind.gdshader" id="4_foliage"]
+[ext_resource type="Shader" uid="uid://dhnmcdk3ei7ci" path="res://shaders/exhaust_flame.gdshader" id="5_flame"]
+[ext_resource type="Shader" uid="uid://bjvbgiof6qxam" path="res://shaders/gravel_spray.gdshader" id="6_spray"]
+[ext_resource type="Shader" uid="uid://dnnibgsmvmo8a" path="res://shaders/impact_ring.gdshader" id="7_ring"]
+[ext_resource type="Shader" uid="uid://bp2gnu11yv1o" path="res://shaders/rain_drops.gdshader" id="8_rain"]
+[ext_resource type="Shader" uid="uid://bttmk4rigpimp" path="res://shaders/mud_splat.gdshader" id="9_mud"]
+[ext_resource type="Shader" uid="uid://cjk0afgvjqwx0" path="res://shaders/speed_fx.gdshader" id="10_fx"]
+[ext_resource type="Shader" uid="uid://tyu81bp2lkbc" path="res://shaders/speed_streaks.gdshader" id="11_streaks"]
+[ext_resource type="Shader" uid="uid://bban3bd8ct0od" path="res://shaders/hit_flash.gdshader" id="12_flash"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("2_sky")
+shader_parameter/day_top_color = Color(0.11, 0.24, 0.56, 1)
+shader_parameter/day_horizon_color = Color(0.42, 0.67, 0.84, 1)
+shader_parameter/sunset_top_color = Color(0.2, 0.18, 0.42, 1)
+shader_parameter/sunset_horizon_color = Color(1, 0.32, 0.16, 1)
+shader_parameter/sunset_glow_color = Color(1, 0.55, 0.25, 1)
+shader_parameter/cloud_light_color = Color(0.92, 0.96, 1, 1)
+shader_parameter/cloud_shadow_color = Color(0.18, 0.24, 0.36, 1)
+shader_parameter/haze_color = Color(0.62, 0.7, 0.8, 1)
+shader_parameter/sunset_amount = 1.0
+shader_parameter/sun_size = 24.373001091125637
+shader_parameter/sun_glow = 3.0
+shader_parameter/cloud_amount = 0.31200001482
+shader_parameter/cloud_scale = 1.29400005494523
+shader_parameter/cloud_detail = 0.1710000081225
+shader_parameter/cloud_shadow_strength = 1.0
+shader_parameter/cloud_type = 0.5150000244625
+shader_parameter/cloud_sharpness = 2.6860001210652302
+shader_parameter/cloud_cell_size = 387.95601557791
+shader_parameter/cloud_base_height = 1077.62404406214
+shader_parameter/cloud_wind_angle = 55.0
+shader_parameter/cloud_wind_speed = 6.0
+shader_parameter/cloud_high_amount = 0.2370000112575
+shader_parameter/cloud_high_height = 5580.663241331493
+shader_parameter/cloud_high_speed = 13.0
+shader_parameter/cirrus_amount = 0.5650000268375
+shader_parameter/cloud_quality = 0.0
+shader_parameter/haze_amount = 0.35
+shader_parameter/haze_height = 0.12
+shader_parameter/horizon_softness = 0.22
+shader_parameter/horizon_glow = 0.55
+shader_parameter/ground_color = Color(0.16, 0.17, 0.15, 1)
+shader_parameter/sky_resolution = 96.0
+shader_parameter/pixelation = 0.0
+shader_parameter/color_levels = 16.0
+shader_parameter/dither_strength = 0.6130000291175
+shader_parameter/color_saturation = 1.05
+shader_parameter/color_exposure = 0.8540000168149999
+
+[sub_resource type="Sky" id="Sky_showcase"]
+sky_material = SubResource("ShaderMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_showcase"]
+background_mode = 2
+sky = SubResource("Sky_showcase")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_agx_white = 2.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+size = Vector2(60, 60)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ground"]
+albedo_color = Color(0.24, 0.21, 0.16, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_paint"]
+radius = 1.1
+height = 2.2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_paint_red"]
+render_priority = 0
+shader = ExtResource("3_paint")
+shader_parameter/paint_tint = Color(0.85, 0.14, 0.18, 1)
+shader_parameter/sun_direction = Vector3(0.4, 0.75, 0.5)
+shader_parameter/sun_color = Color(1, 0.95, 0.85, 1)
+shader_parameter/ambient_color = Color(0.32, 0.36, 0.45, 1)
+shader_parameter/rim_strength = 0.7
+shader_parameter/rim_color = Color(0.45, 0.75, 1, 1)
+shader_parameter/flake_strength = 0.6
+shader_parameter/flake_scale = 90.0
+shader_parameter/flake_color = Color(1, 0.95, 0.85, 1)
+shader_parameter/color_levels = 6.0
+
+[sub_resource type="TorusMesh" id="TorusMesh_paint"]
+inner_radius = 0.42
+outer_radius = 0.72
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_paint_green"]
+render_priority = 0
+shader = ExtResource("3_paint")
+shader_parameter/paint_tint = Color(0.14, 0.5, 0.22, 1)
+shader_parameter/sun_direction = Vector3(0.4, 0.75, 0.5)
+shader_parameter/sun_color = Color(1, 0.95, 0.85, 1)
+shader_parameter/ambient_color = Color(0.32, 0.36, 0.45, 1)
+shader_parameter/rim_strength = 0.6
+shader_parameter/rim_color = Color(0.45, 0.75, 1, 1)
+shader_parameter/flake_strength = 0.35
+shader_parameter/flake_scale = 60.0
+shader_parameter/flake_color = Color(0.9, 1, 0.7, 1)
+shader_parameter/color_levels = 6.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_foliage"]
+render_priority = 0
+shader = ExtResource("4_foliage")
+shader_parameter/alpha_cutoff = 0.4
+shader_parameter/use_vertex_weight = false
+shader_parameter/wind_direction = Vector2(1, 0.35)
+shader_parameter/wind_speed = 1.6
+shader_parameter/wind_strength = 0.16
+shader_parameter/gust_amount = 0.55
+shader_parameter/sway_scale = 0.8
+shader_parameter/translucency = 0.85
+shader_parameter/sun_color = Color(1, 0.9, 0.55, 1)
+shader_parameter/sun_direction = Vector3(0.4, 0.75, 0.5)
+shader_parameter/vertex_snap = 0.8
+shader_parameter/resolution_y = 270.0
+shader_parameter/backlight_levels = 3.0
+shader_parameter/color_levels = 6.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_pipe"]
+size = Vector3(0.34, 0.34, 1.1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pipe"]
+albedo_color = Color(0.16, 0.16, 0.18, 1)
+metallic = 0.8
+roughness = 0.45
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flame_jets"]
+render_priority = 0
+shader = ExtResource("5_flame")
+shader_parameter/shape = 0
+shader_parameter/flame_color = Color(1, 0.42, 0.08, 1)
+shader_parameter/core_color = Color(1, 0.92, 0.62, 1)
+shader_parameter/heat = 1.6
+shader_parameter/flicker = 0.5
+shader_parameter/noise_scale = 5.5
+shader_parameter/billboard = false
+shader_parameter/flame_cells = 16.0
+shader_parameter/fire_levels = 5.0
+shader_parameter/color_levels = 6.0
+shader_parameter/alpha_levels = 3.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flame_core"]
+render_priority = 0
+shader = ExtResource("5_flame")
+shader_parameter/shape = 1
+shader_parameter/flame_color = Color(1, 0.42, 0.08, 1)
+shader_parameter/core_color = Color(1, 0.92, 0.62, 1)
+shader_parameter/heat = 1.8
+shader_parameter/flicker = 0.5
+shader_parameter/noise_scale = 5.0
+shader_parameter/billboard = true
+shader_parameter/flame_cells = 18.0
+shader_parameter/fire_levels = 5.0
+shader_parameter/color_levels = 6.0
+shader_parameter/alpha_levels = 3.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_spray"]
+render_priority = 0
+shader = ExtResource("6_spray")
+shader_parameter/color_levels = 5.0
+shader_parameter/alpha_levels = 0.0
+shader_parameter/noise_scale = 2.6
+shader_parameter/erosion = 0.45
+shader_parameter/alpha_gain = 1.1
+shader_parameter/edge_cells = 16.0
+shader_parameter/billboard = true
+shader_parameter/sun_tint = Color(1, 0.93, 0.78, 1)
+shader_parameter/shade_tint = Color(0.55, 0.6, 0.72, 1)
+shader_parameter/tint_strength = 0.6
+
+[sub_resource type="QuadMesh" id="QuadMesh_spray"]
+material = SubResource("ShaderMaterial_spray")
+size = Vector2(1.1, 1.1)
+
+[sub_resource type="Gradient" id="Gradient_spray"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(1, 1, 1, 0.85, 1, 1, 1, 0.45, 1, 1, 1, 0)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ring_0"]
+render_priority = 0
+shader = ExtResource("7_ring")
+shader_parameter/progress = 0.0
+shader_parameter/intensity = 1.7
+shader_parameter/ring_color = Color(1, 0.72, 0.32, 1)
+shader_parameter/core_color = Color(1, 0.95, 0.85, 1)
+shader_parameter/ring_width = 0.12
+shader_parameter/segments = 8.0
+shader_parameter/spikes = 0.55
+shader_parameter/aspect = 1.0
+shader_parameter/billboard = true
+shader_parameter/color_levels = 5.0
+shader_parameter/alpha_levels = 4.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ring_1"]
+render_priority = 0
+shader = ExtResource("7_ring")
+shader_parameter/progress = 0.0
+shader_parameter/intensity = 1.7
+shader_parameter/ring_color = Color(1, 0.72, 0.32, 1)
+shader_parameter/core_color = Color(1, 0.95, 0.85, 1)
+shader_parameter/ring_width = 0.12
+shader_parameter/segments = 8.0
+shader_parameter/spikes = 0.55
+shader_parameter/aspect = 1.0
+shader_parameter/billboard = true
+shader_parameter/color_levels = 5.0
+shader_parameter/alpha_levels = 4.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ring_2"]
+render_priority = 0
+shader = ExtResource("7_ring")
+shader_parameter/progress = 0.0
+shader_parameter/intensity = 1.7
+shader_parameter/ring_color = Color(1, 0.72, 0.32, 1)
+shader_parameter/core_color = Color(1, 0.95, 0.85, 1)
+shader_parameter/ring_width = 0.12
+shader_parameter/segments = 8.0
+shader_parameter/spikes = 0.55
+shader_parameter/aspect = 1.0
+shader_parameter/billboard = true
+shader_parameter/color_levels = 5.0
+shader_parameter/alpha_levels = 4.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rain"]
+shader = ExtResource("8_rain")
+shader_parameter/intensity = 0.0
+shader_parameter/drop_scale = 14.0
+shader_parameter/fall_speed = 1.2
+shader_parameter/speed = 0.0
+shader_parameter/refraction = 0.016
+shader_parameter/color_levels = 8.0
+shader_parameter/resolution_y = 270.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mud"]
+shader = ExtResource("9_mud")
+shader_parameter/coverage = 0.0
+shader_parameter/wipe = 0.0
+shader_parameter/wipe_origin = Vector2(0.5, -0.15)
+shader_parameter/splat_scale = 10.0
+shader_parameter/mud_color = Color(0.23, 0.16, 0.09, 1)
+shader_parameter/mud_light = Color(0.42, 0.32, 0.18, 1)
+shader_parameter/color_levels = 4.0
+shader_parameter/resolution_y = 270.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fx"]
+shader = ExtResource("10_fx")
+shader_parameter/retro_strength = 1.0
+shader_parameter/resolution_y = 270.0
+shader_parameter/color_levels = 31.0
+shader_parameter/dither_strength = 1.0
+shader_parameter/speed_intensity = 0.0
+shader_parameter/blur_strength = 0.012
+shader_parameter/vignette_strength = 0.12
+shader_parameter/camera_mode = 0
+shader_parameter/blur_gain = 1.5
+shader_parameter/cockpit_scale = 0.8
+shader_parameter/speed_stretch = 0.06
+shader_parameter/speed_stretch_gain = 1.0
+shader_parameter/low_power_mode = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_streaks"]
+shader = ExtResource("11_streaks")
+shader_parameter/speed = 0.0
+shader_parameter/streak_color = Color(1, 0.95, 0.82, 1)
+shader_parameter/edge_color = Color(0.35, 0.6, 1, 1)
+shader_parameter/density = 30.0
+shader_parameter/length_scale = 0.8
+shader_parameter/edge_start = 0.3
+shader_parameter/intensity = 1.0
+shader_parameter/flicker = 0.6
+shader_parameter/color_levels = 6.0
+shader_parameter/alpha_levels = 3.0
+shader_parameter/resolution_y = 270.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flash"]
+shader = ExtResource("12_flash")
+shader_parameter/flash = 0.0
+shader_parameter/flash_color = Color(1, 0.85, 0.5, 1)
+shader_parameter/core_color = Color(1, 1, 1, 1)
+shader_parameter/vignette_start = 0.45
+shader_parameter/crack_amount = 0.6
+shader_parameter/intensity = 1.4
+shader_parameter/color_levels = 5.0
+shader_parameter/vignette_levels = 4.0
+shader_parameter/alpha_levels = 4.0
+shader_parameter/resolution_y = 270.0
 
 [node name="ShaderShowcase" type="Node3D" unique_id=310391258]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.65654016)
 script = ExtResource("1_showcase")
+animate_in_editor = null
+
+[node name="SkyAndTone" type="WorldEnvironment" parent="." unique_id=291409230]
+environment = SubResource("Environment_showcase")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1596233975]
+transform = Transform3D(0.780869, -0.4751, 0.405616, 0, 0.649302, 0.76053, -0.624695, -0.593874, 0.50702, 8, 15, 10)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="Camera" type="Camera3D" parent="." unique_id=237154917]
+transform = Transform3D(1, 0, 0, 0, 0.965289, 0.261184, 0, -0.261184, 0.965289, 0, 3.4, 8.5)
+current = true
+fov = 62.0
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=690244725]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4832363, -2.0168924, 0.95566463)
+mesh = SubResource("PlaneMesh_ground")
+surface_material_override/0 = SubResource("StandardMaterial3D_ground")
+
+[node name="PaintRally" type="Node3D" parent="." unique_id=626834288]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.334246, 1.35, 0)
+
+[node name="PaintSphere" type="MeshInstance3D" parent="PaintRally" unique_id=606327557]
+mesh = SubResource("SphereMesh_paint")
+surface_material_override/0 = SubResource("ShaderMaterial_paint_red")
+
+[node name="PaintTorus" type="MeshInstance3D" parent="PaintRally" unique_id=1824401070]
+transform = Transform3D(0.866025, -0.203368, 0.456773, 0, 0.913545, 0.406737, -0.5, -0.352244, 0.791153, 2.2, -0.35, 0.6)
+mesh = SubResource("TorusMesh_paint")
+surface_material_override/0 = SubResource("ShaderMaterial_paint_green")
+
+[node name="FoliageWind" type="Node3D" parent="." unique_id=1523390935]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 0, 0)
+
+[node name="Blade_0" type="MeshInstance3D" parent="FoliageWind" unique_id=1021705257]
+transform = Transform3D(0.906308, 0, -0.422618, 0, 1, 0, 0.422618, 0, 0.906308, -1.1, 0, 0.14)
+material_override = SubResource("ShaderMaterial_foliage")
+
+[node name="Blade_1" type="MeshInstance3D" parent="FoliageWind" unique_id=1803803432]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -0.74, 0, -0.21)
+material_override = SubResource("ShaderMaterial_foliage")
+
+[node name="Blade_2" type="MeshInstance3D" parent="FoliageWind" unique_id=1418946729]
+transform = Transform3D(0.819152, 0, 0.573576, 0, 1, 0, -0.573576, 0, 0.819152, -0.38, 0, 0.26)
+material_override = SubResource("ShaderMaterial_foliage")
+
+[node name="Blade_3" type="MeshInstance3D" parent="FoliageWind" unique_id=814065324]
+transform = Transform3D(0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, 0.984808, -0.02, 0, -0.08)
+material_override = SubResource("ShaderMaterial_foliage")
+
+[node name="Blade_4" type="MeshInstance3D" parent="FoliageWind" unique_id=1921797501]
+transform = Transform3D(0.882948, 0, 0.469472, 0, 1, 0, -0.469472, 0, 0.882948, 0.34, 0, 0.19)
+material_override = SubResource("ShaderMaterial_foliage")
+
+[node name="Blade_5" type="MeshInstance3D" parent="FoliageWind" unique_id=1901244973]
+transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 0.7, 0, -0.29)
+material_override = SubResource("ShaderMaterial_foliage")
+
+[node name="Blade_6" type="MeshInstance3D" parent="FoliageWind" unique_id=1375703751]
+transform = Transform3D(0.848048, 0, -0.529919, 0, 1, 0, 0.529919, 0, 0.848048, 1.06, 0, 0.09)
+material_override = SubResource("ShaderMaterial_foliage")
+
+[node name="ExhaustFlame" type="Node3D" parent="." unique_id=752524990]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 1.15, 0)
+
+[node name="Pipe" type="MeshInstance3D" parent="ExhaustFlame" unique_id=361117281]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.45)
+mesh = SubResource("BoxMesh_pipe")
+surface_material_override/0 = SubResource("StandardMaterial3D_pipe")
+
+[node name="Jets" type="MeshInstance3D" parent="ExhaustFlame" unique_id=1828250145]
+material_override = SubResource("ShaderMaterial_flame_jets")
+cast_shadow = 0
+
+[node name="Core" type="MeshInstance3D" parent="ExhaustFlame" unique_id=1239681724]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.12)
+material_override = SubResource("ShaderMaterial_flame_core")
+cast_shadow = 0
+
+[node name="GravelSpray" type="CPUParticles3D" parent="." unique_id=309215797]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0.18, 0)
+amount = 48
+lifetime = 1.4
+preprocess = 1.5
+mesh = SubResource("QuadMesh_spray")
+emission_shape = 1
+emission_sphere_radius = 0.25
+direction = Vector3(-0.7, 0.6, 0)
+spread = 30.0
+gravity = Vector3(0, -1.4, 0)
+initial_velocity_min = 1.2
+initial_velocity_max = 2.8
+scale_amount_min = 0.5
+scale_amount_max = 1.4
+color_ramp = SubResource("Gradient_spray")
+
+[node name="ImpactRings" type="Node3D" parent="." unique_id=728047013]
+
+[node name="ImpactRing_0" type="MeshInstance3D" parent="ImpactRings" unique_id=1685468638]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.35, 2.2)
+material_override = SubResource("ShaderMaterial_ring_0")
+cast_shadow = 0
+
+[node name="ImpactRing_1" type="MeshInstance3D" parent="ImpactRings" unique_id=1459693138]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0.35, 1.8)
+material_override = SubResource("ShaderMaterial_ring_1")
+cast_shadow = 0
+
+[node name="ImpactRing_2" type="MeshInstance3D" parent="ImpactRings" unique_id=426746836]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.35, -2.4)
+material_override = SubResource("ShaderMaterial_ring_2")
+cast_shadow = 0
+
+[node name="ShaderOverlay" type="CanvasLayer" parent="." unique_id=2122881637]
+
+[node name="RainDrops" type="ColorRect" parent="ShaderOverlay" unique_id=798247644]
+material = SubResource("ShaderMaterial_rain")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="MudSplat" type="ColorRect" parent="ShaderOverlay" unique_id=1556342813]
+material = SubResource("ShaderMaterial_mud")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="SpeedFx" type="ColorRect" parent="ShaderOverlay" unique_id=1071202522]
+material = SubResource("ShaderMaterial_fx")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="SpeedStreaks" type="ColorRect" parent="ShaderOverlay" unique_id=1774462471]
+material = SubResource("ShaderMaterial_streaks")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="HitFlash" type="ColorRect" parent="ShaderOverlay" unique_id=1778857511]
+material = SubResource("ShaderMaterial_flash")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
