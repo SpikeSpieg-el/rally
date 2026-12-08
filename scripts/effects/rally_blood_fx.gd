@@ -28,7 +28,7 @@ const FRONT_GLASS_SPLASH_FORWARD_RATIO := 0.6
 
 const GLASS_WIPER_SHADER_CODE := """
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+render_mode blend_mix, depth_draw_never, cull_disabled;
 
 uniform vec4 blood_color : source_color = vec4(0.40, 0.025, 0.04, 0.92);
 uniform float dirt_amount : hint_range(0.0, 1.0) = 0.0;
@@ -136,6 +136,11 @@ void eval_wiper(
 }
 
 void fragment() {
+	// Стекло тонкое: и погоня, и кабина смотрят на заднюю грань квада,
+	// а движок переворачивает её нормаль (cull_disabled → DO_SIDE_CHECK) —
+	// днём кровь погасла бы. Светим «в лоб» камере (view-space +Z): важен
+	// уровень света, а не сторона стекла.
+	NORMAL = vec3(0.0, 0.0, 1.0);
 	if (dirt_amount <= 0.001) {
 		ALPHA = 0.0;
 	} else {

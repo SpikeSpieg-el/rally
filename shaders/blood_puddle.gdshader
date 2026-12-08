@@ -1,7 +1,9 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+render_mode cull_disabled, depth_draw_never, blend_mix;
 
-// Лужа на полотне: depth test включён, depth write нет — как следы шин.
+// Лужа на полотне: освещается сценой (без unshaded) — ночью кровь гаснет
+// вместе с дорогой. QuadMesh лежит нормалью вверх, камера видит верхнюю
+// грань. Depth test включён, depth write нет — как следы шин.
 // Без no_depth_test, иначе прямоугольник рисуется поверх машины.
 uniform vec4 blood_color : source_color = vec4(0.38, 0.02, 0.04, 0.82);
 
