@@ -62,6 +62,32 @@ class GrassShaderTest(unittest.TestCase):
         # Альфа — силуэт из текстуры: полупрозрачных карточек в поле нет.
         self.assertIn("ALPHA = tex.a;", text)
 
+    def test_texture_is_cropped_to_the_tuft(self):
+        """В файле пучок нарисован широким «блином» с полями.
+
+        Без кадра текстуры карточка показывает весь файл и читается
+        приплюснутым кустом — ровно та жалоба «похожа на кусты».
+        """
+        text = read(SHADER)
+        self.assertIn("uniform vec4 uv_rect", text)
+        self.assertIn("mix(uv_rect.x, uv_rect.z, UV.x)", text)
+        self.assertIn("mix(uv_rect.w, uv_rect.y, UV.y)", text)
+        self.assertIn("texture(albedo_texture, tex_uv)", text)
+        self.assertIn("grass_field_texture_rect", read(SETTINGS))
+        self.assertIn('set_shader_parameter("uv_rect"', read(FIELD))
+
+    def test_palette_sits_near_the_ground(self):
+        """Трава — поверхность склона, а не светлые пятна поверх тёмной земли."""
+        shader = read(SHADER)
+        self.assertIn("uniform vec3 base_color", shader)
+        self.assertIn("uniform vec3 tip_color", shader)
+        # Верхушки не улетают в белизну: иначе поле светится шапками.
+        tip = re.search(r"uniform vec3 tip_color[^=]*=\s*vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)", shader)
+        self.assertIsNotNone(tip)
+        for channel in tip.groups():
+            self.assertLess(float(channel), 0.40)
+        self.assertIn("uniform float translucency", shader)
+
     def test_wind_runs_as_wave_over_the_world(self):
         text = read(SHADER)
         self.assertIn("dot(world.xz, wind_dir)", text)
@@ -133,24 +159,45 @@ class GrassFieldCodeTest(unittest.TestCase):
         self.assertNotIn("CollisionShape3D", text)
         self.assertNotIn("StaticBody3D", text)
 
-    def test_density_falls_off_to_the_horis_on_and_is_budgeted(self):
-        """Плотность падает от дороги к горизонту, бюджет — общей пробой."""
+    def test_density_is_absolute_and_far_clumps_grow(self):
+        """Плотность задана в кустиках на метр, а не «на весь бюджет»."""
         text = read(FIELD)
         self.assertIn("grass_field_far_density", read(SETTINGS))
-        self.assertIn("var keep: float = 1.0 if estimated <= float(budget)", text)
-        self.assertIn("probe_hits", text)
-        self.assertIn("if _hash01(x * 11.7, z * 5.3) > info.x * keep:", text)
-        # Дальние кустики крупнее: иначе на 150 м поле читается точками.
+        # Прорежение по тому же хешу: плотность абсолютная, без общего keep.
+        self.assertIn("if _hash01(x * 11.7, z * 5.3) > info.x:", text)
+        # Дальние кустики крупнее: иначе на 120 м поле читается точками.
         self.assertIn("grass_field_clump_growth", text)
+        self.assertIn("var clump: float = lerpf(1.0, _clump_growth, far)", text)
 
-    def test_probe_mask_skips_empty_cells(self):
-        """Пустые крупные клетки пропускаются: иначе полоса грузится секундами."""
+    def test_field_follows_the_car_in_chunks(self):
+        """Поле едет за машиной: чанки строятся кольцами и выбрасываются."""
         text = read(FIELD)
-        self.assertIn("var occupied := PackedByteArray()", text)
-        self.assertIn("var taken_rows := PackedByteArray()", text)
-        self.assertIn("occupied[pj * probe_cols + pi] = 1", text)
-        self.assertIn("occupied[mask_row + int(float(i) / float(PROBE))] == 0", text)
-        self.assertIn("taken_rows[int(float(j) / float(PROBE))] == 0", text)
+        self.assertIn("func update_focus(center: Vector3) -> void:", text)
+        self.assertIn("func _refill(center: Vector3) -> void:", text)
+        self.assertIn("func _drop_far(center: Vector3) -> void:", text)
+        self.assertIn("for ring in range(radius + 1):", text)
+        self.assertIn("if _chunk_gap(key, center) > _draw_distance:", text)
+        self.assertIn("func _chunk_gap(key: Vector2i, center: Vector3) -> float:", text)
+        # На загрузке собираем только ближний круг, остальное достраивается.
+        self.assertIn("if _chunk_gap(_wanted[_wanted_index], center) > PRIME_RADIUS:", text)
+        # Пустой чанк тоже запоминаем, иначе его пересобирают каждый кадр.
+        self.assertIn("_chunks[key] = null", text)
+        # Содержимое чанка зависит только от его координат.
+        self.assertIn("func _chunk_rect(key: Vector2i) -> Rect2:", text)
+
+    def test_cell_grid_is_shared_between_chunks(self):
+        """Шаг подогнан под чанк: иначе между чанками пустая полоска."""
+        text = read(FIELD)
+        self.assertIn("_cells = maxi(4, int(roundf(_chunk / step)))", text)
+        self.assertIn("_step = _chunk / float(_cells)", text)
+        self.assertNotIn("rect.has_point(Vector2(x, z))", text)
+
+    def test_step_comes_from_density_and_budget(self):
+        """Шаг сетки — корень из плотности; бюджет поднимает шаг, а не режет."""
+        text = read(FIELD)
+        self.assertIn("var step: float = maxf(1.0 / sqrt(density), 0.30)", text)
+        self.assertIn("var visible_area: float = PI * _draw_distance * _draw_distance", text)
+        self.assertIn("while visible_area / (step * step) > float(maxi(512, budget)) and step < MAX_STEP:", text)
 
     def test_placement_is_deterministic(self):
         text = read(FIELD)
@@ -168,8 +215,7 @@ class GrassFieldCodeTest(unittest.TestCase):
         for path in (FIELD, STAGE):
             errors = CHECK._typed_from_nil(str(path), read(path))
             self.assertEqual(errors, [], path.name)
-        self.assertIn("buckets.get(key, {})", read(FIELD))
-        self.assertIn("buckets.get(key, {})", read(STAGE))
+        self.assertIn("_chunks.get(key, null)", read(FIELD))
 
     def test_trail_is_limited_and_recovers(self):
         text = read(FIELD)
@@ -231,21 +277,23 @@ class GrassSettingsTest(unittest.TestCase):
         values = _grass_settings(read(SETTINGS))
         self.assertEqual(values["grass_field_enabled"], "true")
         density = float(values["grass_field_density"])
-        self.assertGreater(density, 0.0)
-        self.assertLess(density, 1.0)
+        self.assertGreater(density, 0.2)
+        self.assertLess(density, 4.0)
         self.assertGreaterEqual(int(values["grass_field_max_instances"]), 5000)
         self.assertEqual(values["grass_field_slope_limit"], "34.0")
-        self.assertLessEqual(int(values["grass_field_max_instances"]), 200000)
-        self.assertEqual(values["grass_field_draw_distance"], "150.0")
+        self.assertLessEqual(int(values["grass_field_max_instances"]), 400000)
+        self.assertGreaterEqual(float(values["grass_field_draw_distance"]), 120.0)
+        self.assertGreater(int(values["grass_field_chunk_size"].split(".")[0]), 0)
 
-    def test_huge_maps_grow_the_cell_step(self):
-        """Потолок клеток: огромная карта не должна грузить ковёр минутами."""
+    def test_chunk_is_the_build_unit(self):
+        """Чанк — единица достройки в кадре, и он не мельче разумного."""
         values = _grass_settings(read(SETTINGS))
-        self.assertGreaterEqual(int(values["grass_field_max_cells"]), 200000)
+        self.assertLessEqual(float(values["grass_field_chunk_size"]), 96.0)
+        self.assertGreaterEqual(int(values["grass_field_max_chunks"]), 8)
         text = read(FIELD)
-        self.assertIn("var cell_cap: int = maxi(4096, cfg.grass_field_max_cells)", text)
-        self.assertIn("while ilen * jlen > cell_cap and step < 6.0:", text)
-        self.assertIn("step *= 1.2", text)
+        self.assertIn("_chunk = clampf(cfg.grass_field_chunk_size, MIN_CHUNK, 96.0)", text)
+        self.assertIn("_max_chunks = maxi(4, cfg.grass_field_max_chunks)", text)
+        self.assertIn("const CHUNKS_PER_FRAME := 1", text)
 
     def test_height_range_is_a_range(self):
         values = _grass_settings(read(SETTINGS))
@@ -271,12 +319,21 @@ class StageWiringTest(unittest.TestCase):
         """Поле строится кадрами: экран загрузки не должен замирать."""
         text = read(FIELD)
         self.assertIn("await get_tree().process_frame", text)
-        self.assertIn("await field.build(", read(STAGE))
+        self.assertIn("await field.prime(", read(STAGE))
 
     def test_budget_comes_from_the_stage_and_is_halved_on_weak_machines(self):
         text = read(STAGE)
         self.assertIn("GameSettings.is_low_power_runtime()", text)
-        self.assertIn("await field.build(cfg, budget, rect, Callable(self, \"ground_height\")", text)
+        self.assertIn("field.setup(cfg, budget, Callable(self, \"ground_height\")", text)
+
+    def test_field_is_primed_around_the_start(self):
+        """На старте круг собирается целиком: иначе перед капотом «лысина»."""
+        text = read(STAGE)
+        self.assertIn("await field.prime(_grass_center())", text)
+        center = text[text.index("func _grass_center() -> Vector3:"):]
+        center = center[: center.index("\nfunc ", 1)]
+        self.assertIn("car.global_position", center)
+        self.assertIn("network.point_at(s_spawn().car_spawn_distance)", center)
 
     def test_streamed_maps_get_the_carpet_too(self):
         """Потоковая карта (WorldStreamer) травы и полосы леса не строит сама.
@@ -294,18 +351,13 @@ class StageWiringTest(unittest.TestCase):
         self.assertTrue(belt.startswith("_build_world_edge_forest()"))
         self.assertNotIn("streaming", text[guard:call + 80])
 
-    def test_build_rect_is_clipped_to_the_road_corridor(self):
-        """Поле живёт в полосе у дороги — пустые километры карты не перебираем."""
+    def test_field_follows_the_car_every_frame(self):
+        """Поле достраивается вокруг машины, а не стоит на всю карту."""
         text = read(STAGE)
-        block = text[text.index("func _build_grass_field() -> void:"):]
+        block = text[text.index("func _update_grass(delta: float) -> void:"):]
         block = block[: block.index("\nfunc ", 1)]
-        self.assertIn("_road_corridor_rect(rect, cfg)", block)
-        self.assertIn("rect = corridor", block)
-        corridor = text[text.index("func _road_corridor_rect("):]
-        corridor = corridor[: corridor.index("\nfunc ", 1)]
-        self.assertIn("network.samples", corridor)
-        self.assertIn("grass_field_band", corridor)
-        self.assertIn("rect.intersection(bounds)", corridor)
+        self.assertIn("_grass_field.update_focus(car_point)", block)
+        self.assertIn("_grass_field.tick(delta, car_point, car.speed_kmh)", block)
 
     def test_empty_skips_are_reported_to_the_console(self):
         """«Пусто» иначе не отличить от «не собралось»: счётчики в консоль."""
@@ -315,10 +367,10 @@ class StageWiringTest(unittest.TestCase):
         self.assertIn('push_warning("GrassField:', text)
         self.assertIn('push_warning("EdgeForest:', text)
 
-    def test_grass_follows_the_car_every_frame(self):
+    def test_grass_update_runs_from_process(self):
         text = read(STAGE)
         self.assertIn("\t_update_grass(delta)\n", text)
-        self.assertIn("_grass_field.tick(delta, car.global_position, car.speed_kmh)", text)
+        self.assertIn("_grass_field.update_focus(", text)
 
     def test_weather_reaches_the_grass(self):
         text = read(STAGE)
@@ -335,9 +387,11 @@ class StageWiringTest(unittest.TestCase):
         self.assertIn("river_network.blocks(x, z", block)
         self.assertIn("network.distance_to_road(x, z)", block)
         self.assertIn("grass_field_road_margin", block)
-        # Дальше полосы от дороги травы нет: там дымка и дальние гряды.
+        # За краем полосы трава не исчезает: там редеет до far_density, но
+        # голых холмов быть не должно.
         self.assertIn("grass_field_band", block)
-        self.assertIn("distance > band", block)
+        self.assertNotIn("distance > band", block)
+        self.assertIn("clampf(cfg.grass_field_far_density, 0.0, 1.0)", block)
 
     def test_field_is_reset_on_rebuild(self):
         text = read(STAGE)
