@@ -201,7 +201,8 @@ void sky() {
 	);
 	sky_color = mix(sky_color, haze_tinted, haze_mix * 0.85);
 
-	float wind_rad = deg_to_rad(cloud_wind_angle);
+	// deg_to_rad() есть только в GDScript: в шейдере считаем сами.
+	float wind_rad = cloud_wind_angle * 0.017453292519943295;
 	vec2 wind_dir = vec2(cos(wind_rad), sin(wind_rad));
 	float billow = clamp(cloud_type, 0.0, 1.0);
 	float sunlit = smoothstep(-0.15, 0.25, sun_height);
