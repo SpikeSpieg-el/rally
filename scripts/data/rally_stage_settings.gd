@@ -115,10 +115,14 @@ extends Resource
 
 @export_group("Окружение и постобработка")
 ## Дневное небо — шейдер `sky_day_sunset.gdshader`. Откройте материал в
-## инспекторе: там все uniform'ы (палитра, закат, солнце, облака, сетка,
-## ступени тона). При заезде код обновляет в ДУБЛИКАТЕ материала только
-## погодные поля: day_top_color / day_horizon_color / ground_color из
-## трассы с тонировкой погоды и cloud_amount из RallyWeatherConfig —
+## инспекторе: там все uniform'ы (палитра, закат, солнце, облачные слои,
+## сетка, ступени тона). Облака живут на ПЛОСКОСТЯХ реальной высоты, поэтому
+## у горизонта сгущаются и не выглядят наклейкой на куполе.
+## При заезде код обновляет в ДУБЛИКАТЕ материала только погодные поля:
+## day_top_color / day_horizon_color / ground_color из трассы с тонировкой
+## погоды, cloud_amount / cloud_type / cloud_sharpness / cloud_base_height /
+## cloud_wind_angle / cloud_wind_speed / cloud_high_amount / cirrus_amount и
+## дымку горизонта (haze_color — цвет тумана сцены) из RallyWeatherConfig —
 ## ваши ручные значения в ресурсе не затираются. Пусто — общий материал
 ## проекта (data/stage/day_sky_material.tres), процедурное запасное небо
 ## ставится, только если недоступен и он.
@@ -143,6 +147,38 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var fog_ps1_opacity: float = 1.0
 ## Кривая глубины тумана (1 — линейно).
 @export_range(0.1, 4.0, 0.05) var fog_depth_curve: float = 1.0
+
+@export_group("Край карты и границы")
+## Продолжение земли за границей рельефа: «поляна», которая уходит вниз и
+## растворяется в тумане. Именно она убирает обрубленный край карты на
+## небольших трассах (пусто — земля снова кончается обрывом в небо).
+@export var world_edge_enabled: bool = true
+## Ширина поляны за краем рельефа, м. Меньше — дешевле, но дальше видно край.
+@export_range(0.0, 600.0, 5.0) var world_edge_apron: float = 240.0
+## Шаг сетки поляны, м. Крупнее — дешевле загрузка.
+@export_range(4.0, 60.0, 1.0) var world_edge_apron_cell: float = 14.0
+## Насколько поляна проседает к своему краю, м: дальний план уходит вниз.
+@export_range(0.0, 120.0, 1.0) var world_edge_apron_drop: float = 18.0
+## Дальние гряды на кромке поляны: силуэт холмов вместо пустого неба.
+@export var world_edge_ridges: bool = true
+## Высота гряд над кромкой поляны и насколько низко уходит их подошва, м.
+@export_range(0.0, 200.0, 2.0) var world_edge_ridge_height: float = 52.0
+@export_range(0.0, 200.0, 2.0) var world_edge_ridge_foot: float = 40.0
+## Из скольких сегментов собрано кольцо гряд (больше — глаже силуэт).
+@export_range(12, 192, 4) var world_edge_ridge_segments: int = 96
+## Цвет гряд до подмешивания тумана погоды.
+@export var world_edge_ridge_color: Color = Color(0.58, 0.66, 0.72, 1.0)
+## Невидимые стены по краю карты: машина не уезжает в пустоту.
+@export var world_bounds_walls: bool = true
+## Отступ стен внутрь от края рельефа, м (стена стоит на земле, а не в воздухе).
+@export_range(0.0, 120.0, 1.0) var world_bounds_inset: float = 8.0
+## Толщина стены, м.
+@export_range(1.0, 40.0, 0.5) var world_bounds_thickness: float = 6.0
+## Высота стены над самой высокой точкой карты, м.
+@export_range(10.0, 400.0, 5.0) var world_bounds_height: float = 120.0
+## На сколько метров машина может «вылезти» за стену, прежде чем её вернут
+## на трассу (страховка от телепорта, падения и щелей в углах).
+@export_range(0.0, 200.0, 1.0) var world_bounds_leash: float = 24.0
 
 @export_group("Время суток")
 ## Режимы времени суток для выбора в меню (УТРО / ДЕНЬ / ВЕЧЕР / НОЧЬ).

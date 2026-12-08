@@ -45,6 +45,12 @@ const DEFAULT_TRACK_PATH := "res://data/tracks/stage_arcade.tres"
 const DEFAULT_SETTINGS_PATH := "res://data/stage/default_stage_settings.tres"
 const DEFAULT_SPAWN_PATH := "res://data/stage/default_spawn_layout.tres"
 const DEFAULT_ARCADE_SETTINGS_PATH := "res://data/stage/default_arcade_settings.tres"
+## Общий дневной материал неба (тот же, что у обычного этапа): шейдер
+## sky_day_sunset с объёмными облаками, погодой и дымкой горизонта.
+const DAY_SKY_MATERIAL_PATH := "res://data/stage/day_sky_material.tres"
+## Дефолты шейдера неба: из GDScript их не прочитать, если поле не задано.
+const DEFAULT_CLOUD_BASE_HEIGHT := 950.0
+const DEFAULT_HAZE_AMOUNT := 0.32
 const HUD_REFRESH: float = 0.08
 
 ## Сид генерации. 0 — взять сид заезда из трассы / времени.
@@ -93,6 +99,10 @@ var _frame_delta: float = 0.016
 var _prev_lin_vel := Vector3.ZERO
 var _prev_physics_vel := Vector3.ZERO
 var _is_night: bool = false
+# Дневное небо: исходный материал из инспектора и его дубликат под погоду.
+var _day_sky_default: ShaderMaterial = null
+var _day_sky_mat: ShaderMaterial = null
+var _day_sky_mat_source: ShaderMaterial = null
 var _best_distance_m: float = 0.0
 
 var _query_point := Vector3(INF, INF, INF)
@@ -544,13 +554,19 @@ func _configure_world() -> void:
 			night_mat.set_shader_parameter("star_intensity", star_intensity)
 			sky.sky_material = night_mat
 		else:
-			var day_mat := ProceduralSkyMaterial.new()
-			day_mat.sky_top_color = sky_top
-			day_mat.sky_horizon_color = sky_horizon
-			day_mat.ground_bottom_color = track.ground_color * (0.28 if explicit_time == WeatherType.TimeOfDay.MORNING else 0.4)
-			day_mat.ground_horizon_color = sky_horizon
-			day_mat.sky_curve = sky_curve
-			sky.sky_material = day_mat
+			var arcade_ground := track.ground_color * (
+				0.28 if explicit_time == WeatherType.TimeOfDay.MORNING else 0.4
+			)
+			# Дневное небо — тот же шейдер, что у обычного этапа: облака
+			# живут слоями и двигаются погодой, а не висят куполом.
+			if not _configure_day_sky(sky, sky_top, sky_horizon, arcade_ground, fog_col, fog_density):
+				var day_mat := ProceduralSkyMaterial.new()
+				day_mat.sky_top_color = sky_top
+				day_mat.sky_horizon_color = sky_horizon
+				day_mat.ground_bottom_color = arcade_ground
+				day_mat.ground_horizon_color = sky_horizon
+				day_mat.sky_curve = sky_curve
+				sky.sky_material = day_mat
 		env.background_mode = Environment.BG_SKY
 		env.background_energy_multiplier = 1.0
 		env.sky = sky
@@ -600,6 +616,65 @@ func _configure_world() -> void:
 		sun_light.light_energy = sun_energy
 		if low_power_render:
 			sun_light.shadow_enabled = false
+
+
+## Дневное небо из шейдера sky_day_sunset — то же самое, что у RallyStage:
+## материал из настроек этапа (или общий из data/stage/day_sky_material.tres),
+## погодные uniform'ы пишутся в закэшированный дубликат. false — шейдера нет,
+## вызывающий код ставит процедурное запасное небо.
+func _configure_day_sky(
+	sky: Sky,
+	sky_top: Color,
+	sky_horizon: Color,
+	ground: Color,
+	fog_col: Color,
+	fog_density: float
+) -> bool:
+	var source: ShaderMaterial = settings.day_sky_material if settings != null else null
+	if source == null:
+		if _day_sky_default == null:
+			_day_sky_default = load(DAY_SKY_MATERIAL_PATH) as ShaderMaterial
+		source = _day_sky_default
+	if source == null or source.shader == null:
+		return false
+	if _day_sky_mat == null or _day_sky_mat_source != source:
+		_day_sky_mat = source.duplicate() as ShaderMaterial
+		_day_sky_mat_source = source
+	var mat := _day_sky_mat
+	mat.set_shader_parameter("day_top_color", sky_top)
+	mat.set_shader_parameter("day_horizon_color", sky_horizon)
+	mat.set_shader_parameter("ground_color", ground)
+	if weather != null:
+		var clouds := weather.cloudiness
+		if weather.has_precipitation():
+			clouds = maxf(clouds, 0.85)
+		mat.set_shader_parameter("cloud_amount", clouds)
+		mat.set_shader_parameter("cloud_type", weather.cloud_billow)
+		mat.set_shader_parameter("cloud_sharpness", weather.cloud_sharpness)
+		mat.set_shader_parameter("cloud_base_height", _cloud_base_height() * weather.cloud_height_scale)
+		mat.set_shader_parameter("cloud_wind_angle", weather.wind_direction_deg)
+		mat.set_shader_parameter("cloud_wind_speed", maxf(weather.wind_speed, 1.5) * weather.cloud_speed_scale)
+		mat.set_shader_parameter("cloud_high_amount", weather.high_clouds)
+		mat.set_shader_parameter("cirrus_amount", weather.cirrus)
+	# Дымка горизонта того же цвета, что туман: шва «небо/край карты» нет.
+	mat.set_shader_parameter("haze_color", fog_col)
+	var haze: float = weather.haze if weather != null else DEFAULT_HAZE_AMOUNT
+	haze = clampf(haze + fog_density * 16.0, 0.0, 1.0)
+	mat.set_shader_parameter("haze_amount", haze)
+	mat.set_shader_parameter("cloud_quality", 0.4 if GameSettings.is_low_power_runtime() else 1.0)
+	sky.sky_material = mat
+	return true
+
+
+## Высота нижнего слоя облаков: ручное значение материала неба или дефолт
+## шейдера. Читаем исходник, иначе множитель погоды наложился бы на себя.
+func _cloud_base_height() -> float:
+	var base: float = DEFAULT_CLOUD_BASE_HEIGHT
+	if _day_sky_mat_source != null:
+		var manual: Variant = _day_sky_mat_source.get_shader_parameter("cloud_base_height")
+		if manual is float and float(manual) > 60.0:
+			base = float(manual)
+	return maxf(60.0, base)
 
 
 func _weather_sky_color(base: Color) -> Color:

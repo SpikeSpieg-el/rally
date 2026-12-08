@@ -7,6 +7,8 @@
 но код не должен прятать настройки в невидимых числах.
 
 Подробнее о новых визуальных эффектах: [`SCENE_EFFECTS_RU.md`](SCENE_EFFECTS_RU.md).
+Край карты (поляна за рельефом, дальние гряды, невидимые стены):
+[`WORLD_EDGE_RU.md`](WORLD_EDGE_RU.md).
 
 ## 1. Главное требование
 
@@ -67,7 +69,7 @@ material.set_shader_parameter("wet_darken", _p("ground_wet_darken"))
 | `RallyRiverConfig` | подресурс в `RallyTrackConfig` | река трассы: осевая линия `water_curve` (Y — уровень воды), ширина русла и берега, глубина дна, полоса `road_keep_zone` у насыпи, цвет/пена/блеск/рябь воды, пропсы берега (камни, подпорные стенки) и их плотность. `enabled = false` — трасса без реки |
 | `RallyBridgePlacement` | `RallyTrackConfig.bridges` | мост: метраж, `prop_id` из библиотеки пропсов, `deck_offset` (настил относительно полотна), `open_radius` (где рельеф прорезается насквозь), `channel_scale`/`channel_scale_radius` (расширение русла под пролётом), `water_clearance`, `yaw_offset_deg` |
 | `RallyWeatherConfig` | `data/weather/*.tres` | дождь, снег, мокрота, ветер, тон неба, видимость, сцепление |
-| `RallyStageSettings` | `data/stage/default_stage_settings.tres` | совместимость и оставшиеся общие настройки этапа: окружение, туман, солнце, процедурная обстановка. Визуальные эффекты PS1/скорости/осадков/материалов переехали в узлы сцены |
+| `RallyStageSettings` | `data/stage/default_stage_settings.tres` | совместимость и оставшиеся общие настройки этапа: окружение, туман, солнце, процедурная обстановка, край карты (поляна за рельефом, дальние гряды, невидимые стены — [`WORLD_EDGE_RU.md`](WORLD_EDGE_RU.md)) Визуальные эффекты PS1/скорости/осадков/материалов переехали в узлы сцены |
 | `RallySpawnLayout` | `data/stage/default_spawn_layout.tres` | расстановка: старт, финиш, КПП, ворота, столбики, знаки, отступы и зазоры |
 | `RallySceneryConfig` | `data/stage/default_scenery.tres` | раскладка обстановки: шаг, плотность (×30), отступы, дальность, потолок объектов |
 | `RallyRoadDecalProfile` + `RallyRoadDecalSpec` | `data/stage/road_decals/{gravel,mud,asphalt,snow,grass}.tres` | КАКИЕ пятна ставить на каждом покрытии: плотность, разброс по ширине, вес каждого пятна, цвета ядра и края, шум, форма маски (`blob_count`, `edge_feather`, `mask_threshold`, `mask_gain`, `blob_stretch`), размеры, `albedo_mix`, `opacity`, шероховатость и рельеф. Список подключён в `road_decal_profiles` у `RallyStageSettings` |
