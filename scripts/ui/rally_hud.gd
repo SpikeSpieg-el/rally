@@ -91,6 +91,7 @@ enum CockpitHideMode {
 @export var telemetry_box_path: NodePath = NodePath("TelemetryPanel/TeleBox")
 @export var hint_label_path: NodePath = NodePath("Hint")
 @export var clutch_notice_path: NodePath = NodePath("ClutchNotice")
+@export var edge_notice_path: NodePath = NodePath("EdgeNotice")
 @export var pause_panel_path: NodePath = NodePath("PausePanel")
 @export var results_panel_path: NodePath = NodePath("ResultsPanel")
 @export var touch_controls_path: NodePath = NodePath("TouchControls")
@@ -219,7 +220,7 @@ func _cache_scene_offsets() -> void:
 	for path in [
 		stage_panel_path, radio_card_path, timer_panel_path, delta_panel_path,
 		mini_map_path, speed_panel_path, fps_label_path, clutch_notice_path,
-		pause_panel_path, results_panel_path,
+		edge_notice_path, pause_panel_path, results_panel_path,
 	]:
 		var ctrl := get_node_or_null(path) as Control
 		if ctrl == null or _scene_offsets.has(path):
@@ -349,9 +350,18 @@ func _apply_portrait_layout(canvas: Vector2 = Vector2.ZERO) -> void:
 		delta_height = maxf(delta_height, delta_panel.get_combined_minimum_size().y)
 	_place(delta_panel, Rect2(Vector2(margin, delta_top), Vector2(available, delta_height)))
 	var clutch := get_node_or_null(clutch_notice_path) as Control
+	var clutch_top: float = delta_top + delta_height + gap
+	var clutch_height: float = maxf(40.0, top_height * 0.5)
 	if clutch != null:
-		_place(clutch, Rect2(Vector2(margin, delta_top + delta_height + gap),
-			Vector2(available, maxf(40.0, top_height * 0.5))))
+		_place(clutch, Rect2(Vector2(margin, clutch_top), Vector2(available, clutch_height)))
+	# Подсказка о крае карты — сразу под уведомлением о сцеплении: в портрете
+	# места мало, и два текста в одном месте перекрывали бы друг друга.
+	var edge := get_node_or_null(edge_notice_path) as Control
+	if edge != null:
+		_place(edge, Rect2(
+			Vector2(margin, clutch_top + clutch_height + gap * 0.5),
+			Vector2(available, maxf(32.0, top_height * 0.36))
+		))
 
 	# --- Низ: мини-карта и спидометр в полосе НАД кнопками ---
 	# Панель спидометра — PanelContainer с восемью строками телеметрии: её
@@ -720,7 +730,7 @@ func _capture_classic_styles() -> void:
 		var ctrl := get_node_or_null(p) as Control
 		if ctrl != null and ctrl.has_theme_stylebox_override("panel"):
 			_saved_panel_styles[p] = ctrl.get_theme_stylebox("panel")
-	for lp in [hint_label_path, clutch_notice_path]:
+	for lp in [hint_label_path, clutch_notice_path, edge_notice_path]:
 		var lbl := get_node_or_null(lp) as Label
 		if lbl != null and lbl.has_theme_stylebox_override("normal"):
 			_saved_label_styles[lp] = lbl.get_theme_stylebox("normal")

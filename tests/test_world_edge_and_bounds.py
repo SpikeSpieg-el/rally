@@ -1,9 +1,14 @@
-"""Край карты: горизонт больше не «обрубок», а машина не уезжает в пустоту.
+"""Край карты: горизонт не «обрубок», граница не «стена из воздуха».
 
 Рельеф — конечная сетка. Раньше сразу за её последней строкой начиналось
 небо, и на небольших трассах горизонт обрывался. Теперь за краем лежит
 «поляна» (продолжение той же функции высоты), за ней — дальние гряды, а на
-самой границе стоят невидимые стены, которые держат машину на карте.
+самой границе стоят стены, которые держат машину на карте.
+
+Стены невидимы, поэтому на их линии стоит земляной вал: машина упирается в
+подошву склона, а не в воздух. Плюс поведение границы: HUD подсказывает
+«край карты», у вала машину мягко отводит, а за упорство возвращает на
+трассу.
 """
 from pathlib import Path
 import re
@@ -104,6 +109,101 @@ class WorldEdgeGeometryTest(unittest.TestCase):
         stage = self.stage()
         self.assertIn("const MAX_HEIGHT_SAMPLES := 4096.0", stage)
         self.assertIn("cell *= sqrt(wanted / MAX_HEIGHT_SAMPLES)", stage)
+
+
+class WorldBoundsBarrierTest(unittest.TestCase):
+    """Граница должна быть видимой: вал стоит ровно на линии стен."""
+
+    def stage(self) -> str:
+        return read("scripts/rally_stage.gd")
+
+    def test_settings_expose_the_barrier(self):
+        settings = read("scripts/data/rally_stage_settings.gd")
+        for name, kind in (
+            ("world_bounds_barrier", "bool"),
+            ("world_bounds_barrier_height", "float"),
+            ("world_bounds_barrier_width", "float"),
+            ("world_bounds_barrier_cell", "float"),
+            ("world_bounds_warn_distance", "float"),
+            ("world_bounds_nudge", "float"),
+            ("world_bounds_return_delay", "float"),
+        ):
+            self.assertRegex(
+                settings,
+                rf"var {name}: {kind} = ",
+                f"в RallyStageSettings нет поля {name}",
+            )
+        self.assertIn("var world_bounds_barrier: bool = true", settings)
+
+    def test_barrier_is_built_on_the_wall_line(self):
+        stage = self.stage()
+        self.assertIn("func _build_world_barrier(rect: Rect2) -> void:", stage)
+        # Тот же прямоугольник, что у коробок стен: разъехаться не могут.
+        self.assertIn("\t# Стена невидима, но её место видно: по той же линии стоит вал.\n\t_build_world_barrier(rect)", stage)
+        self.assertIn('node.name = "WorldBoundsBarrier"', stage)
+        # Подошва — на границе, кромка — наружу: кузов упирается в склон.
+        self.assertIn("var foot: Vector2 = a + edge * float(t_step)", stage)
+        self.assertIn("var crest: Vector2 = foot + outward * crest_offset", stage)
+        self.assertIn("var back: Vector2 = foot + outward * back_offset", stage)
+
+    def test_barrier_is_ground_and_carries_no_collision(self):
+        stage = self.stage()
+        barrier = stage[stage.index("func _build_world_barrier(") : stage.index("## Нижняя и верхняя точки рельефа")]
+        # Материал земли: вал ловит тот же свет и тот же туман, что поляна.
+        self.assertIn("node.material_override = _make_ground_material()", barrier)
+        # Контракт вершинных цветов шейдера земли: R = 1 (не обочина),
+        # G — камни (у кромки максимум), B — разброс оттенка.
+        self.assertIn("colours.append(Color(1.0, 0.22, hue, 1.0))", barrier)
+        self.assertIn("colours.append(Color(1.0, 0.92, hue, 1.0))", barrier)
+        # Коллизию вала не дублируем: её держат коробки стен.
+        self.assertNotIn("StaticBody3D", barrier)
+        self.assertNotIn("BoxShape3D", barrier)
+
+    def test_barrier_budget_is_bounded(self):
+        stage = self.stage()
+        barrier = stage[stage.index("func _build_world_barrier(") : stage.index("## Нижняя и верхняя точки рельефа")]
+        # Шаг сегментов клампится, поэтому вал не растёт бесконечно на больших
+        # картах.
+        self.assertIn("var cell: float = clampf(cfg.world_bounds_barrier_cell, 2.0, 40.0)", barrier)
+        self.assertIn("var steps: int = maxi(2, int(ceil(length / cell)))", barrier)
+
+    def test_edge_is_explained_to_the_driver(self):
+        stage = self.stage()
+        self.assertIn('const EDGE_NOTICE_NEAR := "КРАЙ КАРТЫ — РАЗВОРАЧИВАЙТЕСЬ"', stage)
+        self.assertIn(
+            'const EDGE_NOTICE_TOUCHING := "ДАЛЬШЕ КРАЙ КАРТЫ — ВОЗВРАТ НА ТРАССУ"',
+            stage,
+        )
+        self.assertIn('edge_notice = _hud_node("RallyHUD/EdgeNotice") as Label', stage)
+        # Подсказка не горит постоянно: только когда едешь К валу.
+        self.assertIn("var heading_in: bool = closing > 1.5 or inside < warn_distance * 0.25", stage)
+        self.assertIn("func _update_edge_notice(touching: bool) -> void:", stage)
+
+    def test_barrier_nudges_and_returns_the_car(self):
+        stage = self.stage()
+        self.assertIn("func _update_world_bounds_feedback(delta: float) -> void:", stage)
+        # Обработка идёт там же, где страховка от вылета.
+        self.assertIn(
+            "\t_keep_car_in_bounds(delta)\n\t# Граница «по-человечески»: подсказка, мягкий отскок и возврат на трассу.\n\t_update_world_bounds_feedback(delta)",
+            stage,
+        )
+        self.assertIn("func _world_bounds_inside_distance(point: Vector2) -> float:", stage)
+        self.assertIn("func _world_bounds_outward(point: Vector2) -> Vector2:", stage)
+        # Мягкий отскок: гасим скорость в стену и отводим внутрь.
+        self.assertIn("func _nudge_from_barrier(cfg: StageSettingsType, outward: Vector2) -> void:", stage)
+        self.assertIn("planar += -outward * (into_wall + nudge)", stage)
+        # За упорство — возврат на трассу (тот же спасательный телепорт).
+        self.assertIn("if touching and return_delay > 0.0 and _world_bounds_push_time >= return_delay:", stage)
+
+    def test_edge_notice_lives_in_the_hud_scene(self):
+        hud = read("scenes/ui/rally_hud.tscn")
+        self.assertIn('[node name="EdgeNotice" type="Label" parent="."', hud)
+        script = read("scripts/ui/rally_hud.gd")
+        self.assertIn('@export var edge_notice_path: NodePath = NodePath("EdgeNotice")', script)
+        # Портрет переставляет подсказку вместе с остальными узлами, а альбом
+        # возвращает её на место из кэша сцены.
+        self.assertIn("edge_notice_path", script)
+        self.assertIn("var edge := get_node_or_null(edge_notice_path) as Control", script)
 
 
 class WorldBoundsTest(unittest.TestCase):
