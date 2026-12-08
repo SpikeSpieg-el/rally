@@ -2,21 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bphr70bq4cop2"
-path.s3tc="res://.godot/imported/rinslet_rigged_rins_001.png-13e1841272217a72fdff41894e7ed904.s3tc.ctex"
-path.etc2="res://.godot/imported/rinslet_rigged_rins_001.png-13e1841272217a72fdff41894e7ed904.etc2.ctex"
+uid="uid://dfsx2cvx6vcoh"
+path.s3tc="res://.godot/imported/mat_0_Diffuse.png-93be3311606aef30ea9ee79eb75ac45e.s3tc.ctex"
+path.etc2="res://.godot/imported/mat_0_Diffuse.png-93be3311606aef30ea9ee79eb75ac45e.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "359c19f193c8590d57333b237822d38e"
-}
 
 [deps]
 
-source_file="res://girls/Rinslet Walker/rinslet_rigged_rins_001.png"
-dest_files=["res://.godot/imported/rinslet_rigged_rins_001.png-13e1841272217a72fdff41894e7ed904.s3tc.ctex", "res://.godot/imported/rinslet_rigged_rins_001.png-13e1841272217a72fdff41894e7ed904.etc2.ctex"]
+source_file="res://girls/Rinslet Walker/fullRigGirl.fbm/mat_0_Diffuse.png"
+dest_files=["res://.godot/imported/mat_0_Diffuse.png-93be3311606aef30ea9ee79eb75ac45e.s3tc.ctex", "res://.godot/imported/mat_0_Diffuse.png-93be3311606aef30ea9ee79eb75ac45e.etc2.ctex"]
 
 [params]
 
