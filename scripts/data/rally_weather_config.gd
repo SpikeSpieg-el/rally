@@ -34,6 +34,9 @@ enum TimeOfDay { KEEP, MORNING, DAY, EVENING, NIGHT }
 @export var sky_tint: Color = Color(0.62, 0.68, 0.74, 1.0)
 ## Обесцвечивание неба: 0.5 — «серое» небо на половину.
 @export_range(0.0, 1.0, 0.01) var sky_desaturation: float = 0.0
+## Облачность дневного неба (sky_day_sunset): 0 — ясно, 1 — сплошной навес.
+## При осадках код всё равно поднимает её минимум до 0.85.
+@export_range(0.0, 1.0, 0.01) var cloudiness: float = 0.35
 @export_range(0.2, 2.0, 0.01) var sun_energy_scale: float = 1.0
 @export var sun_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
 @export_range(0.0, 1.0, 0.01) var sun_tint_strength: float = 0.0

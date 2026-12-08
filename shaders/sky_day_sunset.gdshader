@@ -21,6 +21,8 @@ uniform float cloud_amount : hint_range(0.0, 1.0) = 0.55;
 uniform float cloud_scale : hint_range(0.2, 6.0) = 1.2;
 uniform float cloud_speed : hint_range(0.0, 0.2) = 0.012;
 uniform float horizon_softness : hint_range(0.01, 0.6) = 0.22;
+// Земля под горизонтом: в игре сюда кладут цвет грунта трассы.
+uniform vec4 ground_color : source_color = vec4(0.16, 0.17, 0.15, 1.0);
 // PS1: угловая сетка неба (меньше — крупнее «кирпичи») и ступени тона.
 uniform float sky_resolution : hint_range(8.0, 128.0) = 48.0;
 uniform float color_levels : hint_range(2.0, 32.0) = 8.0;
@@ -50,7 +52,7 @@ void sky() {
 	// Сумерки гасят свет; ниже горизонта — приглушённая земля.
 	sky_color = mix(horizon * 0.35, sky_color, day_f);
 	if (elevation < 0.0) {
-		sky_color = mix(horizon * 0.32, sky_color, smoothstep(-horizon_softness, 0.0, elevation));
+		sky_color = mix(ground_color.rgb, sky_color, smoothstep(-horizon_softness, 0.0, elevation));
 	}
 
 	// Солнце: диск и ореол по привязанному направлению — края «пиксельные».

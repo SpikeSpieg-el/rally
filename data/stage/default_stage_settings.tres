@@ -7,8 +7,14 @@
 [ext_resource type="Resource" uid="uid://btrusv15yonrx" path="res://data/stage/road_decals/gravel.tres" id="rd_gravel"]
 [ext_resource type="Resource" uid="uid://ccfbe5brcqpr6" path="res://data/stage/road_decals/mud.tres" id="rd_mud"]
 [ext_resource type="Resource" uid="uid://bhd5l50uhtsjw" path="res://data/stage/road_decals/snow.tres" id="rd_snow"]
+[ext_resource type="Shader" uid="uid://drb7cju0tvdv5" path="res://shaders/sky_day_sunset.gdshader" id="sky_day1"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_skyday"]
+shader = ExtResource("sky_day1")
+shader_parameter/dither_strength = 0.0
 
 [resource]
 script = ExtResource("1_settings")
+day_sky_material = SubResource("ShaderMaterial_skyday")
 retro_style_strength = 0.05
 road_decal_profiles = Array[Resource]([ExtResource("rd_gravel"), ExtResource("rd_mud"), ExtResource("rd_asphalt"), ExtResource("rd_snow"), ExtResource("rd_grass")])
