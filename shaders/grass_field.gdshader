@@ -33,13 +33,18 @@ varying float v_press;
 varying float v_fade;
 
 uniform sampler2D albedo_texture : source_color, repeat_enable, filter_nearest_mipmap, hint_default_white;
-uniform float alpha_cutoff : hint_range(0.05, 0.95) = 0.42;
-// Цвет поля: у корня темнее, верхушки светлее и желтее.
-uniform vec3 base_color : source_color = vec3(0.17, 0.26, 0.11);
-uniform vec3 tip_color : source_color = vec3(0.52, 0.63, 0.27);
+// Кадр текстуры: в файле пучок нарисован широким «блином» с большими полями.
+// Берём только сам пучок (x0, y_верх, x1, y_низ), иначе карточка читается
+// приплюснутым кустом.
+uniform vec4 uv_rect = vec4(0.02, 0.18, 0.98, 0.80);
+uniform float alpha_cutoff : hint_range(0.05, 0.95) = 0.35;
+// Цвет поля: у корня темнее, верхушки светлее и желтее. Палитра подобрана под
+// землю трассы: трава должна читаться поверхностью, а не светлыми пятнами.
+uniform vec3 base_color : source_color = vec3(0.11, 0.16, 0.08);
+uniform vec3 tip_color : source_color = vec3(0.26, 0.34, 0.15);
 // Сухие пятна: доля кустиков, ушедших в этот цвет.
-uniform vec3 dry_color : source_color = vec3(0.50, 0.44, 0.23);
-uniform float color_variation : hint_range(0.0, 1.0) = 0.55;
+uniform vec3 dry_color : source_color = vec3(0.30, 0.28, 0.16);
+uniform float color_variation : hint_range(0.0, 1.0) = 0.25;
 uniform float color_levels : hint_range(2.0, 32.0) = 8.0;
 
 // Ветер. Направление в мировых XZ, сила — в метрах наклона верхушки.
@@ -61,10 +66,11 @@ uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 uniform float snow_cover : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 snow_color : source_color = vec3(0.84, 0.88, 0.93);
 // Свет сквозь лист: верхушки светятся на просвет, не зависят от нормали.
-uniform float translucency : hint_range(0.0, 1.0) = 0.22;
+// Немного: на ночных трассах яркая кайма превращает поле в светящиеся шапки.
+uniform float translucency : hint_range(0.0, 1.0) = 0.12;
 uniform vec3 sun_color : source_color = vec3(1.0, 0.93, 0.72);
 // Поле не «толкает» нормаль к небу целиком — иначе трава одного цвета.
-uniform float up_normal_bias : hint_range(0.0, 1.0) = 0.72;
+uniform float up_normal_bias : hint_range(0.0, 1.0) = 0.82;
 
 // Дальний план: кустик вырезается альфой, а не гаснет прозрачностью.
 uniform float far_fade_start : hint_range(0.0, 400.0) = 90.0;
@@ -162,7 +168,12 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 tex = texture(albedo_texture, UV);
+	// UV.y = 0 у корня: кадр текстуры едет от низа пучка к верхушке.
+	vec2 tex_uv = vec2(
+		mix(uv_rect.x, uv_rect.z, UV.x),
+		mix(uv_rect.w, uv_rect.y, UV.y)
+	);
+	vec4 tex = texture(albedo_texture, tex_uv);
 	// Цвет ведёт не текстура, а градиент «корень → верхушка» с сухими пятнами:
 	// одна текстура на всё поле не должна давать одинаковые кустики.
 	vec3 albedo = mix(base_color, tip_color, smoothstep(0.08, 1.0, v_weight));

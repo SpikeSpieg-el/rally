@@ -2853,18 +2853,6 @@ func _build_grass_field() -> void:
 	var cfg := s_settings()
 	if not cfg.grass_field_enabled or generated == null:
 		return
-	if terrain_rect.size.x <= 24.0 or terrain_rect.size.y <= 24.0:
-		return
-	# Поле живёт только в полосе вдоль полотна (см. _grass_field_at), поэтому
-	# прямоугольник сборки — коридор вокруг дорог: пустые километры карты не
-	# тратят кадры загрузки.
-	var rect: Rect2 = terrain_rect.grow(-2.0)
-	var corridor: Rect2 = _road_corridor_rect(rect, cfg)
-	if corridor.size.x > 8.0 and corridor.size.y > 8.0:
-		rect = corridor
-	if rect.size.x <= 8.0 or rect.size.y <= 8.0:
-		push_warning("GrassField: полоса вдоль дороги пуста — трава не поставлена")
-		return
 	var field := GrassField.new()
 	field.name = "GrassField"
 	generated.add_child(field)
@@ -2872,54 +2860,37 @@ func _build_grass_field() -> void:
 	var budget: int = cfg.grass_field_max_instances
 	if GameSettings.is_low_power_runtime():
 		budget = maxi(4000, int(float(budget) * 0.5))
-	if not await field.build(cfg, budget, rect, Callable(self, "ground_height"), Callable(self, "_grass_field_at")):
-		push_warning("GrassField: поле не собрано (%.0f×%.0f м, бюджет %d)" % [rect.size.x, rect.size.y, budget])
+	if not field.setup(cfg, budget, Callable(self, "ground_height"), Callable(self, "_grass_field_at")):
+		push_warning("GrassField: поле не подготовлено (плотность %.2f, бюджет %d)" % [
+			cfg.grass_field_density, budget
+		])
 		field.queue_free()
 		return
 	_grass_field = field
 	_apply_grass_weather()
+	# Ковёр едет за машиной чанками: на старте собираем круг вокруг спавна
+	# целиком, иначе перед капотом «лысина» до первого кадра.
+	await field.prime(_grass_center())
 	# Счётчики в консоль: «трава не видна» иначе не отличить от «трава не
 	# собрана», а в песочнице рендера нет — остаётся лог.
-	print("GrassField: %d кустиков, %d чанков, полоса %.0f×%.0f м" % [
-		field.instance_count, field.chunk_count, rect.size.x, rect.size.y
+	print("GrassField: %d кустиков, %d чанков, шаг %.2f м, радиус %.0f м" % [
+		field.instance_count, field.chunk_count, field.step_size, field.draw_distance
 	])
 
 
-## Прямоугольник коридора вдоль дорог: габарит выборки сети, раздутый на
-## ширину полосы травы, обрезанный по площади рельефа.
-##
-## Без дорожной сети траву не к чему привязывать — возвращается весь `bounds`.
-func _road_corridor_rect(bounds: Rect2, cfg: RallyStageSettings) -> Rect2:
-	if network == null or network.samples.is_empty():
-		return bounds
-	var min_x: float = INF
-	var min_z: float = INF
-	var max_x: float = -INF
-	var max_z: float = -INF
-	for point in network.samples:
-		min_x = minf(min_x, point.x)
-		max_x = maxf(max_x, point.x)
-		min_z = minf(min_z, point.z)
-		max_z = maxf(max_z, point.z)
-	var band: float = (
-		corridor_half()
-		+ maxf(0.0, cfg.grass_field_road_margin)
-		+ maxf(0.0, cfg.grass_field_band)
-		+ 8.0
-	)
-	var rect := Rect2(
-		Vector2(min_x - band, min_z - band),
-		Vector2(max_x - min_x + band * 2.0, max_z - min_z + band * 2.0)
-	)
-	return rect.intersection(bounds)
+## Точка, вокруг которой собирается трава: машина, а до её появления — старт
+## трассы (там же стоит камера на экране загрузки).
+func _grass_center() -> Vector3:
+	if car != null:
+		return car.global_position
+	if network != null:
+		return network.point_at(s_spawn().car_spawn_distance)
+	return Vector3.ZERO
 
 
 ## Плотность травы в точке: x — доля от заданной плотности (0 — травы нет),
-## y — «дальность» 0..1 от кромки полотна до края полосы.
-##
-## У дороги поле плотное — там машина и глаз игрока; к горизонту редеет, но
-## не до нуля: дальние холмы должны читаться травой, а не голыми полигонами.
-## За краем полосы травы нет — там уже дымка и дальние гряды.
+## y — «дальность» 0..1: у полотна поле гуще и мельче, к краю полосы — реже и
+## крупнее. За краем полосы трава есть: голых холмов на карте быть не должно.
 func _grass_field_at(x: float, z: float) -> Vector2:
 	var cfg := s_settings()
 	if _lake_blocks(x, z):
@@ -2932,7 +2903,8 @@ func _grass_field_at(x: float, z: float) -> Vector2:
 	var clearance: float = corridor_half() + maxf(0.0, cfg.grass_field_road_margin)
 	var band: float = maxf(clearance + 4.0, cfg.grass_field_band)
 	var distance: float = network.distance_to_road(x, z)
-	if distance < clearance or distance > band:
+	# Полотно, обочина и кювет остаются чистыми.
+	if distance < clearance:
 		return Vector2.ZERO
 	var far: float = clampf((distance - clearance) / maxf(band - clearance, 1.0), 0.0, 1.0)
 	var weight: float = lerpf(1.0, clampf(cfg.grass_field_far_density, 0.0, 1.0), far * far)
@@ -3121,7 +3093,11 @@ func _apply_grass_weather() -> void:
 func _update_grass(delta: float) -> void:
 	if _grass_field == null or car == null:
 		return
-	_grass_field.tick(delta, car.global_position, car.speed_kmh)
+	var car_point: Vector3 = car.global_position
+	# Сначала достроить чанки у машины, потом тянуть колею: так трава под
+	# колёсами уже стоит, когда шейдер получает путь.
+	_grass_field.update_focus(car_point)
+	_grass_field.tick(delta, car_point, car.speed_kmh)
 
 
 ## Нижняя и верхняя точки рельефа (x — низ, y — верх): от них считается
