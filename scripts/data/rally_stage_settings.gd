@@ -203,6 +203,101 @@ extends Resource
 ## Сколько секунд можно упираться в вал, прежде чем вернут на трассу.
 @export_range(0.0, 10.0, 0.5) var world_bounds_return_delay: float = 3.0
 
+@export_group("Лесополоса по краю карты")
+## Плотные ряды деревьев вдоль вала.
+##
+## Вал останавливает машину, но за ним всё равно видна пустая «поляна»:
+## дальние гряды на горизонте далеко, а между валом и небом — голый рельеф.
+## Полоса из елей, сосен и берёз в несколько рядов делает край карты лесом,
+## а не обрывом декораций.
+@export var world_edge_forest: bool = true
+## Из каких ассетов библиотеки собирается полоса (id из RallyPropLibrary).
+@export var world_edge_forest_ids: PackedStringArray = PackedStringArray(
+	["pine_tree", "fir_tree", "birch_tree"]
+)
+## Сколько рядов деревьев ставится от вала внутрь карты.
+@export_range(1, 8, 1) var world_edge_forest_rows: int = 3
+## Шаг деревьев вдоль границы, м. Мельче — плотнее стена леса.
+@export_range(2.0, 40.0, 0.5) var world_edge_forest_spacing: float = 6.5
+## Отступ первого ряда от линии вала внутрь карты, м.
+@export_range(0.0, 80.0, 1.0) var world_edge_forest_inset: float = 5.0
+## Глубина полосы: насколько ряды уходят от вала внутрь карты, м.
+@export_range(4.0, 120.0, 2.0) var world_edge_forest_depth: float = 26.0
+## Размер дерева (доля исходного ассета), диапазон.
+@export var world_edge_forest_size: Vector2 = Vector2(0.9, 1.8)
+## Разброс яркости деревьев полосы (0.55 — тёмное, 1.0 — исходное).
+@export var world_edge_forest_shade: Vector2 = Vector2(0.55, 0.95)
+## Потолок числа деревьев в полосе.
+@export_range(200, 40000, 200) var world_edge_forest_max: int = 6000
+## Дальность прорисовки полосы, м.
+@export_range(100.0, 900.0, 20.0) var world_edge_forest_range: float = 420.0
+## Пишут ли деревья полосы тень. Дальний лес тень не пишет — дешевле.
+@export var world_edge_forest_shadows: bool = true
+
+@export_group("Трава на холмах")
+## Сплошной ковёр, а не полоса пропсов у дороги.
+##
+## Пропсы травы (`ground_cover_prop_ids`) растут только у полотна: дальше
+## `max_offset` склоны остаются голыми «полями из полигонов». Ковёр
+## закрывает всю карту, качается волной от ветра погоды и приминается под
+## машиной (см. `scripts/track/grass_field.gd`).
+@export var grass_field_enabled: bool = true
+## Кустиков на квадратный метр у дороги: дальше плотность падает до
+## `grass_field_far_density`. Плотнее — красивее и дороже.
+@export_range(0.01, 1.0, 0.01) var grass_field_density: float = 0.45
+## Радиус полосы травы от дороги, м. Полоса должна быть шире
+## `grass_field_draw_distance`, иначе на дальнем краю видно границу поля.
+@export_range(40.0, 500.0, 5.0) var grass_field_band: float = 195.0
+## Какая доля плотности остаётся на краю полосы (0 — поле редеет в ноль).
+@export_range(0.0, 1.0, 0.01) var grass_field_far_density: float = 0.10
+## Во сколько раз дальние кустики крупнее ближних: на 150 м тот же силуэт
+## не разобрать, а карточек в кадре меньше.
+@export_range(1.0, 3.0, 0.05) var grass_field_clump_growth: float = 1.8
+## Потолок числа кустиков: лишние разрежаются равномерно по всему полю.
+@export_range(1000, 400000, 500) var grass_field_max_instances: int = 110000
+## Сторона чанка MultiMesh, м: мельче — точнее отсечение по дальности.
+@export_range(24.0, 200.0, 4.0) var grass_field_chunk_size: float = 80.0
+## Потолок числа чанков: крупнее карта — крупнее чанк.
+@export_range(16, 1024, 8) var grass_field_max_chunks: int = 320
+## Высота кустика, м (в сильном пятне трава по пояс, в слабом — по колено).
+@export var grass_field_height: Vector2 = Vector2(0.45, 1.15)
+## Ширина кустика, м.
+@export var grass_field_width: Vector2 = Vector2(0.90, 1.50)
+## Насколько высота гуляет крупными пятнами (0 — ровный газон).
+@export_range(0.0, 0.9, 0.05) var grass_field_patch_strength: float = 0.35
+## Отступ травы от коридора дороги, м: полотно и обочина остаются чистыми.
+@export_range(0.0, 20.0, 0.5) var grass_field_road_margin: float = 1.5
+## Предельный уклон склона для травы, градусы: на скалах кустики не держатся.
+@export_range(5.0, 85.0, 1.0) var grass_field_slope_limit: float = 34.0
+## Цвет травы у корня.
+@export var grass_field_color: Color = Color(0.17, 0.26, 0.11, 1.0)
+## Цвет верхушек: поле светится к кончикам, а не стоит одним пятном.
+@export var grass_field_tip_color: Color = Color(0.52, 0.63, 0.27, 1.0)
+## Цвет сухих пятен, которые разбавляют зелёный ковёр.
+@export var grass_field_dry_color: Color = Color(0.50, 0.44, 0.23, 1.0)
+## Насколько сильно сухие пятна отличаются от основного цвета (0 — нет).
+@export_range(0.0, 1.0, 0.05) var grass_field_color_variation: float = 0.55
+## Порог вырезания по альфе текстуры кустика.
+@export_range(0.05, 0.95, 0.01) var grass_field_alpha_cutoff: float = 0.42
+## Текстура кустика (силуэт травы с прозрачным фоном).
+@export var grass_field_texture: Texture2D = preload("res://textures/environment/grass_1.png")
+## Множитель силы ветра из погоды: штиль и буря приходят сами.
+@export_range(0.0, 3.0, 0.05) var grass_field_wind_strength: float = 1.0
+## Насколько широкие полосы ветра по полю (меньше — шире волна).
+@export_range(0.01, 1.0, 0.01) var grass_field_wave_scale: float = 0.09
+## Дальность прорисовки травы, м; дальше кустики вырезаются альфой.
+@export_range(40.0, 400.0, 5.0) var grass_field_draw_distance: float = 150.0
+## За сколько метров до предела кустик гаснет (0 — исчезает рывком).
+@export_range(1.0, 200.0, 1.0) var grass_field_fade_distance: float = 60.0
+## Полуширина приминаемой колеи, м.
+@export_range(0.4, 8.0, 0.1) var grass_field_press_radius: float = 2.2
+## Насколько глубоко колея прижимает траву (1 — почти до земли).
+@export_range(0.0, 1.5, 0.05) var grass_field_press_depth: float = 0.75
+## Скорость, с которой примятая трава распрямляется, доля в секунду.
+@export_range(0.0, 1.0, 0.01) var grass_field_trail_recover: float = 0.075
+## Привязка вершин травы к пиксельной сетке (PS1); 0 — без дрожания.
+@export_range(0.0, 1.0, 0.05) var grass_field_vertex_snap: float = 0.25
+
 @export_group("Время суток")
 ## Режимы времени суток для выбора в меню (УТРО / ДЕНЬ / ВЕЧЕР / НОЧЬ).
 ## «КАК НА ТРАССЕ» оставляет родную палитру .tres самой трассы.

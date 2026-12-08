@@ -473,6 +473,92 @@ def check_fx_profiles():
     return errors
 
 
+## Шейдеры, которые выставляет из кода ровно один скрипт: (шейдер, скрипт).
+## Godot молча игнорирует set_shader_parameter несуществующего uniform'а, а
+## uniform без значения по умолчанию остаётся мусором — оба случая видны
+## только в игре. Поэтому сверяем имена в обе стороны.
+SHADER_CODE_PAIRS = [
+    ("shaders/grass_field.gdshader", "scripts/track/grass_field.gd"),
+]
+## Константы, которые обязаны совпадать в шейдере и в скрипте (размер
+## uniform-массива): рассинхрон — либо чтение за границей массива, либо
+## «лишние» точки колеи, которые шейдер не увидит.
+SHADER_CONSTANT_PAIRS = [
+    ("shaders/grass_field.gdshader", "scripts/track/grass_field.gd", "TRAIL_MAX"),
+]
+
+
+def check_shader_code_pairs():
+    """Uniform'ы шейдера и set_shader_parameter() скрипта сходятся."""
+    errors = []
+    for shader_rel, code_rel in SHADER_CODE_PAIRS:
+        shader_path = os.path.join(ROOT, shader_rel)
+        code_path = os.path.join(ROOT, code_rel)
+        if not (os.path.exists(shader_path) and os.path.exists(code_path)):
+            errors.append("%s: нет пары %s ↔ %s" % (shader_rel, shader_rel, code_rel))
+            continue
+        with open(shader_path, encoding="utf-8") as handle:
+            shader = handle.read()
+        with open(code_path, encoding="utf-8") as handle:
+            code = handle.read()
+        uniforms = set(re.findall(r"^uniform\s+\w+\s+(\w+)", shader, re.M))
+        set_params = set(re.findall(r'set_shader_parameter\(\s*"(\w+)"', code))
+        for name in sorted(uniforms - set_params):
+            line = re.search(r"^uniform\s+\w+\s+%s\b[^;]*;" % re.escape(name), shader, re.M)
+            if line and "=" not in line.group(0):
+                errors.append("%s: uniform %s без значения по умолчанию не выставляется "
+                              "из %s" % (shader_rel, name, code_rel))
+        for name in sorted(set_params - uniforms):
+            errors.append("%s: set_shader_parameter(%r) — такого uniform нет в %s"
+                          % (code_rel, name, shader_rel))
+    for shader_rel, code_rel, constant in SHADER_CONSTANT_PAIRS:
+        shader_path = os.path.join(ROOT, shader_rel)
+        code_path = os.path.join(ROOT, code_rel)
+        if not (os.path.exists(shader_path) and os.path.exists(code_path)):
+            continue
+        with open(shader_path, encoding="utf-8") as handle:
+            shader = handle.read()
+        with open(code_path, encoding="utf-8") as handle:
+            code = handle.read()
+        shader_value = re.search(r"\bconst\s+int\s+%s\s*=\s*(\d+)" % re.escape(constant), shader)
+        if shader_value is None:
+            shader_value = re.search(r"^\s*#define\s+%s\s+(\d+)" % re.escape(constant), shader, re.M)
+        code_value = re.search(r"\bconst\s+%s\s*:?=\s*(\d+)" % re.escape(constant), code)
+        if shader_value is None or code_value is None:
+            errors.append("%s / %s: константа %s не найдена" % (shader_rel, code_rel, constant))
+            continue
+        if shader_value.group(1) != code_value.group(1):
+            errors.append("%s: %s = %s, а в %s — %s"
+                          % (shader_rel, constant, shader_value.group(1), code_rel, code_value.group(1)))
+    return errors
+
+
+## Скрипты, которые читают настройки сцены по имени поля: (скрипт, настройки).
+## `cfg.grass_field_density` с опечаткой — это не ошибка GDScript (у Resource
+## есть динамические свойства), а молчаливое «ничего не произошло».
+SETTINGS_CONSUMERS = [
+    ("scripts/track/grass_field.gd", "scripts/data/rally_stage_settings.gd"),
+]
+
+
+def check_settings_consumers():
+    """Поля `cfg.*`, которые читает код, есть в ресурсе настроек."""
+    errors = []
+    for code_rel, settings_rel in SETTINGS_CONSUMERS:
+        code_path = os.path.join(ROOT, code_rel)
+        settings_path = os.path.join(ROOT, settings_rel)
+        if not (os.path.exists(code_path) and os.path.exists(settings_path)):
+            errors.append("%s: нет пары %s ↔ %s" % (code_rel, code_rel, settings_rel))
+            continue
+        with open(settings_path, encoding="utf-8") as handle:
+            known = set(re.findall(r"^@export[^\n]*?\bvar\s+(\w+)", handle.read(), re.M))
+        with open(code_path, encoding="utf-8") as handle:
+            used = set(re.findall(r"\bcfg\.(\w+)", handle.read()))
+        for name in sorted(used - known):
+            errors.append("%s: поля %r нет в %s" % (code_rel, name, settings_rel))
+    return errors
+
+
 def _opens_scope(code: str) -> bool:
     """Строка открывает блок: if/else/for/match/arm-метка/лямбда — всё это `:`."""
     stripped = code.strip()
@@ -1226,6 +1312,8 @@ def main():
         + check_fx_profiles()
         + check_shader_arrays()
         + check_shader_builtins()
+        + check_shader_code_pairs()
+        + check_settings_consumers()
         + check_showcase_uniforms()
         + check_material_props()
         + check_shadowed_names()
