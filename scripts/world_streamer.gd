@@ -150,9 +150,17 @@ func initialize(owner_stage: Node3D, start: Vector3) -> void:
 		for ground_cover in library.ground_cover_props(scenery.ground_cover_prop_ids):
 			if not props.has(ground_cover):
 				props.append(ground_cover)
+		var grass_ids: Array[String] = scenery.grass_prop_ids.duplicate()
+		for grass_id in scenery.extra_grass_prop_ids:
+			if not grass_ids.has(grass_id):
+				grass_ids.append(grass_id)
+		for grass_id in grass_ids:
+			var grass = library.by_id(grass_id)
+			if grass != null and grass.scene != null and not props.has(grass):
+				props.append(grass)
 		for prop in props:
 			stage._bake_prop_mesh(prop)
-			stage._report_progress(0.8, "Подготовка деревьев и камней…")
+			stage._report_progress(0.8, "Подготовка деревьев, травы и камней…")
 			await _clock.tick
 			if _stopping:
 				return
