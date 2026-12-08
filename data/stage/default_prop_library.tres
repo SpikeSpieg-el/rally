@@ -835,18 +835,14 @@ id = "old_oak"
 display_name = "Скрученный дуб"
 scene = ExtResource("61_makuy")
 weight = 0.1
-size = Vector2(1.0, 1.4)
+size = Vector2(1, 1.4)
 width_jitter = Vector2(0.95, 1.05)
-height_jitter = Vector2(0.9, 1.1)
-random_yaw = true
-category = 0
 placement_radius = 2.8
 undergrowth_chance = 0.7
+biome_ids = Array[String]([""])
 collider_max_offset = 28.0
-collider_shape = 0
 collider_radius = 0.4
 collider_height = 6.5
-biome_ids = Array[String]([""])
 metadata/_custom_type_script = "uid://ccx3jftkun8b1"
 
 [resource]

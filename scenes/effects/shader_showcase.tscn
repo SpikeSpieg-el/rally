@@ -295,7 +295,6 @@ shader_parameter/resolution_y = 270.0
 [node name="ShaderShowcase" type="Node3D" unique_id=310391258]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.65654016)
 script = ExtResource("1_showcase")
-animate_in_editor = null
 
 [node name="SkyAndTone" type="WorldEnvironment" parent="." unique_id=291409230]
 environment = SubResource("Environment_showcase")
@@ -311,12 +310,11 @@ current = true
 fov = 62.0
 
 [node name="Ground" type="MeshInstance3D" parent="." unique_id=690244725]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4832363, -2.0168924, 0.95566463)
 mesh = SubResource("PlaneMesh_ground")
 surface_material_override/0 = SubResource("StandardMaterial3D_ground")
 
 [node name="PaintRally" type="Node3D" parent="." unique_id=626834288]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.334246, 1.35, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2851896, 1.35, 0)
 
 [node name="PaintSphere" type="MeshInstance3D" parent="PaintRally" unique_id=606327557]
 mesh = SubResource("SphereMesh_paint")
