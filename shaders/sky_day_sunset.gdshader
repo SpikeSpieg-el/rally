@@ -1,6 +1,16 @@
 shader_type sky;
 
+// Небо дня и заката. Купола здесь больше нет: облака живут на ПЛОСКОСТЯХ
+// настоящей высоты (нижний слой, верхняя пелена и перистые), поэтому у
+// горизонта они сгущаются и сплющиваются перспективой, а при езде слой
+// «уезжает» вместе с миром, а не висит наклейкой на камере. Погода двигает
+// форму (пелена ↔ кучевые), высоту, ветер, дымку — см. RallyWeatherConfig.
+//
+// Второй слой задачи — горизонт: широкая дымка того же цвета, что туман
+// сцены, съедает резкую линию «земля–небо», из-за которой на небольших
+// картах были видны обрубленные края рельефа.
 #include "res://shaders/ps1_common.gdshaderinc"
+#include "res://shaders/noise_common.gdshaderinc"
 
 uniform vec4 day_top_color : source_color =
 		vec4(0.11, 0.24, 0.56, 1.0);
@@ -17,16 +27,44 @@ uniform vec4 cloud_light_color : source_color =
 		vec4(0.92, 0.96, 1.0, 1.0);
 uniform vec4 cloud_shadow_color : source_color =
 		vec4(0.18, 0.24, 0.36, 1.0);
+// Цвет дымки у горизонта. Этап ставит сюда цвет тумана своей погоды, чтобы
+// край земли растворялся в том же тоне, что и дальний туман.
+uniform vec4 haze_color : source_color =
+		vec4(0.62, 0.70, 0.80, 1.0);
 
 uniform float sunset_amount : hint_range(0.0, 1.0) = 1.0;
 uniform float sun_size : hint_range(0.9, 30.0) = 14.0;
 uniform float sun_glow : hint_range(0.0, 3.0) = 1.1;
 
+// --- облака: количество, форма, высота, ветер -----------------------------
+// cloud_amount — «сколько неба закрыто» (0 — ясно, 1 — сплошной навес).
 uniform float cloud_amount : hint_range(0.0, 1.0) = 0.55;
-uniform float cloud_scale : hint_range(0.2, 6.0) = 1.2;
-uniform float cloud_speed : hint_range(0.0, 0.2) = 0.012;
+// Размер облачной ячейки: больше — крупнее формы.
+uniform float cloud_scale : hint_range(0.2, 4.0) = 1.0;
+// Детализация кромки (0 — мягкие пятна, 1 — рваные края).
 uniform float cloud_detail : hint_range(0.0, 1.0) = 0.68;
-uniform float cloud_shadow_strength : hint_range(0.0, 1.0) = 0.68;
+uniform float cloud_shadow_strength : hint_range(0.0, 1.0) = 0.62;
+// 0 — слоистая пелена (пасмурно), 1 — кучевые «барашки» с плотными ядрами.
+uniform float cloud_type : hint_range(0.0, 1.0) = 0.6;
+// Жёсткость кромки: 0.2 — дымка, 3 — рваный край по пикселям.
+uniform float cloud_sharpness : hint_range(0.2, 3.0) = 1.0;
+// Размер одной облачной «ячейки» в метрах и высота нижнего слоя.
+uniform float cloud_cell_size : hint_range(60.0, 1500.0) = 380.0;
+uniform float cloud_base_height : hint_range(150.0, 4000.0) = 950.0;
+// Азимут ветра (градусы) и скорость дрейфа, м/с.
+uniform float cloud_wind_angle : hint_range(0.0, 360.0) = 55.0;
+uniform float cloud_wind_speed : hint_range(0.0, 40.0) = 6.0;
+// Верхняя тонкая пелена и перистые: у них своя высота и свой ветер.
+uniform float cloud_high_amount : hint_range(0.0, 1.0) = 0.32;
+uniform float cloud_high_height : hint_range(500.0, 7000.0) = 2600.0;
+uniform float cloud_high_speed : hint_range(0.0, 80.0) = 13.0;
+uniform float cirrus_amount : hint_range(0.0, 1.0) = 0.35;
+// Качество: web/mobile ставят 0.4 — небо дешевеет на одну октаву.
+uniform float cloud_quality : hint_range(0.0, 1.0) = 1.0;
+
+// --- дымка горизонта ------------------------------------------------------
+uniform float haze_amount : hint_range(0.0, 1.0) = 0.35;
+uniform float haze_height : hint_range(0.01, 0.6) = 0.12;
 
 uniform float horizon_softness : hint_range(0.01, 0.6) = 0.22;
 uniform float horizon_glow : hint_range(0.0, 2.0) = 0.55;
@@ -42,54 +80,42 @@ uniform float color_saturation : hint_range(0.5, 1.8) = 1.05;
 uniform float color_exposure : hint_range(0.5, 1.6) = 1.0;
 
 
-// 3D value noise — непрерывный по всем направлениям, без UV-шва и полюса.
-float cloud_hash3(vec3 p) {
-	vec3 q = fract(p * vec3(0.1031, 0.1030, 0.0973));
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
+// Точка на горизонтальной плоскости слоя, в которую упирается луч взгляда.
+// Именно это и убирает «купол»: у горизонта точка уезжает далеко вперёд,
+// ячейки сплющиваются, и облака читаются объёмом над головой, а не узором
+// на сфере, приклеенной к камере.
+vec2 cloud_plane_point(vec3 dir, float height_m, vec2 wind_dir, float speed) {
+	vec2 ground = dir.xz * (height_m / max(dir.y, 0.035));
+	return ground + wind_dir * (TIME * speed);
 }
 
-float cloud_noise3(vec3 p) {
-	vec3 cell = floor(p);
-	vec3 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
 
-	float n000 = cloud_hash3(cell + vec3(0.0, 0.0, 0.0));
-	float n100 = cloud_hash3(cell + vec3(1.0, 0.0, 0.0));
-	float n010 = cloud_hash3(cell + vec3(0.0, 1.0, 0.0));
-	float n110 = cloud_hash3(cell + vec3(1.0, 1.0, 0.0));
-	float n001 = cloud_hash3(cell + vec3(0.0, 0.0, 1.0));
-	float n101 = cloud_hash3(cell + vec3(1.0, 0.0, 1.0));
-	float n011 = cloud_hash3(cell + vec3(0.0, 1.0, 1.0));
-	float n111 = cloud_hash3(cell + vec3(1.0, 1.0, 1.0));
-
-	float z0 = mix(
-		mix(n000, n100, f.x),
-		mix(n010, n110, f.x),
-		f.y
-	);
-	float z1 = mix(
-		mix(n001, n101, f.x),
-		mix(n011, n111, f.x),
-		f.y
-	);
-
-	return mix(z0, z1, f.z);
-}
-
-float cloud_fbm3(vec3 p) {
-	float sum = 0.0;
-	float amplitude = 0.5;
-	float amplitude_sum = 0.0;
-
-	for (int i = 0; i < 4; i++) {
-		sum += cloud_noise3(p) * amplitude;
-		amplitude_sum += amplitude;
-		p = p * 2.03 + vec3(17.1, 9.2, 13.7);
-		amplitude *= 0.5;
+// Плотность слоя в точке плоскости (метры по земле). Две-три октавы
+// дешёвого 2D-шума: форма, «кучевость» и мелкая рвань кромки.
+float cloud_layer_density(vec2 p, float billow) {
+	// Медленная «жизнь» формы: даже в почти полный штиль облако не застывает
+	// картинкой — оно перетекает само в себя.
+	vec2 evolve = vec2(TIME * 0.02, -TIME * 0.012);
+	vec2 q = p / max(cloud_cell_size * max(cloud_scale, 0.2), 60.0) + evolve;
+	float base = value_noise_fbm(q);
+	float mid = value_noise(q * 2.7 + vec2(11.3, 5.1));
+	float density = base + (mid - 0.5) * mix(0.08, 0.22, billow) * cloud_detail;
+	if (cloud_quality > 0.55) {
+		float fine = value_noise(q * 7.3 + vec2(-3.7, 9.4));
+		density += (fine - 0.5) * 0.12 * cloud_detail * billow;
 	}
+	// Кучевые: контраст тянется, появляются плотные ядра и просветы.
+	density = mix(density, smoothstep(0.28, 0.72, density), billow * 0.55);
+	return clamp(density, 0.0, 1.0);
+}
 
-	return sum / amplitude_sum;
+
+// Маска слоя: порог по количеству облаков и жёсткость кромки.
+float cloud_layer_mask(float density, float coverage, float billow) {
+	float threshold = mix(0.82, 0.14, coverage);
+	float sharp = clamp((cloud_sharpness - 0.2) / 2.8, 0.0, 1.0);
+	float edge = mix(0.30, 0.035, sharp) * mix(1.7, 0.8, billow);
+	return smoothstep(threshold - edge, threshold + edge, density);
 }
 
 
@@ -156,144 +182,154 @@ void sky() {
 	float halo = pow(sun_dot, max(sun_size * 2.0, 2.0))
 			* sun_glow * 0.20;
 
-	sky_color += sun_light * halo * sun_visibility;
+	// Сплошной навес прячет и солнце: в пасмурную погоду диск не «прожигает»
+	// облака, а в ясную виден полностью.
+	float cloud_occlusion = 1.0 - clamp(cloud_amount, 0.0, 1.0) * 0.7;
+	sky_color += sun_light * halo * sun_visibility * cloud_occlusion;
 	sky_color += sunset_glow_color.rgb
-			* pow(sun_dot, 7.0) * sunset_f * 0.12;
+			* pow(sun_dot, 7.0) * sunset_f * 0.12 * cloud_occlusion;
 
-	if (cloud_amount > 0.001 && elevation > 0.0) {
-		// Важно: никакого dir.xz / elevation.
-		// Координаты шума строятся по полному 3D-направлению.
-		float frequency = max(cloud_scale, 0.2) * 8.5;
-		vec3 wind = vec3(
-			TIME * cloud_speed * 2.2,
-			TIME * cloud_speed * 0.12,
-			-TIME * cloud_speed * 1.45
+	// --- дымка у горизонта -------------------------------------------------
+	// Одна широкая полоса вместо резкой линии: небо у самой земли почти
+	// сливается с дальним туманом, и край карты не читается «обрубком».
+	float haze_band = exp(-max(elevation, 0.0) / max(haze_height, 0.001));
+	float haze_mix = clamp(haze_amount * haze_band, 0.0, 1.0);
+	vec3 haze_tinted = mix(
+		haze_color.rgb,
+		sunset_glow_color.rgb,
+		sunset_f * 0.55
+	);
+	sky_color = mix(sky_color, haze_tinted, haze_mix * 0.85);
+
+	float wind_rad = deg_to_rad(cloud_wind_angle);
+	vec2 wind_dir = vec2(cos(wind_rad), sin(wind_rad));
+	float billow = clamp(cloud_type, 0.0, 1.0);
+	float sunlit = smoothstep(-0.15, 0.25, sun_height);
+
+	// Направление «к солнцу» по земле: по нему сэмплируем слой ещё раз и
+	// получаем самозатенение — верх облака светлый, низ плотный и тёмный.
+	vec2 toward_sun = normalize(sun_dir.xz + vec2(0.0001, 0.0001));
+	vec2 sun_offset = toward_sun
+			* max(cloud_cell_size * max(cloud_scale, 0.2), 60.0)
+			* mix(0.35, 0.75, billow);
+
+	vec3 cloud_dark = mix(
+		cloud_shadow_color.rgb,
+		sunset_horizon_color.rgb * 0.36,
+		sunset_f * 0.78
+	);
+	vec3 cloud_lit = mix(
+		cloud_light_color.rgb,
+		sunset_glow_color.rgb,
+		sunset_f * 0.72
+	);
+	cloud_lit *= mix(vec3(0.42), vec3(1.0), sunlit);
+
+	// --- верхняя пелена: своя высота, свой ветер, мягкая кромка ------------
+	if (cloud_high_amount > 0.001 && elevation > 0.0) {
+		vec2 high_p = cloud_plane_point(
+			dir,
+			cloud_high_height,
+			wind_dir,
+			cloud_high_speed
 		);
-		vec3 p = dir * frequency + wind;
-
-		// Искажение крупных форм и отдельная мелкая структура краёв.
-		vec3 warp_pos = p * 0.28;
-		vec3 warp = vec3(
-			cloud_noise3(warp_pos + vec3(17.0, 4.0, 9.0)),
-			cloud_noise3(warp_pos + vec3(-5.7, 13.8, 2.4)),
-			cloud_noise3(warp_pos + vec3(7.1, -9.3, 18.6))
-		) - vec3(0.5);
-
-		vec3 q = p + warp * 2.3;
-		float broad = cloud_fbm3(q);
-		float detail = cloud_fbm3(
-			q * 2.05 + vec3(8.1, 2.4, -13.7)
+		float high_d = cloud_layer_density(high_p, billow * 0.55);
+		float high_mask = cloud_layer_mask(
+			high_d,
+			clamp(cloud_high_amount * cloud_quality, 0.0, 1.0),
+			0.25
 		);
-
-		float shape = clamp(
-			broad + (detail - 0.5) * cloud_detail * 0.22,
-			0.0,
-			1.0
-		);
-
-		float threshold = mix(0.72, 0.40, cloud_amount);
-		float edge_width = mix(0.11, 0.055, cloud_amount);
-
-		float mask = smoothstep(
-			threshold - edge_width,
-			threshold + edge_width,
-			shape
-		);
-		mask *= smoothstep(0.0, 0.04, cloud_amount);
-		mask *= smoothstep(0.0, 0.14, elevation);
-
-		// Выборка по направлению к солнцу даёт внутреннюю тень облаков.
-		vec3 sun_tangent = sun_dir - dir * dot(sun_dir, dir);
-		float tangent_length = length(sun_tangent);
-
-		if (tangent_length > 0.001) {
-			sun_tangent /= tangent_length;
-		} else {
-			sun_tangent = vec3(1.0, 0.0, 0.0);
+		high_mask *= smoothstep(0.004, 0.13, elevation) * 0.55;
+		if (high_mask > 0.001) {
+			vec3 high_color = mix(
+				cloud_lit * 0.86,
+				cloud_dark * 1.35,
+				0.35
+			);
+			high_color = mix(high_color, haze_tinted, haze_mix);
+			sky_color = mix(sky_color, high_color, high_mask);
 		}
+	}
 
-		float shadow_sample = cloud_fbm3(q + sun_tangent * 1.1);
-		float self_shadow = smoothstep(
-			threshold - 0.04,
-			threshold + 0.22,
-			shadow_sample
+	// --- перистые: тонкие штрихи, вытянутые по ветру -----------------------
+	if (cirrus_amount > 0.001 && elevation > 0.05) {
+		vec2 cirrus_ground = cloud_plane_point(
+			dir,
+			cloud_high_height * 1.75,
+			wind_dir,
+			cloud_high_speed * 1.3
+		);
+		vec2 perp = vec2(-wind_dir.y, wind_dir.x);
+		vec2 stretched = vec2(
+			dot(cirrus_ground, wind_dir) * 0.22,
+			dot(cirrus_ground, perp) * 1.35
+		) / max(cloud_cell_size * 2.4, 120.0);
+		float cirrus = value_noise_fbm(stretched + vec2(31.7, -8.3));
+		float cirrus_mask = smoothstep(0.55, 0.78, cirrus);
+		cirrus_mask *= cirrus_amount * 0.4;
+		cirrus_mask *= smoothstep(0.05, 0.30, elevation);
+		if (cirrus_mask > 0.001) {
+			vec3 cirrus_color = mix(cloud_lit * 0.92, haze_tinted, haze_mix);
+			sky_color = mix(sky_color, cirrus_color, cirrus_mask);
+		}
+	}
+
+	// --- нижний слой: главные облака, форма из погоды ----------------------
+	if (cloud_amount > 0.001 && elevation > 0.0) {
+		float coverage = clamp(cloud_amount, 0.0, 1.0);
+		vec2 low_p = cloud_plane_point(
+			dir,
+			cloud_base_height,
+			wind_dir,
+			cloud_wind_speed
 		);
 
-		float core = smoothstep(
-			threshold + 0.015,
-			threshold + 0.28,
-			shape
-		);
-		float sunlit = smoothstep(-0.15, 0.22, sun_height);
+		float low_density = cloud_layer_density(low_p, billow);
+		float mask = cloud_layer_mask(low_density, coverage, billow);
+		// У горизонта слой истончается: там уже дымка, а не стена.
+		mask *= smoothstep(0.002, mix(0.05, 0.10, coverage), elevation);
 
-		float lighting = clamp(
-			0.12
-			+ core * 0.56
-			+ (1.0 - self_shadow * cloud_shadow_strength) * 0.24
-			+ sunlit * 0.08,
-			0.0,
-			1.0
-		);
-
-		vec3 cloud_dark = mix(
-			cloud_shadow_color.rgb,
-			sunset_horizon_color.rgb * 0.36,
-			sunset_f * 0.78
-		);
-		vec3 cloud_lit = mix(
-			cloud_light_color.rgb,
-			sunset_glow_color.rgb,
-			sunset_f * 0.72
-		);
-		cloud_lit *= mix(vec3(0.5), vec3(1.0), sunlit);
-
-		vec3 cloud_color = mix(cloud_dark, cloud_lit, lighting);
-
-		// Лёгкий подсвет края, сильнее заметный в закатном свете.
-		float rim = smoothstep(
-			threshold - edge_width,
-			threshold + edge_width,
-			shape
-		) * (1.0 - smoothstep(
-			threshold + edge_width * 0.4,
-			threshold + edge_width * 2.5,
-			shape
-		));
-		cloud_color = mix(
-			cloud_color,
-			cloud_lit,
-			rim * (1.0 - self_shadow) * 0.28
-		);
-
-		sky_color = mix(sky_color, cloud_color, mask * 0.96);
-
-		// Более тонкий, высоко расположенный слой добавляет глубину.
-		vec3 high_p = dir * (frequency * 1.65)
-				+ wind * 1.25
-				+ vec3(21.7, 9.2, -14.6);
-		float high_noise = cloud_fbm3(high_p);
-		float wisps = smoothstep(0.61, 0.75, high_noise);
-		wisps *= cloud_detail * cloud_amount * 0.28;
-		wisps *= smoothstep(0.10, 0.48, elevation);
-
-		vec3 wisp_color = mix(
-			cloud_light_color.rgb * 0.82,
-			sunset_glow_color.rgb * 0.90,
-			sunset_f * 0.60
-		);
-		sky_color = mix(sky_color, wisp_color, wisps);
+		if (mask > 0.001) {
+			float shadow_density = cloud_layer_density(low_p + sun_offset, billow);
+			float self_shadow = clamp(
+				(shadow_density - low_density) * 2.4 + 0.5,
+				0.0,
+				1.0
+			);
+			float core = smoothstep(0.15, 0.85, mask);
+			float lighting = clamp(
+				0.20
+				+ self_shadow * (1.0 - cloud_shadow_strength * 0.75) * 0.72
+				+ core * 0.22
+				+ sunlit * 0.10,
+				0.0,
+				1.0
+			);
+			vec3 cloud_color = mix(cloud_dark, cloud_lit, lighting);
+			// Дальние облака тоже съедает дымка — перспектива читается.
+			cloud_color = mix(cloud_color, haze_tinted, haze_mix * 0.85);
+			sky_color = mix(sky_color, cloud_color, mask * 0.95);
+		}
 	}
 
 	// Диск рисуется поверх облаков.
 	float sun_disc = smoothstep(0.99972, 0.99988, sun_dot);
-	sky_color += sun_light * sun_disc * 2.0 * sun_visibility;
+	sky_color += sun_light * sun_disc * 2.0 * sun_visibility * cloud_occlusion;
 
 	if (elevation < 0.0) {
-		sky_color = mix(
+		// Ниже горизонта цвет не «стена земли», а тот же горизонт, плавно
+		// уходящий в тон тумана: стык неба и края карты не виден.
+		vec3 far_ground = mix(
 			ground_color.rgb,
-			sky_color,
-			smoothstep(-horizon_softness, 0.0, elevation)
+			haze_tinted,
+			clamp(haze_amount + 0.15, 0.0, 1.0)
 		);
+		float sink = smoothstep(
+			-max(horizon_softness, haze_height),
+			0.0,
+			elevation
+		);
+		sky_color = mix(far_ground, sky_color, sink);
 	}
 
 	float luma = dot(sky_color, vec3(0.2126, 0.7152, 0.0722));

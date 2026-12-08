@@ -97,6 +97,13 @@ const DEFAULT_SETTINGS_PATH := "res://data/stage/default_stage_settings.tres"
 ## Общий дневной материал неба: его подхватывают сцены, чьи встроенные
 ## настройки собраны до появления поля day_sky_material.
 const DAY_SKY_MATERIAL_PATH := "res://data/stage/day_sky_material.tres"
+## Значения из shader'а sky_day_sunset: нужны, когда в материале неба поле не
+## задано (в шейдере остаётся дефолт, из GDScript его не прочитать).
+const DEFAULT_CLOUD_BASE_HEIGHT := 950.0
+const DEFAULT_HAZE_AMOUNT := 0.32
+## Насколько поляна за краем карты лежит НИЖЕ рельефа: на общей границе меши
+## не спорят за пиксель.
+const WORLD_EDGE_SINK := 0.02
 const DEFAULT_SPAWN_PATH := "res://data/stage/default_spawn_layout.tres"
 const DEFAULT_FX_PATH := "res://data/stage/default_fx_profile.tres"
 const DEFAULT_SCENERY_PATH := "res://data/stage/default_scenery.tres"
@@ -333,6 +340,11 @@ var _rain_lens_mat: ShaderMaterial = null
 var _day_sky_default: ShaderMaterial = null
 var _day_sky_mat: ShaderMaterial = null
 var _day_sky_mat_source: ShaderMaterial = null
+# Край карты: «поляна» и дальние гряды за рельефом + невидимые стены, чтобы
+# машина не уезжала в пустоту. См. _build_world_edge()/_build_world_bounds().
+var _world_edge_material: StandardMaterial3D = null
+var _world_bounds_rect: Rect2 = Rect2()
+var _world_bounds_cooldown: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -1091,10 +1103,16 @@ func _build_world_async(fast_mode: bool = false) -> void:
 		await world_streamer.initialize(self, network.point_at(s_spawn().car_spawn_distance))
 	else:
 		await _build_terrain(has_progress, 0.15, 0.58)
+		# Край карты: «поляна» продолжает рельеф и уводит горизонт в туман.
+		# Строится до полотна и стены — по ней же видно, где кончается земля.
+		_build_world_edge()
 		if has_progress:
 			_report_progress(0.60, "Полотно дороги…")
 			await get_tree().process_frame
 		await _build_road(has_progress, 0.60, 0.80)
+	# Невидимые стены ставятся на любой карте (и потоковой тоже): за край
+	# рельефа машина не должна попадать никогда.
+	_build_world_bounds()
 	if fast_mode and Engine.is_editor_hint():
 		track.terrain_cell = saved_cell
 		track.road_step = saved_road_step
@@ -1188,6 +1206,9 @@ func _clear_generated() -> void:
 	_edge_post_mesh = null
 	_edge_cap_mesh = null
 	_biome_map = null
+	_world_edge_material = null
+	_world_bounds_rect = Rect2()
+	_world_bounds_cooldown = 0.0
 	if generated == null:
 		return
 	for child in generated.get_children():
@@ -2248,6 +2269,353 @@ func _build_terrain(light: bool = false, from_pct: float = 0.0, to_pct: float = 
 	terrain_collider.shape = _make_terrain_collider(
 		mesh, heights, cols, rows, cell, origin, distances, cap, hole_distance
 	)
+
+
+# ---------------------------------------------------------------- край карты
+
+
+## Насколько точка (x, z) вынесена за прямоугольник, м (0 — внутри).
+func _outside_distance(x: float, z: float, rect: Rect2) -> float:
+	var dx: float = maxf(maxf(rect.position.x - x, x - rect.end.x), 0.0)
+	var dz: float = maxf(maxf(rect.position.y - z, z - rect.end.y), 0.0)
+	return sqrt(dx * dx + dz * dz)
+
+
+## Высота поляны в точке: та же height_at, но земля плавно проседает к своему
+## краю. Одна формула на сетку поляны и на подошву гряд — иначе между ними
+## появился бы уступ.
+func _world_edge_height(x: float, z: float, inner: Rect2, apron: float, drop: float) -> float:
+	var sink: float = clampf(_outside_distance(x, z, inner) / maxf(apron, 1.0), 0.0, 1.0)
+	return height_at(x, z) - pow(sink, 1.5) * drop - WORLD_EDGE_SINK
+
+
+## Точка на контуре прямоугольника: distance — метры обхода от левого ближнего
+## угла (по часовой стрелке в плоскости XZ).
+func _rect_outline_point(rect: Rect2, distance: float) -> Vector2:
+	var width: float = maxf(rect.size.x, 0.001)
+	var height: float = maxf(rect.size.y, 0.001)
+	var total: float = 2.0 * (width + height)
+	var walk: float = fposmod(distance, total)
+	if walk < width:
+		return rect.position + Vector2(walk, 0.0)
+	walk -= width
+	if walk < height:
+		return rect.position + Vector2(width, walk)
+	walk -= height
+	if walk < width:
+		return rect.position + Vector2(width - walk, height)
+	walk -= width
+	return rect.position + Vector2(0.0, height - walk)
+
+
+## Продолжение земли за границей рельефа — «поляна».
+##
+## Сетка рельефа конечна, и сразу за её последней строкой начиналось небо:
+## на небольших трассах горизонт обрывался «обрубком». Поляна продолжает ту
+## же функцию высоты (height_at), плавно проседает к своему краю и уходит в
+## туман — стыка «земля/небо» больше нет. Коллизии у неё нет: машину держат
+## невидимые стены на границе карты, а не край геометрии.
+func _build_world_edge() -> void:
+	var cfg := s_settings()
+	if not cfg.world_edge_enabled or cfg.world_edge_apron <= 0.0 or generated == null:
+		return
+	var apron: float = cfg.world_edge_apron
+	var cell: float = maxf(4.0, cfg.world_edge_apron_cell)
+	var inner: Rect2 = terrain_rect
+	var outer: Rect2 = inner.grow(apron)
+	# Бюджет: height_at — самый дорогой вызов сборки, а дальний план не обязан
+	# быть подробным. Шаг растягивается, пока полоса поляны не влезет и по
+	# числу ячеек, и по числу настоящих выборок высоты.
+	const MAX_CELLS := 128
+	const MAX_HEIGHT_SAMPLES := 4096.0
+	var band_area: float = maxf(0.0, outer.get_area() - inner.get_area())
+	for _attempt in range(4):
+		var wanted: float = band_area / maxf(cell * cell, 1.0)
+		var too_wide: bool = maxf(outer.size.x, outer.size.y) / cell > float(MAX_CELLS)
+		if not too_wide and wanted <= MAX_HEIGHT_SAMPLES:
+			break
+		if too_wide:
+			cell = maxf(outer.size.x, outer.size.y) / float(MAX_CELLS)
+		else:
+			cell *= sqrt(wanted / MAX_HEIGHT_SAMPLES)
+	var cols: int = maxi(2, ceili(outer.size.x / cell) + 1)
+	var rows: int = maxi(2, ceili(outer.size.y / cell) + 1)
+	var origin: Vector2 = outer.position
+	var total: int = cols * rows
+	var heights := PackedFloat32Array()
+	heights.resize(total)
+	var needed := PackedByteArray()
+	needed.resize(total)
+	# Внутри прямоугольника уже лежит рельеф: там поляна не нужна и не
+	# считается. Вершины «на границе» нужны — по ним стык и держится.
+	var inside := PackedByteArray()
+	inside.resize(total)
+	for gz in range(rows):
+		var z: float = origin.y + float(gz) * cell
+		for gx in range(cols):
+			var x: float = origin.x + float(gx) * cell
+			inside[gz * cols + gx] = 1 if inner.has_point(Vector2(x, z)) else 0
+	var quads := PackedByteArray()
+	quads.resize((rows - 1) * (cols - 1))
+	for gz in range(rows - 1):
+		for gx in range(cols - 1):
+			var i00: int = gz * cols + gx
+			var i10: int = i00 + 1
+			var i01: int = i00 + cols
+			var i11: int = i01 + 1
+			var skip: bool = inside[i00] == 1 and inside[i10] == 1 \
+				and inside[i01] == 1 and inside[i11] == 1
+			quads[gz * (cols - 1) + gx] = 0 if skip else 1
+			if not skip:
+				needed[i00] = 1
+				needed[i10] = 1
+				needed[i01] = 1
+				needed[i11] = 1
+	# Высоты — только там, где поляна реально видна.
+	var drop: float = cfg.world_edge_apron_drop
+	for gz in range(rows):
+		var z: float = origin.y + float(gz) * cell
+		for gx in range(cols):
+			var index: int = gz * cols + gx
+			if needed[index] == 0:
+				continue
+			var x: float = origin.x + float(gx) * cell
+			heights[index] = _world_edge_height(x, z, inner, apron, drop)
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	vertices.resize(total)
+	normals.resize(total)
+	colors.resize(total)
+	for gz in range(rows):
+		var z: float = origin.y + float(gz) * cell
+		for gx in range(cols):
+			var index: int = gz * cols + gx
+			var x: float = origin.x + float(gx) * cell
+			var h: float = heights[index]
+			# Сосед внутри рельефа не считается (needed = 0) — подставляем свою
+			# высоту, иначе нормаль на кромке поляны «клюнет» нулём.
+			var left_index: int = gz * cols + maxi(0, gx - 1)
+			var right_index: int = gz * cols + mini(cols - 1, gx + 1)
+			var back_index: int = maxi(0, gz - 1) * cols + gx
+			var front_index: int = mini(rows - 1, gz + 1) * cols + gx
+			var h_left: float = heights[left_index] if needed[left_index] == 1 else h
+			var h_right: float = heights[right_index] if needed[right_index] == 1 else h
+			var h_back: float = heights[back_index] if needed[back_index] == 1 else h
+			var h_front: float = heights[front_index] if needed[front_index] == 1 else h
+			vertices[index] = Vector3(x, h, z)
+			normals[index] = Vector3(h_left - h_right, 2.0 * cell, h_back - h_front).normalized()
+			# Контракт шейдера земли: R — «это не обочина», G — камни,
+			# B — разброс оттенка. У поляны всегда 1: дороги здесь нет.
+			colors[index] = Color(1.0, 1.0, TrackConfigType.hash_noise(x * 3.1 + 7.0, z * 2.7 + 1.0), 1.0)
+	for gz in range(rows - 1):
+		for gx in range(cols - 1):
+			if quads[gz * (cols - 1) + gx] == 0:
+				continue
+			var i00: int = gz * cols + gx
+			var i10: int = i00 + 1
+			var i01: int = i00 + cols
+			var i11: int = i01 + 1
+			indices.append(i00)
+			indices.append(i10)
+			indices.append(i01)
+			indices.append(i10)
+			indices.append(i11)
+			indices.append(i01)
+	if indices.is_empty():
+		return
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var node := MeshInstance3D.new()
+	node.name = "WorldEdgeApron"
+	node.mesh = mesh
+	node.material_override = _make_ground_material()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 4000.0
+	generated.add_child(node)
+	if cfg.world_edge_ridges:
+		_build_world_ridges(inner, outer, apron)
+
+
+## Дальние гряды на кромке поляны: силуэт холмов вместо пустого неба за краем
+## карты. Занавес идёт по КОНТУРУ самой поляны, чуть внутрь от её края, —
+## поэтому между землёй и грядами нет пустоты ни с одной точки обзора.
+## Материал без света и без коллизии: задача гряд — закрыть горизонт и слиться
+## с туманом.
+func _build_world_ridges(inner: Rect2, outer: Rect2, apron: float) -> void:
+	var cfg := s_settings()
+	var segments: int = maxi(12, cfg.world_edge_ridge_segments)
+	var ring: Rect2 = outer.grow(-maxf(2.0, cfg.world_edge_apron_cell * 0.75))
+	var total: float = 2.0 * (ring.size.x + ring.size.y)
+	if total <= 1.0:
+		return
+	var noise := FastNoiseLite.new()
+	noise.seed = track.terrain_seed + 611
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.03
+	noise.fractal_octaves = 2
+	var colours := PackedColorArray()
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var foot: float = maxf(2.0, cfg.world_edge_ridge_foot)
+	var step: float = total / float(segments)
+	for i in range(segments + 1):
+		var along: float = float(i) * step
+		var point: Vector2 = _rect_outline_point(ring, along)
+		# Подошва уходит ниже земли, вершина — выше горизонта.
+		var ground: float = _world_edge_height(point.x, point.y, inner, apron, cfg.world_edge_apron_drop)
+		var profile: float = clampf(noise.get_noise_1d(along) * 0.5 + 0.5, 0.0, 1.0)
+		var ridge_top: float = ground + cfg.world_edge_ridge_height * (0.35 + 0.65 * profile)
+		vertices.append(Vector3(point.x, ground - foot, point.y))
+		vertices.append(Vector3(point.x, ridge_top, point.y))
+		# Вершинный цвет — только яркость: цвет гряд задаёт материал, и его
+		# подкрашивает погода (см. _update_world_edge_tint).
+		colours.append(Color(0.78, 0.78, 0.78, 1.0))
+		colours.append(Color(1.06, 1.06, 1.06, 1.0))
+	for i in range(segments):
+		var bottom_a: int = i * 2
+		var top_a: int = bottom_a + 1
+		var bottom_b: int = bottom_a + 2
+		var top_b: int = bottom_a + 3
+		indices.append(bottom_a)
+		indices.append(top_a)
+		indices.append(bottom_b)
+		indices.append(top_a)
+		indices.append(top_b)
+		indices.append(bottom_b)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.disable_fog = false
+	material.albedo_color = cfg.world_edge_ridge_color
+	_world_edge_material = material
+	_update_world_edge_tint(_effective_fog_color())
+	var node := MeshInstance3D.new()
+	node.name = "WorldEdgeRidges"
+	node.mesh = mesh
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 6000.0
+	generated.add_child(node)
+
+
+## Цвет дальних гряд под погоду: туман и ночь гасят их вместе с остальным
+## миром. Без этой подкраски гряды остались бы «наклейкой» из другого дня.
+func _update_world_edge_tint(fog_color: Color) -> void:
+	if _world_edge_material == null:
+		return
+	_world_edge_material.albedo_color = s_settings().world_edge_ridge_color.lerp(fog_color, 0.62)
+
+
+## Невидимые стены по краю карты: машина не уезжает в пустоту.
+##
+## Стены стоят чуть внутри рельефа (world_bounds_inset), поэтому под ними
+## всегда есть земля, а поляна за краем продолжает горизонт. Слой 1 — тот же,
+## что у земли: колёса и кузов его видят, декор и триггеры — нет.
+func _build_world_bounds() -> void:
+	_world_bounds_rect = Rect2()
+	var cfg := s_settings()
+	if not cfg.world_bounds_walls or generated == null:
+		return
+	if terrain_rect.size.x < 8.0 or terrain_rect.size.y < 8.0:
+		return
+	var inset: float = clampf(
+		cfg.world_bounds_inset,
+		0.0,
+		minf(terrain_rect.size.x, terrain_rect.size.y) * 0.45
+	)
+	var rect: Rect2 = terrain_rect.grow(-inset)
+	_world_bounds_rect = rect
+	var span: Vector2 = _terrain_height_span()
+	var thickness: float = maxf(1.0, cfg.world_bounds_thickness)
+	var height: float = span.y - span.x + cfg.world_bounds_height * 2.0
+	var center_y: float = (span.x + span.y) * 0.5
+	var center: Vector2 = rect.get_center()
+	var root := Node3D.new()
+	root.name = "WorldBounds"
+	generated.add_child(root)
+	var body := StaticBody3D.new()
+	body.name = "Walls"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	root.add_child(body)
+	var walls: Array[Vector3] = [
+		# центр и размер коробки: левая, правая, ближняя, дальняя стены.
+		Vector3(rect.position.x - thickness * 0.5, center_y, center.y),
+		Vector3(rect.end.x + thickness * 0.5, center_y, center.y),
+		Vector3(center.x, center_y, rect.position.y - thickness * 0.5),
+		Vector3(center.x, center_y, rect.end.y + thickness * 0.5),
+	]
+	var sizes: Array[Vector3] = [
+		Vector3(thickness, height, rect.size.y + thickness * 2.0),
+		Vector3(thickness, height, rect.size.y + thickness * 2.0),
+		Vector3(rect.size.x + thickness * 2.0, height, thickness),
+		Vector3(rect.size.x + thickness * 2.0, height, thickness),
+	]
+	for i in range(walls.size()):
+		var shape := BoxShape3D.new()
+		shape.size = sizes[i]
+		var collider := CollisionShape3D.new()
+		collider.name = "Wall%d" % i
+		collider.shape = shape
+		collider.position = walls[i]
+		body.add_child(collider)
+
+
+## Нижняя и верхняя точки рельефа (x — низ, y — верх): от них считается
+## высота стен. Сетка высот уже посчитана, поэтому берём её разрежённо.
+func _terrain_height_span() -> Vector2:
+	var low: float = INF
+	var high: float = -INF
+	if _ground_grid.size() > 0:
+		var stride: int = maxi(1, int(_ground_grid.size() / 4096))
+		var index: int = 0
+		while index < _ground_grid.size():
+			low = minf(low, _ground_grid[index])
+			high = maxf(high, _ground_grid[index])
+			index += stride
+	if low == INF or high == -INF:
+		for corner in [
+			terrain_rect.position,
+			Vector2(terrain_rect.end.x, terrain_rect.position.y),
+			Vector2(terrain_rect.position.x, terrain_rect.end.y),
+			terrain_rect.end,
+		]:
+			var h: float = height_at(corner.x, corner.y)
+			low = minf(low, h)
+			high = maxf(high, h)
+	return Vector2(low, high)
+
+
+## Страховка от вылета за карту: стены держат машину, но телепорт, прыжок
+## через угол или щель не должны оставить её в пустоте.
+func _keep_car_in_bounds(delta: float) -> void:
+	if _world_bounds_cooldown > 0.0:
+		_world_bounds_cooldown = maxf(0.0, _world_bounds_cooldown - delta)
+		return
+	if car == null or _world_bounds_rect.size.x <= 0.0 or _restarting:
+		return
+	var leash: float = s_settings().world_bounds_leash
+	var point := Vector2(car.global_position.x, car.global_position.z)
+	if _world_bounds_rect.grow(leash).has_point(point):
+		return
+	car.reset_to_spawn()
+	_world_bounds_cooldown = 1.0
 
 
 ## Коллизия рельефа: вдали — разрежённая сетка, у полотна — точная.
@@ -4815,7 +5183,19 @@ func _spawn_checkpoints() -> void:
 ## 0.85). Пишем в закэшированный ДУБЛИКАТ: ресурс из инспектора остаётся
 ## с ручными значениями, а route-погода не плодит материалы раз в секунду.
 ## false — шейдер недоступен, вызывающий код ставит запасное процедурное.
-func _configure_day_sky(sky: Sky, sky_top: Color, sky_horizon: Color, ground: Color) -> bool:
+##
+## Погода двигает не только «сколько неба закрыто», но и форму погоды:
+## пелена или кучевые (cloud_type), жёсткость кромки, высоту слоя, ветер
+## (азимут + скорость) и дымку у горизонта. Без пресета («как на трассе»)
+## остаются ручные значения материала — их правит инспектор.
+func _configure_day_sky(
+	sky: Sky,
+	sky_top: Color,
+	sky_horizon: Color,
+	ground: Color,
+	fog_color: Color,
+	fog_density: float
+) -> bool:
 	var cfg := s_settings()
 	var source: ShaderMaterial = cfg.day_sky_material
 	if source == null:
@@ -4836,8 +5216,37 @@ func _configure_day_sky(sky: Sky, sky_top: Color, sky_horizon: Color, ground: Co
 		if weather.has_precipitation():
 			clouds = maxf(clouds, 0.85)
 		mat.set_shader_parameter("cloud_amount", clouds)
+		# Какие именно облака: слоистая пелена или кучевые «барашки».
+		mat.set_shader_parameter("cloud_type", weather.cloud_billow)
+		mat.set_shader_parameter("cloud_sharpness", weather.cloud_sharpness)
+		mat.set_shader_parameter("cloud_base_height", _cloud_base_height() * weather.cloud_height_scale)
+		mat.set_shader_parameter("cloud_wind_angle", weather.wind_direction_deg)
+		mat.set_shader_parameter("cloud_wind_speed", maxf(weather.wind_speed, 1.5) * weather.cloud_speed_scale)
+		mat.set_shader_parameter("cloud_high_amount", weather.high_clouds)
+		mat.set_shader_parameter("cirrus_amount", weather.cirrus)
+	# Дымка у горизонта обязана совпадать с туманом сцены: иначе на стыке
+	# неба и края карты появится шов другого цвета.
+	mat.set_shader_parameter("haze_color", fog_color)
+	var haze: float = weather.haze if weather != null else DEFAULT_HAZE_AMOUNT
+	# Густой туман сам по себе делает воздух мутным — дымка растёт вместе с ним.
+	haze = clampf(haze + fog_density * 16.0, 0.0, 1.0)
+	mat.set_shader_parameter("haze_amount", haze)
+	mat.set_shader_parameter("cloud_quality", 0.4 if GameSettings.is_low_power_runtime() else 1.0)
 	sky.sky_material = mat
 	return true
+
+
+## Высота нижнего слоя облаков по умолчанию: ручное значение материала неба,
+## если оно задано, иначе базовое из шейдера. Погода умножает его на своё.
+## Читаем ИСХОДНЫЙ материал из инспектора: дубликат уже хранит высоту с
+## прошлого тика, и множитель погоды накладывался бы сам на себя.
+func _cloud_base_height() -> float:
+	var base: float = DEFAULT_CLOUD_BASE_HEIGHT
+	if _day_sky_mat_source != null:
+		var manual: Variant = _day_sky_mat_source.get_shader_parameter("cloud_base_height")
+		if manual is float and float(manual) > 60.0:
+			base = float(manual)
+	return maxf(60.0, base)
 
 
 func _configure_world() -> void:
@@ -5000,7 +5409,7 @@ func _configure_world() -> void:
 			)
 			# Дневное небо — шейдер sky_day_sunset (погода двигает цвета и
 			# облачность); без материала в настройках — прежнее процедурное.
-			if not _configure_day_sky(sky, sky_top, sky_horizon, day_ground):
+			if not _configure_day_sky(sky, sky_top, sky_horizon, day_ground, fog_color, fog_density):
 				var day_material := ProceduralSkyMaterial.new()
 				day_material.sky_top_color = sky_top
 				day_material.sky_horizon_color = sky_horizon
@@ -5063,6 +5472,7 @@ func _configure_world() -> void:
 	# traversing every streamed mesh and rival here needlessly stalls a frame.
 	RaceGraphics.apply(world_environment)
 	RaceGraphics.apply(sun_light)
+	_update_world_edge_tint(fog_color)
 
 
 ## Отладка окружения без перезапуска: перечитывает .tres трассы с диска (мимо
@@ -6053,6 +6463,8 @@ func _process(delta: float) -> void:
 				_set_paused(false)
 		return
 	_update_route_weather(delta)
+	# Машина не должна уехать за край карты даже в обход стен.
+	_keep_car_in_bounds(delta)
 	# Свободная езда: без таймера, КПП и финиша — просто катаемся.
 	var free_roam: bool = track != null and track.free_roam
 	if not stage_finished and not free_roam:

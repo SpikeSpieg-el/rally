@@ -77,12 +77,30 @@ mat.set_shader_parameter("flash", maxf(flash - delta * 2.2, 0.0))
 `shader_type sky`. Направление взгляда сначала привязывается к угловой
 сетке `sky_resolution` (на PS1 небо было из крупных сегментов), потом цвет
 постеризуется в `color_levels` ступеней. Солнце синхронизируется со светом
-сцены (`LIGHT0_DIRECTION`), облака — дешёвый шум по уже «пиксельным»
-координатам.
+сцены (`LIGHT0_DIRECTION`).
 
-Ключевые uniform'ы: `sky_resolution` (8–128, меньше — крупнее сегменты),
+Облака — не узор на сфере, а **три слоя на горизонтальных плоскостях**
+(`cloud_plane_point()`): нижний слой, верхняя пелена и перистые. Луч взгляда
+пересекает плоскость на реальной высоте, поэтому у горизонта облака
+сгущаются и сплющиваются перспективой, а ветер (`cloud_wind_angle` ×
+`cloud_wind_speed`) уводит их вместе с миром, а не с камерой. Второй сэмпл в
+сторону солнца даёт самозатенение: верх облака светлый, низ плотный. Форма
+переключается между слоистой пеленой и кучевыми (`cloud_type`), край —
+`cloud_sharpness`.
+
+Горизонт отдельная история: широкая дымка `haze_color` (этап ставит сюда
+цвет тумана своей погоды) съедает резкую линию «небо/земля», а ниже
+горизонта фон плавно уходит в тон тумана, а не в плоскую стену
+`ground_color`. Именно это вместе с поляной за краем рельефа убирает
+обрубленный горизонт на небольших картах.
+
+Ключевые uniform'ы: `sky_resolution` (16–192, меньше — крупнее сегменты),
 `color_levels`, `dither_strength` (в игре держите 0 — дизер у фильтра),
-`sunset_amount`, `cloud_amount`, `sun_size`.
+`sunset_amount`, `sun_size`, `cloud_amount`, `cloud_type`, `cloud_sharpness`,
+`cloud_cell_size`, `cloud_base_height`, `cloud_wind_angle`,
+`cloud_wind_speed`, `cloud_high_amount`, `cloud_high_height`,
+`cloud_high_speed`, `cirrus_amount`, `haze_amount`, `haze_height`,
+`cloud_quality` (0.4 — дешевле на одну октаву, для web/mobile).
 
 ### 2. `foliage_wind.gdshader` — ветер и «свет навылет»
 
