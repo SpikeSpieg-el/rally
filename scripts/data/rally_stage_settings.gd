@@ -162,10 +162,10 @@ extends Resource
 ## Дальние гряды на кромке поляны: силуэт холмов вместо пустого неба.
 @export var world_edge_ridges: bool = true
 ## Высота гряд над кромкой поляны и насколько низко уходит их подошва, м.
-@export_range(0.0, 200.0, 2.0) var world_edge_ridge_height: float = 52.0
+@export_range(0.0, 200.0, 2.0) var world_edge_ridge_height: float = 46.0
 @export_range(0.0, 200.0, 2.0) var world_edge_ridge_foot: float = 40.0
 ## Из скольких сегментов собрано кольцо гряд (больше — глаже силуэт).
-@export_range(12, 192, 4) var world_edge_ridge_segments: int = 96
+@export_range(12, 192, 4) var world_edge_ridge_segments: int = 128
 ## Цвет гряд до подмешивания тумана погоды.
 @export var world_edge_ridge_color: Color = Color(0.58, 0.66, 0.72, 1.0)
 ## Стены по краю карты: машина не уезжает в пустоту.
@@ -188,11 +188,13 @@ extends Resource
 ## прямоугольником, что и коллизия, поэтому разъехаться они не могут.
 @export var world_bounds_barrier: bool = true
 ## Высота кромки вала над землёй, м. Низкий вал читается «бугром».
-@export_range(0.0, 40.0, 0.5) var world_bounds_barrier_height: float = 9.0
+@export_range(0.0, 40.0, 0.5) var world_bounds_barrier_height: float = 7.0
 ## Ширина вала от подошвы до подошвы, м: половина — откос внутрь.
-@export_range(2.0, 60.0, 1.0) var world_bounds_barrier_width: float = 16.0
-## Шаг сегментов вала вдоль границы, м.
-@export_range(2.0, 40.0, 1.0) var world_bounds_barrier_cell: float = 10.0
+@export_range(4.0, 60.0, 1.0) var world_bounds_barrier_width: float = 26.0
+## Шаг сегментов вала вдоль границы, м. Мелкий шаг — вал читается рельефом,
+## а не гранёной стеной: у земли плоское затенение по производным, и на
+## крупных треугольниках вал выглядел «картонкой».
+@export_range(1.5, 40.0, 0.5) var world_bounds_barrier_cell: float = 3.0
 
 ## С какого расстояния до границы HUD предупреждает «край карты», м.
 @export_range(0.0, 300.0, 5.0) var world_bounds_warn_distance: float = 60.0

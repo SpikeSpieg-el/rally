@@ -89,8 +89,7 @@ class WorldEdgeGeometryTest(unittest.TestCase):
     def test_distant_ridges_close_the_horizon(self):
         stage = self.stage()
         self.assertIn("func _build_world_ridges(inner: Rect2, outer: Rect2, apron: float) -> void:", stage)
-        self.assertIn('node.name = "WorldEdgeRidges"', stage)
-        self.assertIn("material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED", stage)
+        self.assertIn('node.name = "WorldEdgeRidges%s" % String(belt[3])', stage)
         self.assertIn("material.cull_mode = BaseMaterial3D.CULL_DISABLED", stage)
         # Гряды живут в тумане погоды, а не «вклеены» в небо.
         self.assertIn("material.disable_fog = false", stage)
@@ -98,12 +97,33 @@ class WorldEdgeGeometryTest(unittest.TestCase):
         self.assertIn("_world_edge_material.albedo_color = s_settings().world_edge_ridge_color.lerp(fog_color, 0.62)", stage)
         # Гряды стоят НА поляне, по её контуру: между землёй и холмами нет
         # пустоты ни с одной точки обзора.
-        self.assertIn("var ring: Rect2 = outer.grow(-maxf(2.0, cfg.world_edge_apron_cell * 0.75))", stage)
         self.assertIn("var point: Vector2 = _rect_outline_point(ring, along)", stage)
         self.assertIn(
             "var ground: float = _world_edge_height(point.x, point.y, inner, apron, cfg.world_edge_apron_drop)",
             stage,
         )
+
+    def test_ridges_are_lit_and_layered(self):
+        stage = self.stage()
+        ridges = stage[stage.index("func _build_world_ridges(") : stage.index("func _update_world_edge_tint(")]
+        # Раньше пояс был unshaded: ночью свет его не касался, и на фоне
+        # тёмного неба оставалась светлая плоская лента. Теперь это обычная
+        # освещённая геометрия с вершинными цветами и туманом.
+        self.assertNotIn("SHADING_MODE_UNSHADED", ridges)
+        self.assertIn("material.vertex_color_use_as_albedo = true", ridges)
+        self.assertIn("material.roughness = 1.0", ridges)
+        # Два пояса: ближний выше и темнее, дальний ниже и светлее — глубина.
+        self.assertIn('"Near"', ridges)
+        self.assertIn('"Far"', ridges)
+        self.assertIn("_make_world_ridge_mesh(", ridges)
+        self.assertIn("func _make_world_ridge_mesh(", stage)
+        # Силуэт рваный: крупный шум плюс отдельная «пила», и кромка гуляет.
+        mesh = stage[stage.index("func _make_world_ridge_mesh(") : stage.index("func _update_world_edge_tint(")]
+        self.assertIn("var jag: float = clampf(saw.get_noise_1d(along) * 0.5 + 0.5, 0.0, 1.0)", mesh)
+        self.assertIn("top_h *= 0.28 + 0.62 * profile + 0.30 * jag", mesh)
+        self.assertIn("var lean: float = (jag - 0.5) * cfg.world_edge_apron_cell * 1.6", mesh)
+        # Нормали смотрят внутрь карты: склон ловит свет, а не светится сам.
+        self.assertIn("var normal := Vector3(inward.x, 0.35, inward.y).normalized()", mesh)
 
     def test_apron_has_a_load_budget(self):
         stage = self.stage()
@@ -141,10 +161,14 @@ class WorldBoundsBarrierTest(unittest.TestCase):
         # Тот же прямоугольник, что у коробок стен: разъехаться не могут.
         self.assertIn("\t# Стена невидима, но её место видно: по той же линии стоит вал.\n\t_build_world_barrier(rect)", stage)
         self.assertIn('node.name = "WorldBoundsBarrier"', stage)
-        # Подошва — на границе, кромка — наружу: кузов упирается в склон.
-        self.assertIn("var foot: Vector2 = a + edge * float(t_step)", stage)
-        self.assertIn("var crest: Vector2 = foot + outward * crest_offset", stage)
-        self.assertIn("var back: Vector2 = foot + outward * back_offset", stage)
+        # Подошва — на границе, профиль уходит наружу: кузов упирается в склон.
+        self.assertIn("var foot: Vector2 = a + forward * (length * (float(step) / float(steps)))", stage)
+        self.assertIn("var offset: Vector2 = outward * (width * u)", stage)
+        # Профиль поперёк: крутая бровка у подошвы, полка, кромка, внешний скат.
+        self.assertIn("var cross_u := PackedFloat32Array([0.0, 0.07, 0.22, 0.45, 0.74, 1.0])", stage)
+        self.assertIn("var cross_h := PackedFloat32Array([-0.02, 0.62, 0.97, 1.0, 0.52, -0.02])", stage)
+        # Нормали считаются по сетке, а не «на глаз»: вал светится как рельеф.
+        self.assertIn("var normal: Vector3 = (along_b - along_a).cross(cross_b - cross_a)", stage)
 
     def test_barrier_is_ground_and_carries_no_collision(self):
         stage = self.stage()
@@ -152,9 +176,9 @@ class WorldBoundsBarrierTest(unittest.TestCase):
         # Материал земли: вал ловит тот же свет и тот же туман, что поляна.
         self.assertIn("node.material_override = _make_ground_material()", barrier)
         # Контракт вершинных цветов шейдера земли: R = 1 (не обочина),
-        # G — камни (у кромки максимум), B — разброс оттенка.
-        self.assertIn("colours.append(Color(1.0, 0.22, hue, 1.0))", barrier)
-        self.assertIn("colours.append(Color(1.0, 0.92, hue, 1.0))", barrier)
+        # G — камни (больше к бровке и кромке), B — разброс оттенка.
+        self.assertIn("var rock: float = clampf(cross_h[row] * 0.85 + (jag - 0.5) * 0.25, 0.0, 1.0)", barrier)
+        self.assertIn("colours.append(Color(1.0, rock, hue, 1.0))", barrier)
         # Коллизию вала не дублируем: её держат коробки стен.
         self.assertNotIn("StaticBody3D", barrier)
         self.assertNotIn("BoxShape3D", barrier)
@@ -164,8 +188,8 @@ class WorldBoundsBarrierTest(unittest.TestCase):
         barrier = stage[stage.index("func _build_world_barrier(") : stage.index("## Нижняя и верхняя точки рельефа")]
         # Шаг сегментов клампится, поэтому вал не растёт бесконечно на больших
         # картах.
-        self.assertIn("var cell: float = clampf(cfg.world_bounds_barrier_cell, 2.0, 40.0)", barrier)
-        self.assertIn("var steps: int = maxi(2, int(ceil(length / cell)))", barrier)
+        self.assertIn("var cell: float = clampf(cfg.world_bounds_barrier_cell, 1.5, 40.0)", barrier)
+        self.assertIn("var steps: int = clampi(int(ceil(length / cell)), 2, 512)", barrier)
 
     def test_edge_is_explained_to_the_driver(self):
         stage = self.stage()
@@ -191,9 +215,28 @@ class WorldBoundsBarrierTest(unittest.TestCase):
         self.assertIn("func _world_bounds_outward(point: Vector2) -> Vector2:", stage)
         # Мягкий отскок: гасим скорость в стену и отводим внутрь.
         self.assertIn("func _nudge_from_barrier(cfg: StageSettingsType, outward: Vector2) -> void:", stage)
-        self.assertIn("planar += -outward * (into_wall + nudge)", stage)
+        self.assertIn("planar -= outward * (into_wall + nudge)", stage)
         # За упорство — возврат на трассу (тот же спасательный телепорт).
         self.assertIn("if touching and return_delay > 0.0 and _world_bounds_push_time >= return_delay:", stage)
+
+    def test_barrier_nudge_never_accelerates_the_car(self):
+        stage = self.stage()
+        nudge = stage[stage.index("func _nudge_from_barrier(") : stage.index("func _guard_car_speed(")]
+        # «Едем в вал» — проекция НА внешнюю нормаль. С минусом отвод
+        # срабатывал на машину, которая от стены уже отъезжает, и подмешивал
+        # ей скорость внутрь карты каждый кадр — та самая «катапульта».
+        self.assertIn("var into_wall: float = planar.dot(outward)", nudge)
+        self.assertNotIn("-planar.dot(outward)", nudge)
+        self.assertIn("planar -= outward * (into_wall + nudge)", nudge)
+        # Отвод работает только у стены изнутри, а не на всей карте за краем.
+        self.assertIn("var touching: bool = live and inside < 2.0 and inside > -1.0", stage)
+
+    def test_absurd_speed_is_capped(self):
+        stage = self.stage()
+        self.assertIn("const MAX_SANE_SPEED_MPS := 110.0", stage)
+        self.assertIn("func _guard_car_speed() -> void:", stage)
+        self.assertIn("car.linear_velocity = velocity * (MAX_SANE_SPEED_MPS / speed)", stage)
+        self.assertIn("\t_guard_car_speed()", stage)
 
     def test_edge_notice_lives_in_the_hud_scene(self):
         hud = read("scenes/ui/rally_hud.tscn")

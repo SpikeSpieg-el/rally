@@ -204,6 +204,59 @@ class SkyCloudLayersTest(unittest.TestCase):
         self.assertNotIn("shader_parameter/cloud_speed = ", tres)
 
 
+class NightSkyTest(unittest.TestCase):
+    """Ночное небо — не две заливки: у него тоже есть глубина."""
+
+    def shader(self) -> str:
+        return read("shaders/night_sky.gdshader")
+
+    def test_horizon_has_a_glow_band(self):
+        shader = self.shader()
+        # Без мягкой полосы у земли небо читается плоской заливкой.
+        self.assertIn("sky_color += sky_horizon_color.rgb * exp(-elevation / 0.11) * 0.16;", shader)
+
+    def test_stars_vary_in_size_and_temperature(self):
+        shader = self.shader()
+        self.assertIn("float size = mix(0.02, 0.055, hash_2d(cell + 5.1));", shader)
+        self.assertIn("vec3 star_tint = mix(vec3(1.0, 0.83, 0.68), vec3(0.74, 0.85, 1.0)", shader)
+
+    def test_milky_way_band_gives_the_zenith_depth(self):
+        shader = self.shader()
+        self.assertIn("uniform float milky_way_strength", shader)
+        self.assertIn("float band = 1.0 - smoothstep(0.02, 0.34, abs(dot(eye_dir,", shader)
+        self.assertIn("sky_color = mix(sky_color, milky_way_color.rgb, milky_way * 0.35);", shader)
+
+    def test_night_clouds_lie_on_a_plane_and_drift(self):
+        shader = self.shader()
+        self.assertIn("uniform float night_cloud_amount", shader)
+        self.assertIn("vec2 plane = eye_dir.xz * (night_cloud_height / max(eye_dir.y, 0.06));", shader)
+        self.assertIn("night_cloud_wind * (TIME * night_cloud_speed)", shader)
+        # Кромку облака серебрит луна.
+        self.assertIn("float moon_light = pow(max(dot(moon_dir, eye_dir), 0.0), 3.0);", shader)
+        self.assertIn("vec3 cloud = night_cloud_color.rgb * (0.72 + 0.85 * moon_light);", shader)
+
+    def test_stage_hands_weather_to_the_night_sky(self):
+        stage = read("scripts/rally_stage.gd")
+        self.assertIn('night_material.set_shader_parameter("night_cloud_amount", night_clouds)', stage)
+        self.assertIn("night_clouds = clampf(0.10 + weather.cloudiness * 0.55, 0.0, 1.0)", stage)
+        self.assertIn('night_material.set_shader_parameter("night_cloud_wind", night_wind)', stage)
+        # «КАК НА ТРАССЕ» (weather == null) не должно падать: есть запасное
+        # значение и без погоды.
+        self.assertIn("var night_clouds: float = 0.22", stage)
+
+    def test_moon_is_two_halos_and_hides_behind_clouds(self):
+        shader = self.shader()
+        # Без света в сцене normalize(LIGHT0_DIRECTION) — это NaN.
+        self.assertIn(
+            "vec3 moon_dir = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION) : vec3(0.0, 1.0, 0.0);",
+            shader,
+        )
+        self.assertNotIn("normalize(LIGHT0_DIRECTION)", shader.split("vec3 moon_dir")[1].split("\n", 1)[1])
+        self.assertIn("float wide = pow(max(moon_dot, 0.0), 18.0) * 0.09;", shader)
+        self.assertIn("float disc = smoothstep(0.99965, 0.99980, moon_dot);", shader)
+        self.assertIn("(1.0 - cloud_dim * 0.85)", shader)
+
+
 class WeatherCloudFieldsTest(unittest.TestCase):
     def test_config_declares_cloud_group(self):
         config = read("scripts/data/rally_weather_config.gd")
