@@ -101,6 +101,9 @@ const DAY_SKY_MATERIAL_PATH := "res://data/stage/day_sky_material.tres"
 ## задано (в шейдере остаётся дефолт, из GDScript его не прочитать).
 const DEFAULT_CLOUD_BASE_HEIGHT := 950.0
 const DEFAULT_HAZE_AMOUNT := 0.32
+## Подсказки у границы карты: сначала «предупреждение», у вала — «упёрся».
+const EDGE_NOTICE_NEAR := "КРАЙ КАРТЫ — РАЗВОРАЧИВАЙТЕСЬ"
+const EDGE_NOTICE_TOUCHING := "ДАЛЬШЕ КРАЙ КАРТЫ — ВОЗВРАТ НА ТРАССУ"
 ## Насколько поляна за краем карты лежит НИЖЕ рельефа: на общей границе меши
 ## не спорят за пиксель.
 const WORLD_EDGE_SINK := 0.02
@@ -328,6 +331,7 @@ var results_panel: Control = null
 var results_label: Label = null
 var hint_label: Label = null
 var clutch_notice: Label = null
+var edge_notice: Label = null
 var input_settings = null
 var resume_button: Button = null
 var again_button: Button = null
@@ -345,6 +349,11 @@ var _day_sky_mat_source: ShaderMaterial = null
 var _world_edge_material: StandardMaterial3D = null
 var _world_bounds_rect: Rect2 = Rect2()
 var _world_bounds_cooldown: float = 0.0
+## Насколько машина близка к валу (0 — далеко, 1 — упёрлась): по нему гаснет и
+## зажигается подсказка «край карты».
+var _world_bounds_warn: float = 0.0
+## Сколько секунд машина упирается в вал — после этого её вернут на трассу.
+var _world_bounds_push_time: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -1209,6 +1218,10 @@ func _clear_generated() -> void:
 	_world_edge_material = null
 	_world_bounds_rect = Rect2()
 	_world_bounds_cooldown = 0.0
+	_world_bounds_warn = 0.0
+	_world_bounds_push_time = 0.0
+	if edge_notice != null:
+		edge_notice.visible = false
 	if generated == null:
 		return
 	for child in generated.get_children():
@@ -2575,6 +2588,154 @@ func _build_world_bounds() -> void:
 		collider.shape = shape
 		collider.position = walls[i]
 		body.add_child(collider)
+	# Стена невидима, но её место видно: по той же линии стоит вал.
+	_build_world_barrier(rect)
+
+
+## Видимый вал на линии стен: земляной откос со скальной кромкой.
+##
+## Невидимая стена «посреди поля» читается как баг: машина встаёт, и непонятно
+## почему. Вал стоит ровно на линии коллизии — внутренняя подошва на границе
+## прямоугольника, кромка в полуширине наружу, — поэтому кузов упирается в
+## стену вплотную к подошве, и удар выглядит ударом о склон. Контур строится
+## тем же `rect`, что и коробки стен: разъехаться они не могут.
+##
+## Материал — земляной, как у поляны: вал не «наклейка» поверх мира, он ловит
+## тот же свет, тот же туман и ту же палитру биома. Вершинный цвет держит
+## контракт шейдера земли: R — «это не обочина», G — камни (у кромки максимум),
+## B — разброс оттенка.
+func _build_world_barrier(rect: Rect2) -> void:
+	var cfg := s_settings()
+	if not cfg.world_bounds_barrier or generated == null:
+		return
+	var height: float = cfg.world_bounds_barrier_height
+	if height <= 0.5 or rect.size.x <= 4.0 or rect.size.y <= 4.0:
+		return
+	var width: float = maxf(2.0, cfg.world_bounds_barrier_width)
+	var cell: float = clampf(cfg.world_bounds_barrier_cell, 2.0, 40.0)
+	var noise := FastNoiseLite.new()
+	noise.seed = track.terrain_seed + 907
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.045
+	noise.fractal_octaves = 2
+	var corners: Array[Vector2] = [
+		Vector2(rect.position.x, rect.position.y),
+		Vector2(rect.end.x, rect.position.y),
+		Vector2(rect.end.x, rect.end.y),
+		Vector2(rect.position.x, rect.end.y),
+	]
+	var centre: Vector2 = rect.get_center()
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colours := PackedColorArray()
+	var indices := PackedInt32Array()
+	var walked: float = 0.0
+	for side in range(4):
+		var a: Vector2 = corners[side]
+		var b: Vector2 = corners[(side + 1) % 4]
+		var edge: Vector2 = b - a
+		var length: float = edge.length()
+		if length < 0.5:
+			continue
+		var forward: Vector2 = edge / length
+		# Нормаль стороны, направленная НАРУЖУ от центра карты.
+		var outward := Vector2(forward.y, -forward.x)
+		if (a + edge * 0.5 + outward).distance_to(centre) < (a + edge * 0.5).distance_to(centre):
+			outward = -outward
+		var steps: int = maxi(2, int(ceil(length / cell)))
+		var base_index: int = vertices.size()
+		for step in range(steps + 1):
+			var t_step: float = float(step) / float(steps)
+			var foot: Vector2 = a + edge * float(t_step)
+			var along: float = walked + length * float(t_step)
+			var profile: float = clampf(noise.get_noise_1d(along) * 0.5 + 0.5, 0.0, 1.0)
+			var crest_height: float = height * (0.55 + 0.75 * profile)
+			# Кромка ходит вдоль линии: вал не «нарисован по линейке», линия
+			# границы читается как склон, а не как стена из конструктора.
+			var breadth: float = clampf(noise.get_noise_1d(along * 0.7 + 311.0) * 0.5 + 0.5, 0.0, 1.0)
+			var crest_offset: float = width * (0.30 + 0.35 * breadth)
+			var back_offset: float = width * (0.75 + 0.55 * breadth)
+			var foot_y: float = height_at(foot.x, foot.y) - WORLD_EDGE_SINK
+			var crest: Vector2 = foot + outward * crest_offset
+			var crest_y: float = maxf(height_at(crest.x, crest.y), foot_y) + crest_height
+			var back: Vector2 = foot + outward * back_offset
+			var back_y: float = minf(height_at(back.x, back.y) - WORLD_EDGE_SINK, crest_y)
+			var hue: float = TrackConfigType.hash_noise(foot.x * 2.3 + 61.0, foot.y * 1.9 + 17.0)
+			# Скат внутрь и скат наружу: нормаль — из вектора подъёма ряда.
+			var slope_in := Vector3(outward.x * crest_offset, crest_y - foot_y, outward.y * crest_offset)
+			var slope_out := Vector3(
+				outward.x * (back_offset - crest_offset),
+				back_y - crest_y,
+				outward.y * (back_offset - crest_offset)
+			)
+			var tangent := Vector3(forward.x, 0.0, forward.y)
+			var normal_in: Vector3 = tangent.cross(slope_in).normalized()
+			var normal_out: Vector3 = tangent.cross(slope_out).normalized()
+			# Кромка общая у двух скатов: усреднённая нормаль даёт гладкий
+			# гребень, а не два независимых блика.
+			var normal_crest: Vector3 = (normal_in + normal_out).normalized()
+			vertices.append(Vector3(foot.x, foot_y, foot.y))
+			vertices.append(Vector3(crest.x, crest_y, crest.y))
+			vertices.append(Vector3(back.x, back_y, back.y))
+			normals.append(normal_in)
+			normals.append(normal_crest)
+			normals.append(normal_out)
+			colours.append(Color(1.0, 0.22, hue, 1.0))
+			colours.append(Color(1.0, 0.92, hue, 1.0))
+			colours.append(Color(1.0, 0.5, hue, 1.0))
+		for step in range(steps):
+			var foot_a: int = base_index + step * 3
+			var crest_a: int = foot_a + 1
+			var back_a: int = foot_a + 2
+			var foot_b: int = foot_a + 3
+			var crest_b: int = foot_a + 4
+			var back_b: int = foot_a + 5
+			# Внутренний скат: подошва — кромка.
+			indices.append(foot_a)
+			indices.append(crest_a)
+			indices.append(foot_b)
+			indices.append(crest_a)
+			indices.append(crest_b)
+			indices.append(foot_b)
+			# Он же с обратной стороны: вал виден с любой точки, даже если
+			# порядок обхода материала окажется другим.
+			indices.append(foot_a)
+			indices.append(foot_b)
+			indices.append(crest_a)
+			indices.append(crest_a)
+			indices.append(foot_b)
+			indices.append(crest_b)
+			# Внешний скат: кромка — подошва.
+			indices.append(crest_a)
+			indices.append(back_a)
+			indices.append(crest_b)
+			indices.append(crest_b)
+			indices.append(back_a)
+			indices.append(back_b)
+			indices.append(crest_a)
+			indices.append(crest_b)
+			indices.append(back_a)
+			indices.append(crest_b)
+			indices.append(back_b)
+			indices.append(back_a)
+		walked += length
+	if indices.is_empty():
+		return
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var node := MeshInstance3D.new()
+	node.name = "WorldBoundsBarrier"
+	node.mesh = mesh
+	node.material_override = _make_ground_material()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 4000.0
+	generated.add_child(node)
 
 
 ## Нижняя и верхняя точки рельефа (x — низ, y — верх): от них считается
@@ -2616,6 +2777,118 @@ func _keep_car_in_bounds(delta: float) -> void:
 		return
 	car.reset_to_spawn()
 	_world_bounds_cooldown = 1.0
+
+
+## Расстояние от точки до границы карты изнутри, м (за краем — отрицательное).
+func _world_bounds_inside_distance(point: Vector2) -> float:
+	var rect := _world_bounds_rect
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return INF
+	var dx: float = minf(point.x - rect.position.x, rect.end.x - point.x)
+	var dz: float = minf(point.y - rect.position.y, rect.end.y - point.y)
+	return minf(dx, dz)
+
+
+## Куда от ближайшей стены «наружу»: единичная ось. По ней же считается
+## скорость, с которой машина едет в вал.
+func _world_bounds_outward(point: Vector2) -> Vector2:
+	var rect := _world_bounds_rect
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return Vector2.ZERO
+	var left: float = point.x - rect.position.x
+	var right: float = rect.end.x - point.x
+	var near_side: float = point.y - rect.position.y
+	var far_side: float = rect.end.y - point.y
+	var closest: float = minf(minf(left, right), minf(near_side, far_side))
+	if closest <= left:
+		return Vector2.LEFT
+	if closest <= right:
+		return Vector2.RIGHT
+	if closest <= near_side:
+		return Vector2(0.0, -1.0)
+	return Vector2(0.0, 1.0)
+
+
+## Граница карты «по-человечески».
+##
+## Стены и вал держат машину, но сама остановка должна быть понятной: за
+## несколько метров до вала HUD пишет «край карты», у вала машину мягко
+## отводит (не прилипает), а если давить дальше — вернут на трассу тем же
+## спасательным телепортом, что и после падения с обрыва.
+##
+## Подсказка не «горит» постоянно: на маленьких картах трасса сама проходит
+## в полусотне метров от края, и вечное предупреждение только мешало бы. Она
+## появляется, когда машина едет К валу, и гаснет, когда отворачивает.
+func _update_world_bounds_feedback(delta: float) -> void:
+	if edge_notice == null:
+		edge_notice = _hud_node("RallyHUD/EdgeNotice") as Label
+	var cfg := s_settings()
+	var warn_distance: float = maxf(cfg.world_bounds_warn_distance, 0.0)
+	var live: bool = (
+		car != null
+		and _world_bounds_rect.size.x > 0.0
+		and not _restarting
+		and not stage_finished
+	)
+	var inside: float = INF
+	var closing: float = 0.0
+	var outward := Vector2.ZERO
+	if live:
+		var point := Vector2(car.global_position.x, car.global_position.z)
+		inside = _world_bounds_inside_distance(point)
+		outward = _world_bounds_outward(point)
+		closing = Vector2(car.linear_velocity.x, car.linear_velocity.z).dot(outward)
+	var touching: bool = live and inside < 2.0
+	var approaching: bool = live and warn_distance > 0.0 and inside < warn_distance
+	var heading_in: bool = closing > 1.5 or inside < warn_distance * 0.25
+	var near_edge: bool = approaching and (heading_in or touching)
+	if near_edge:
+		var proximity: float = clampf(1.0 - inside / warn_distance, 0.0, 1.0)
+		_world_bounds_warn = lerpf(_world_bounds_warn, proximity, clampf(delta * 5.0, 0.0, 1.0))
+	else:
+		_world_bounds_warn = maxf(0.0, _world_bounds_warn - delta * 2.5)
+	if touching:
+		_world_bounds_push_time += delta
+		_nudge_from_barrier(cfg, outward)
+	else:
+		_world_bounds_push_time = maxf(0.0, _world_bounds_push_time - delta * 2.0)
+	var return_delay: float = cfg.world_bounds_return_delay
+	if touching and return_delay > 0.0 and _world_bounds_push_time >= return_delay:
+		_world_bounds_push_time = 0.0
+		_world_bounds_warn = 0.0
+		_world_bounds_cooldown = 1.0
+		car.reset_to_spawn()
+	_update_edge_notice(touching)
+
+
+## Мягкий отскок: у вала машину не «приклеивает» к стене, а отводит в сторону
+## трассы. Гасим составляющую скорости в стену и добавляем небольшой отход —
+## поэтому удар читается склоном, а не бетонной плитой.
+func _nudge_from_barrier(cfg: StageSettingsType, outward: Vector2) -> void:
+	var nudge: float = cfg.world_bounds_nudge
+	if car == null or nudge <= 0.0 or outward == Vector2.ZERO:
+		return
+	var velocity: Vector3 = car.linear_velocity
+	var planar := Vector2(velocity.x, velocity.z)
+	# Скорость «в вал» положительная: её и гасим.
+	var into_wall: float = -planar.dot(outward)
+	if into_wall <= 0.2:
+		return
+	planar += -outward * (into_wall + nudge)
+	car.linear_velocity = Vector3(planar.x, velocity.y, planar.y)
+
+
+## Подсказка о крае карты: гаснет по мере приближения к валу и зажигается
+## в полную силу, когда машина упёрлась.
+func _update_edge_notice(touching: bool) -> void:
+	if edge_notice == null:
+		return
+	if _world_bounds_warn <= 0.02:
+		edge_notice.visible = false
+		return
+	edge_notice.visible = true
+	edge_notice.text = EDGE_NOTICE_TOUCHING if touching else EDGE_NOTICE_NEAR
+	edge_notice.modulate.a = clampf(0.35 + 0.65 * _world_bounds_warn, 0.0, 1.0)
 
 
 ## Коллизия рельефа: вдали — разрежённая сетка, у полотна — точная.
@@ -6045,6 +6318,7 @@ func _setup_hud() -> void:
 
 	hint_label = _hud_node("RallyHUD/Hint") as Label
 	clutch_notice = _hud_node("RallyHUD/ClutchNotice") as Label
+	edge_notice = _hud_node("RallyHUD/EdgeNotice") as Label
 	var touch_controls := _hud_node("RallyHUD/TouchControls")
 	if touch_controls != null and touch_controls.has_signal("pause_requested"):
 		var pause_callback := Callable(self, "_on_touch_pause_requested")
@@ -6465,6 +6739,8 @@ func _process(delta: float) -> void:
 	_update_route_weather(delta)
 	# Машина не должна уехать за край карты даже в обход стен.
 	_keep_car_in_bounds(delta)
+	# Граница «по-человечески»: подсказка, мягкий отскок и возврат на трассу.
+	_update_world_bounds_feedback(delta)
 	# Свободная езда: без таймера, КПП и финиша — просто катаемся.
 	var free_roam: bool = track != null and track.free_roam
 	if not stage_finished and not free_roam:
