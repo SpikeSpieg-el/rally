@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://dwrqum6ory2fe"]
 
+[ext_resource type="Material" uid="uid://8by3fglkbwu5" path="res://data/stage/day_sky_material.tres" id="1_3u8ww"]
 [ext_resource type="PackedScene" uid="uid://btrdhu6bnqjg8" path="res://girls/Rinslet Walker/ri_t.gltf" id="23_fcj05"]
 [ext_resource type="PackedScene" uid="uid://p4wwf3wq33d6" path="res://girls/godot_ps1_character/racer_helmet_ps1.glb" id="24_1fgll"]
 [ext_resource type="PackedScene" uid="uid://bnolykrqylfnv" path="res://low_poly_lance_evo.tscn" id="car_model"]
@@ -17,7 +18,6 @@
 [ext_resource type="Material" uid="uid://iw0y5sf23n02" path="res://materials/garage/radio_front.tres" id="mat_radio_front"]
 [ext_resource type="Material" uid="uid://b516cthimyac" path="res://materials/garage/rug_floor.tres" id="mat_rug_floor"]
 [ext_resource type="Material" uid="uid://gwy8xop2dc5p" path="res://materials/garage/rug_wall.tres" id="mat_rug_wall"]
-[ext_resource type="Material" uid="uid://gm4y2075qhxq" path="res://materials/garage/window_view.tres" id="mat_window_view"]
 [ext_resource type="Material" uid="uid://cyubo01waw6c" path="res://materials/garage/wood_paneling.tres" id="mat_wood_paneling"]
 [ext_resource type="Material" uid="uid://efs48a6acrkn" path="res://materials/garage/wood_workbench.tres" id="mat_wood_workbench"]
 [ext_resource type="Script" uid="uid://cri301mtntwul" path="res://scripts/stage_preview.gd" id="stage_preview_script"]
@@ -25,26 +25,23 @@
 [ext_resource type="PackedScene" uid="uid://cybn2n7acr7er" path="res://scenes/props/tire_stack.tscn" id="tire_stack"]
 [ext_resource type="PackedScene" uid="uid://c1mq52mk4elhl" path="res://scenes/props/traffic_cone.tscn" id="traffic_cone"]
 
+[sub_resource type="Sky" id="Sky_qtty1"]
+sky_material = ExtResource("1_3u8ww")
+
 [sub_resource type="Environment" id="ShowroomEnvironment"]
-background_mode = 1
-background_color = Color(0.035, 0.027, 0.022, 1)
+background_mode = 2
+sky = SubResource("Sky_qtty1")
 ambient_light_source = 2
 ambient_light_color = Color(0.9, 0.74, 0.58, 1)
 ambient_light_energy = 0.42
+reflected_light_source = 2
 tonemap_mode = 2
 tonemap_exposure = 1.05
-ssr_enabled = true
-ssao_enabled = true
 ssao_radius = 0.8
 ssao_intensity = 1.6
-glow_enabled = true
 glow_intensity = 0.75
 glow_bloom = 0.1
 glow_hdr_threshold = 1.1
-fog_enabled = true
-fog_light_color = Color(0.11, 0.075, 0.05, 1)
-fog_density = 0.008
-adjustment_enabled = true
 adjustment_saturation = 1.08
 
 [sub_resource type="PlaneMesh" id="FloorMesh"]
@@ -59,9 +56,21 @@ size = Vector2(21, 46)
 material = ExtResource("mat_wood_workbench")
 size = Vector3(21, 0.22, 0.18)
 
-[sub_resource type="BoxMesh" id="WallBackMesh"]
+[sub_resource type="BoxMesh" id="BoxMesh_1fgll"]
 material = ExtResource("mat_brick_wall")
-size = Vector3(26, 6, 0.3)
+size = Vector3(12.208069, 6, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_3u8ww"]
+material = ExtResource("mat_brick_wall")
+size = Vector3(7.481476, 6, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_1u1hd"]
+material = ExtResource("mat_brick_wall")
+size = Vector3(6, 1.1867676, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_2hm6q"]
+material = ExtResource("mat_brick_wall")
+size = Vector3(5.98999, 3.0581055, 0.3)
 
 [sub_resource type="BoxMesh" id="WallSideMesh"]
 material = ExtResource("mat_brick_wall")
@@ -70,6 +79,10 @@ size = Vector3(0.3, 6, 38.25305)
 [sub_resource type="BoxMesh" id="WainscotBackMesh"]
 material = ExtResource("mat_wood_paneling")
 size = Vector3(26.033081, 1.1, 0.34)
+
+[sub_resource type="BoxMesh" id="WallBackMesh"]
+material = ExtResource("mat_brick_wall")
+size = Vector3(26, 6, 0.3)
 
 [sub_resource type="BoxMesh" id="WainscotSideMesh"]
 material = ExtResource("mat_wood_paneling")
@@ -143,42 +156,21 @@ size = Vector2(1.6, 2.4)
 material = ExtResource("mat_rug_floor")
 size = Vector2(2.6, 1.5)
 
-[sub_resource type="QuadMesh" id="WindowViewMesh"]
-material = ExtResource("mat_window_view")
-size = Vector2(1.7, 1.1)
-
 [sub_resource type="BoxMesh" id="WindowFrameHMesh"]
 material = ExtResource("mat_wood_workbench")
-size = Vector3(1.9, 0.1, 0.12)
+size = Vector3(7.9497805, 0.1696289, 0.12)
 
-[sub_resource type="BoxMesh" id="WindowFrameVMesh"]
+[sub_resource type="BoxMesh" id="BoxMesh_mwn1x"]
 material = ExtResource("mat_wood_workbench")
-size = Vector3(0.1, 1.3, 0.12)
+size = Vector3(5.5628176, 0.1, 0.12)
 
-[sub_resource type="BoxMesh" id="WindowMullionMesh"]
+[sub_resource type="BoxMesh" id="BoxMesh_7exhs"]
 material = ExtResource("mat_wood_workbench")
-size = Vector3(0.05, 1.1, 0.06)
+size = Vector3(0.34501952, 1.3781341, 0.12)
 
 [sub_resource type="BoxMesh" id="WindowSillMesh"]
 material = ExtResource("mat_wood_workbench")
-size = Vector3(2.1, 0.06, 0.28)
-
-[sub_resource type="StandardMaterial3D" id="ChromeMaterial"]
-albedo_color = Color(0.78, 0.78, 0.8, 1)
-metallic = 0.9
-roughness = 0.25
-
-[sub_resource type="BoxMesh" id="CurtainRodMesh"]
-material = SubResource("ChromeMaterial")
-size = Vector3(2.3, 0.025, 0.025)
-
-[sub_resource type="StandardMaterial3D" id="CurtainMaterial"]
-cull_mode = 2
-albedo_color = Color(0.86, 0.74, 0.52, 1)
-
-[sub_resource type="BoxMesh" id="CurtainMesh"]
-material = SubResource("CurtainMaterial")
-size = Vector3(0.5, 1.25, 0.03)
+size = Vector3(5.8554444, 0.101411134, 0.28)
 
 [sub_resource type="StandardMaterial3D" id="PotMaterial"]
 albedo_color = Color(0.62, 0.3, 0.18, 1)
@@ -211,6 +203,11 @@ roughness = 0.28
 [sub_resource type="BoxMesh" id="FridgeBodyMesh"]
 material = SubResource("EnamelWhiteMaterial")
 size = Vector3(0.72, 1.7, 0.62)
+
+[sub_resource type="StandardMaterial3D" id="ChromeMaterial"]
+albedo_color = Color(0.78, 0.78, 0.8, 1)
+metallic = 0.9
+roughness = 0.25
 
 [sub_resource type="BoxMesh" id="FridgeHandleMesh"]
 material = SubResource("ChromeMaterial")
@@ -770,8 +767,20 @@ cast_shadow = 0
 mesh = SubResource("BeamMesh")
 
 [node name="WallBack" type="MeshInstance3D" parent="Room" unique_id=630667174]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.94, -7.2)
-mesh = SubResource("WallBackMesh")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8959656, 2.94, -7.2)
+mesh = SubResource("BoxMesh_1fgll")
+
+[node name="WallBack4" type="MeshInstance3D" parent="Room" unique_id=1168720161]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.907361, 2.94, -7.2)
+mesh = SubResource("BoxMesh_3u8ww")
+
+[node name="WallBack5" type="MeshInstance3D" parent="Room" unique_id=1394726817]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1956506, 1.6054053, -7.2)
+mesh = SubResource("BoxMesh_1u1hd")
+
+[node name="WallBack6" type="MeshInstance3D" parent="Room" unique_id=1213249540]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2006555, 5.1091547, -7.2)
+mesh = SubResource("BoxMesh_2hm6q")
 
 [node name="WallSide" type="MeshInstance3D" parent="Room" unique_id=2087480733]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 2.94, 6.126526)
@@ -912,48 +921,27 @@ cast_shadow = 0
 mesh = SubResource("FloorRugMesh")
 
 [node name="Window" type="Node3D" parent="Cozy" unique_id=1777751192]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 2.45, -7.04)
-
-[node name="View" type="MeshInstance3D" parent="Cozy/Window" unique_id=372317761]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.005)
-cast_shadow = 0
-mesh = SubResource("WindowViewMesh")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 2.8021991, -7.209298)
 
 [node name="FrameTop" type="MeshInstance3D" parent="Cozy/Window" unique_id=858382477]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.93626714, 0.78031874, 0.05000019)
 mesh = SubResource("WindowFrameHMesh")
 
 [node name="FrameBottom" type="MeshInstance3D" parent="Cozy/Window" unique_id=1136491373]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.6, 0.05)
-mesh = SubResource("WindowFrameHMesh")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7063113, -0.60000014, 0.05000019)
+mesh = SubResource("BoxMesh_mwn1x")
 
 [node name="FrameLeft" type="MeshInstance3D" parent="Cozy/Window" unique_id=303138623]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 0, 0.05)
-mesh = SubResource("WindowFrameVMesh")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0225098, 0.01348114, 0.05000019)
+mesh = SubResource("BoxMesh_7exhs")
 
-[node name="FrameRight" type="MeshInstance3D" parent="Cozy/Window" unique_id=1006584330]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 0, 0.05)
-mesh = SubResource("WindowFrameVMesh")
-
-[node name="Mullion" type="MeshInstance3D" parent="Cozy/Window" unique_id=721578662]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.03)
-mesh = SubResource("WindowMullionMesh")
+[node name="FrameLeft2" type="MeshInstance3D" parent="Cozy/Window" unique_id=2009588833]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6461315, 0.01348114, 0.05000019)
+mesh = SubResource("BoxMesh_7exhs")
 
 [node name="Sill" type="MeshInstance3D" parent="Cozy/Window" unique_id=887334606]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.66, 0.13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7568237, -0.6392946, 0.13000011)
 mesh = SubResource("WindowSillMesh")
-
-[node name="CurtainRod" type="MeshInstance3D" parent="Cozy/Window" unique_id=291098209]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, 0.12)
-mesh = SubResource("CurtainRodMesh")
-
-[node name="CurtainL" type="MeshInstance3D" parent="Cozy/Window" unique_id=576740096]
-transform = Transform3D(0.999391, 0.034899, 0, -0.034899, 0.999391, 0, 0, 0, 1, -0.86, 0.08, 0.13)
-mesh = SubResource("CurtainMesh")
-
-[node name="CurtainR" type="MeshInstance3D" parent="Cozy/Window" unique_id=1721945815]
-transform = Transform3D(0.999391, -0.034899, 0, 0.034899, 0.999391, 0, 0, 0, 1, 0.86, 0.08, 0.13)
-mesh = SubResource("CurtainMesh")
 
 [node name="CactusPot" type="MeshInstance3D" parent="Cozy/Window" unique_id=176489307]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, -0.565, 0.14)
@@ -963,14 +951,8 @@ mesh = SubResource("SmallPotMesh")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, -0.4, 0.14)
 mesh = SubResource("CactusMesh")
 
-[node name="WindowGlow" type="OmniLight3D" parent="Cozy/Window" unique_id=814008692]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.8)
-light_color = Color(1, 0.7, 0.5, 1)
-light_energy = 0.7
-omni_range = 4.0
-
 [node name="Fridge" type="Node3D" parent="Cozy" unique_id=69203578]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0, -6.72)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.1114597, 0, -6.72)
 
 [node name="Body" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=1487677386]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
@@ -999,27 +981,27 @@ cast_shadow = 0
 mesh = SubResource("PhotoSunsetMesh")
 
 [node name="PlantPot" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=304236148]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 1.81, 0.02)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.119999886, 2.321684, -0.31613636)
 mesh = SubResource("PotMesh")
 
 [node name="Leaves1" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=820859080]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 2.05, 0.02)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.119999886, 2.561684, -0.31613636)
 mesh = SubResource("LeafClusterMesh")
 
 [node name="Leaves2" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=139957681]
-transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, -0.24, 2.2, -0.05)
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, -0.24000001, 2.711684, -0.38613653)
 mesh = SubResource("LeafClusterMesh")
 
 [node name="Leaves3" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=400683768]
-transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 2.18, 0.08)
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 2.691684, -0.25613642)
 mesh = SubResource("LeafClusterMesh")
 
 [node name="Leaves4" type="MeshInstance3D" parent="Cozy/Fridge" unique_id=1398280699]
-transform = Transform3D(0.6, 0, 0, 0, 0.6, 0, 0, 0, 0.6, -0.1, 2.36, 0)
+transform = Transform3D(0.6, 0, 0, 0, 0.6, 0, 0, 0, 0.6, -0.099999905, 2.8716838, -0.33613634)
 mesh = SubResource("LeafClusterMesh")
 
 [node name="Clock" type="Node3D" parent="Cozy" unique_id=308435464]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 3.15, -7.02)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 4.0216312, -7.02)
 
 [node name="Rim" type="MeshInstance3D" parent="Cozy/Clock" unique_id=661161259]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
@@ -1064,7 +1046,7 @@ cast_shadow = 0
 mesh = SubResource("PlateMesh")
 
 [node name="Shelf" type="Node3D" parent="Cozy" unique_id=1216371187]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.98, 0, -6.82)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.781025, 0, -6.7094812)
 
 [node name="Post1" type="MeshInstance3D" parent="Cozy/Shelf" unique_id=325231094]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.19, 1.24, -0.58)
