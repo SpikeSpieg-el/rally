@@ -259,6 +259,9 @@ extends Resource
 @export_range(24.0, 200.0, 4.0) var grass_field_chunk_size: float = 80.0
 ## Потолок числа чанков: крупнее карта — крупнее чанк.
 @export_range(16, 1024, 8) var grass_field_max_chunks: int = 320
+## Потолок числа пробных клеток сетки: на огромной карте шаг поля растёт,
+## иначе сборка ковра занимает секунды загрузки. Мельче — гуще, но дольше.
+@export_range(20000, 8000000, 20000) var grass_field_max_cells: int = 1200000
 ## Высота кустика, м (в сильном пятне трава по пояс, в слабом — по колено).
 @export var grass_field_height: Vector2 = Vector2(0.45, 1.15)
 ## Ширина кустика, м.

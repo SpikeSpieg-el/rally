@@ -112,22 +112,49 @@ func build(
 	)
 	var ilen: int = maxi(1, ceili(rect.size.x / step))
 	var jlen: int = maxi(1, ceili(rect.size.y / step))
+	# Огромная карта (потоковая трасса на десятки километров) иначе перебирает
+	# миллионы клеток на загрузке: шаг поля растёт, ковёр редеет, но остаётся.
+	var cell_cap: int = maxi(4096, cfg.grass_field_max_cells)
+	while ilen * jlen > cell_cap and step < 6.0:
+		step *= 1.2
+		ilen = maxi(1, ceili(rect.size.x / step))
+		jlen = maxi(1, ceili(rect.size.y / step))
 	var clump_growth: float = clampf(cfg.grass_field_clump_growth, 1.0, 3.0)
 	# Проба: редкая сетка (каждая 4-я строка и столбец) показывает, сколько
 	# кустиков выйдет на самом деле. Дальше они разрежаются равномерно, чтобы
 	# бюджет не растягивал шаг и не убивал плотность у дороги.
 	const PROBE := 4
+	# Карта занятых крупных клеток из той же пробы. Поле — полоса вдоль дороги:
+	# без этой маски вторая (плотная) сетка перебирает километры пустых склонов
+	# и тратит на них кадры загрузки.
+	var probe_cols: int = maxi(1, ceili(float(ilen) / float(PROBE)))
+	var probe_rows: int = maxi(1, ceili(float(jlen) / float(PROBE)))
+	var occupied := PackedByteArray()
+	occupied.resize(probe_cols * probe_rows)
+	var taken_rows := PackedByteArray()
+	taken_rows.resize(probe_rows)
 	var probe_hits: int = 0
+	var pj: int = 0
 	for j in range(0, jlen, PROBE):
 		var pz: float = rect.position.y + (float(j) + 0.5) * step
+		var pi: int = 0
 		for i in range(0, ilen, PROBE):
 			var px: float = rect.position.x + (float(i) + 0.5) * step
 			var probe: Vector2 = field_at.call(px, pz) if field_at.is_valid() else Vector2.ONE
-			if probe.x <= 0.0:
-				continue
-			if _hash01(px * 11.7, pz * 5.3) > probe.x:
+			if probe.x <= 0.0 or _hash01(px * 11.7, pz * 5.3) > probe.x:
+				pi += 1
 				continue
 			probe_hits += 1
+			occupied[pj * probe_cols + pi] = 1
+			taken_rows[pj] = 1
+			pi += 1
+		pj += 1
+		if pj % 64 == 0:
+			# Проба тоже длинная: на большой карте отдаём кадр, иначе экран
+			# загрузки замирает ещё до первой травинки.
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return false
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return false
@@ -137,6 +164,9 @@ func build(
 	# Packed*Array: packed-типы возвращаются из словаря копией).
 	var buckets: Dictionary = {}
 	for j in range(jlen):
+		# Пустой крупный ряд пропускаем целиком: трава есть только в полосе.
+		if taken_rows[int(float(j) / float(PROBE))] == 0:
+			continue
 		if j % 24 == 23:
 			# Сборка поля не должна замораживать экран загрузки: раз в 24 ряда
 			# отдаём кадр (поле на большой карте — сотни тысяч проб).
@@ -144,7 +174,10 @@ func build(
 			if not is_inside_tree():
 				return false
 		var z0: float = rect.position.y + float(j) * step
+		var mask_row: int = int(float(j) / float(PROBE)) * probe_cols
 		for i in range(ilen):
+			if occupied[mask_row + int(float(i) / float(PROBE))] == 0:
+				continue
 			var x0: float = rect.position.x + float(i) * step
 			# Дрожание сетки: без него поле читается рядами.
 			var x: float = x0 + _hash01(x0 * 0.731, z0 * 1.137) * step
