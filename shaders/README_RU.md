@@ -319,8 +319,12 @@ UV дробится на `flame_cells` «пикселей» — языки рв�
   её код готовый рецепт подключения каждого эффекта.
 - `python3 tools/check_project.py` сверяет uniform'ы шейдеров с кодом, который
   их выставляет (`check_shader_code_pairs`: `grass_field` ↔
-  `scripts/track/grass_field.gd`, включая константу `TRAIL_MAX`), и поля
-  настроек, которые читает код (`check_settings_consumers`).
+  `scripts/track/grass_field.gd`, включая размер массива `car_trail[5]` против
+  константы `TRAIL_MAX` — в шейдере он литералом, потому что компилятор не
+  обязан понимать макрос в размере массива), и поля настроек, которые читает
+  код (`check_settings_consumers`). Там же `_typed_from_nil`: `var x: Dictionary
+  = d.get(k)` — это Nil в не-nullable тип и падение в рантайме, у `.get()`
+  обязано быть значение по умолчанию.
 - `python3 tools/check_project.py` сверяет uniform'ы витрины с шейдерами:
   опечатка в `_shader_material(...)` или `set_shader_parameter(...)` всплывает
   как ошибка (Godot молча игнорирует такие имена). Тот же чек гоняют

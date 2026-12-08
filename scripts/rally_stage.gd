@@ -2996,12 +2996,16 @@ func _build_world_edge_forest() -> void:
 				# Дерево сажается в землю: подошва ствола не висит над склоном.
 				var segment: int = int(float(step_index) / float(steps) * 4.0)
 				var key: int = (side * 8 + segment) * maxi(kinds.size(), 1) + pick
-				var bucket: Dictionary = buckets.get(key)
-				if bucket == null:
+				# Dictionary в Godot 4 не бывает null: у .get() обязано быть
+				# значение по умолчанию, иначе «assign Nil to Dictionary».
+				var bucket: Dictionary = buckets.get(key, {})
+				if bucket.is_empty():
 					bucket = {"kind": pick, "xform": [], "color": []}
 					buckets[key] = bucket
-				(bucket["xform"] as Array).append(Transform3D(tree_basis, Vector3(point.x, ground - 0.15 * tree_scale, point.y)))
-				(bucket["color"] as Array).append(Color(shade, shade, shade, 1.0))
+				var tree_xforms: Array = bucket["xform"]
+				var tree_colors: Array = bucket["color"]
+				tree_xforms.append(Transform3D(tree_basis, Vector3(point.x, ground - 0.15 * tree_scale, point.y)))
+				tree_colors.append(Color(shade, shade, shade, 1.0))
 				instances += 1
 	if buckets.is_empty():
 		return
@@ -3019,7 +3023,8 @@ func _build_world_edge_forest() -> void:
 			continue
 		var centre := Vector3.ZERO
 		for i in range(count):
-			centre += (xforms[i] as Transform3D).origin
+			var placed: Transform3D = xforms[i]
+			centre += placed.origin
 		centre /= float(count)
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -3030,7 +3035,8 @@ func _build_world_edge_forest() -> void:
 			var xform: Transform3D = xforms[i]
 			xform.origin -= centre
 			multimesh.set_instance_transform(i, xform)
-			multimesh.set_instance_color(i, colors[i] as Color)
+			var tint: Color = colors[i]
+			multimesh.set_instance_color(i, tint)
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "Belt_%d" % int(key)
 		instance.position = centre
@@ -7011,7 +7017,7 @@ func _update_route_weather(delta: float) -> void:
 		if property.type == TYPE_FLOAT:
 			next_weather.set(key, lerpf(float(previous.get(key)), float(section.weather.get(key)), blend))
 		elif property.type == TYPE_COLOR:
-			var from_color: Color = previous.get(key)
+			var from_color: Color = previous.get(key, Color.WHITE)
 			next_weather.set(key, from_color.lerp(section.weather.get(key), blend))
 	if blend < 0.5:
 		next_weather.precipitation = previous.precipitation

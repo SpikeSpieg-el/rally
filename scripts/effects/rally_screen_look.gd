@@ -310,7 +310,7 @@ func adopt_settings(cfg: Resource) -> void:
 	var bits := int(cfg.get("retro_color_bits_override"))
 	palette_bits = bits if bits >= 0 else 5
 	dithering = true
-	var overrides: Array = cfg.get("screen_shader_overrides")
+	var overrides: Array = cfg.get("screen_shader_overrides", [])
 	custom_uniforms.assign(overrides)
 	_applying_preset = false
 	_params_dirty = true
