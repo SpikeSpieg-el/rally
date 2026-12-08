@@ -358,8 +358,8 @@ var _world_bounds_cooldown: float = 0.0
 var _world_bounds_warn: float = 0.0
 ## Сколько секунд машина упирается в вал — после этого её вернут на трассу.
 var _world_bounds_push_time: float = 0.0
-# Травяной ковёр на холмах (см. _build_grass_field) и лесополоса по краю
-# карты (см. _build_world_edge_forest): без них дальние склоны — голый рельеф.
+# Низкий покров в материале холмов (см. _build_grass_field) и лесополоса по
+# краю карты (см. _build_world_edge_forest) закрывают дальние склоны.
 var _grass_field: GrassField = null
 var _edge_forest: Node3D = null
 
@@ -1145,15 +1145,12 @@ func _build_world_async(fast_mode: bool = false) -> void:
 	_build_lakes()
 	_spawn_bridges()
 	if not fast_mode:
-		# Склоны за обстановкой не должны оставаться голыми: сплошной ковёр
-		# травы по карте и плотная лесополоса вдоль вала. Потоковая карта
-		# тоже: WorldStreamer возит рельеф и обстановку тайлами, но траву и
-		# полосу леса не строит — без этих узлов потоковая трасса оставалась
-		# пустым полигоном (см. tests/test_grass_field.py, StageWiringTest).
+		# Низкий покров включается на общем ground-материале (включая тайлы
+		# WorldStreamer), лесополоса строится отдельной геометрией.
 		if has_progress:
-			_report_progress(0.82, "Трава на холмах и лесополоса…")
+			_report_progress(0.82, "Покров склонов и лесополоса…")
 			await get_tree().process_frame
-		await _build_grass_field()
+		_build_grass_field()
 		_build_world_edge_forest()
 	if has_progress:
 		_report_progress(0.82, "Ассеты, ворота и КПП…")
@@ -1235,6 +1232,8 @@ func _clear_generated() -> void:
 	_edge_cap_mesh = null
 	_biome_map = null
 	_world_edge_material = null
+	if _grass_field != null:
+		_grass_field.clear()
 	_grass_field = null
 	_edge_forest = null
 	_world_bounds_rect = Rect2()
@@ -2841,74 +2840,30 @@ func _build_world_barrier(rect: Rect2) -> void:
 	generated.add_child(node)
 
 
-## Сплошной травяной ковёр на всей карте.
+## Сплошной низкий травяной покров — часть материала рельефа.
 ##
-## Пропсы травы растут полосой вдоль полотна, поэтому в глубине карты склоны
-## оставались голыми — «поля из полигонов». Ковёр ставит кустики по всей
-## площади рельефа (кроме полотна, обочин и воды) и передаёт в шейдер ветер,
-## погоду и колею от машины. Сама сборка — в GrassField, здесь только выбор
-## места и запреты.
+## Старые карточки создавали сотни тысяч экземпляров, дорогой альфа-овердроу
+## и отдельный поток сборки чанков. Теперь на землю один раз накладывается
+## тайловая фактура: геометрия рельефа уже есть, а слой мягко отступает от
+## дороги и скал в `forest_ground.gdshader`.
 func _build_grass_field() -> void:
+	if _grass_field != null:
+		_grass_field.clear()
 	_grass_field = null
 	var cfg := s_settings()
-	if not cfg.grass_field_enabled or generated == null:
+	if generated == null or cfg == null:
 		return
 	var field := GrassField.new()
-	field.name = "GrassField"
-	generated.add_child(field)
-	# Слабые машины получают половину кустиков: поле остаётся, кадр дешевле.
-	var budget: int = cfg.grass_field_max_instances
-	if GameSettings.is_low_power_runtime():
-		budget = maxi(4000, int(float(budget) * 0.5))
-	if not field.setup(cfg, budget, Callable(self, "ground_height"), Callable(self, "_grass_field_at")):
-		push_warning("GrassField: поле не подготовлено (плотность %.2f, бюджет %d)" % [
-			cfg.grass_field_density, budget
-		])
-		field.queue_free()
+	var material: ShaderMaterial = _make_ground_material()
+	if not field.setup(cfg, material):
+		if cfg.grass_field_enabled:
+			push_warning("GrassField: материал земли не поддерживает фактурный покров")
 		return
 	_grass_field = field
-	_apply_grass_weather()
-	# Ковёр едет за машиной чанками: на старте собираем круг вокруг спавна
-	# целиком, иначе перед капотом «лысина» до первого кадра.
-	await field.prime(_grass_center())
-	# Счётчики в консоль: «трава не видна» иначе не отличить от «трава не
-	# собрана», а в песочнице рендера нет — остаётся лог.
-	print("GrassField: %d кустиков, %d чанков, шаг %.2f м, радиус %.0f м" % [
-		field.instance_count, field.chunk_count, field.step_size, field.draw_distance
-	])
-
-
-## Точка, вокруг которой собирается трава: машина, а до её появления — старт
-## трассы (там же стоит камера на экране загрузки).
-func _grass_center() -> Vector3:
-	if car != null:
-		return car.global_position
-	if network != null:
-		return network.point_at(s_spawn().car_spawn_distance)
-	return Vector3.ZERO
-
-
-## Плотность травы в точке: x — доля от заданной плотности (0 — травы нет),
-## y — «дальность» 0..1: у полотна поле гуще и мельче, к краю полосы — реже и
-## крупнее. За краем полосы трава есть: голых холмов на карте быть не должно.
-func _grass_field_at(x: float, z: float) -> Vector2:
-	var cfg := s_settings()
-	if _lake_blocks(x, z):
-		return Vector2.ZERO
-	# Русло реки: под водой трава не нужна (и не должна торчать из откоса).
-	if river_network != null and river_network.blocks(x, z, 1.0):
-		return Vector2.ZERO
-	if network == null:
-		return Vector2.ONE
-	var clearance: float = corridor_half() + maxf(0.0, cfg.grass_field_road_margin)
-	var band: float = maxf(clearance + 4.0, cfg.grass_field_band)
-	var distance: float = network.distance_to_road(x, z)
-	# Полотно, обочина и кювет остаются чистыми.
-	if distance < clearance:
-		return Vector2.ZERO
-	var far: float = clampf((distance - clearance) / maxf(band - clearance, 1.0), 0.0, 1.0)
-	var weight: float = lerpf(1.0, clampf(cfg.grass_field_far_density, 0.0, 1.0), far * far)
-	return Vector2(weight, far)
+	if cfg.grass_field_enabled and field.coverage > 0.0:
+		print("GrassField: покрытие в материале земли, 0 травяных мешей, сила %.2f" % field.coverage)
+	else:
+		print("GrassField: отключено, 0 травяных мешей")
 
 
 ## Плотная лесополоса по краю карты: несколько рядов деревьев вдоль вала.
@@ -3074,30 +3029,6 @@ func _build_world_edge_forest() -> void:
 	# Тот же счётчик в консоль, что и у травы: «пусто» иначе не отличить от
 	# «не собралось».
 	print("EdgeForest: %d деревьев в %d MultiMesh" % [instances, buckets.size()])
-
-
-## Ветер, влага, снег и цвет солнца — в шейдер травяного ковра.
-func _apply_grass_weather() -> void:
-	if _grass_field == null:
-		return
-	var wind: float = weather.wind_speed if weather != null else 0.0
-	var wind_deg: float = weather.wind_direction_deg if weather != null else 55.0
-	var sun_color := Color(1.0, 0.93, 0.72, 1.0)
-	if sun_light != null:
-		sun_color = sun_light.light_color
-	_grass_field.apply_weather(wind, wind_deg, _weather_wetness(), _weather_snow_cover(), sun_color)
-
-
-## Колея от машины: шейдер травы приминает кустики вдоль последних метров
-## пути, а хвост колеи распрямляется сам (GrassField.tick).
-func _update_grass(delta: float) -> void:
-	if _grass_field == null or car == null:
-		return
-	var car_point: Vector3 = car.global_position
-	# Сначала достроить чанки у машины, потом тянуть колею: так трава под
-	# колёсами уже стоит, когда шейдер получает путь.
-	_grass_field.update_focus(car_point)
-	_grass_field.tick(delta, car_point, car.speed_kmh)
 
 
 ## Нижняя и верхняя точки рельефа (x — низ, y — верх): от них считается
@@ -3447,7 +3378,10 @@ func _make_ground_material() -> ShaderMaterial:
 	# Свой материал (из сцены или из настроек) главнее сгенерированного:
 	# его шейдер и параметры целиком в инспекторе.
 	if ground_material_override is ShaderMaterial:
-		return ground_material_override as ShaderMaterial
+		_ground_material = ground_material_override as ShaderMaterial
+		_ground_material.set_shader_parameter("wetness", _weather_wetness())
+		_ground_material.set_shader_parameter("snow_cover", _weather_snow_cover())
+		return _ground_material
 	var surfaces: RallySurfaceLooks = null
 	if fx_nodes != null:
 		surfaces = fx_nodes.surfaces()
@@ -3460,6 +3394,9 @@ func _make_ground_material() -> ShaderMaterial:
 		var own: ShaderMaterial = s_settings().ground_material as ShaderMaterial
 		own.set_shader_parameter("biome_map", _biome_map_texture())
 		own.set_shader_parameter("biome_map_extent", BIOME_MAP_EXTENT)
+		own.set_shader_parameter("wetness", _weather_wetness())
+		own.set_shader_parameter("snow_cover", _weather_snow_cover())
+		_ground_material = own
 		return own
 	# Сгенерированный материал один на сцену: параметры обновляются, а не
 	# создаются заново, поэтому материал не «плодится» при пересборке.
@@ -4152,8 +4089,8 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 	var density: float = clampf(track.scenery_density, 0.0, 2.0)
 	if GameSettings.is_low_power_runtime():
 		density *= WEB_SCENERY_DENSITY_SCALE
-	# Спутник (трава, папоротник) в общую «урну» не попадает — у него вес 0,
-	# но сцена ему нужна, поэтому он едет в список видов отдельно.
+	# Подлесок в общую «урну» не попадает — у него вес 0, но сцена нужна,
+	# поэтому выбранные спутники едут в список видов отдельно.
 	var kinds: Array[RallyProp] = []
 	kinds.assign(pickable)
 	var companion_indices: Array[int] = []
@@ -4372,7 +4309,7 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 						trunks.append(yaw)
 						trunks.append(width)
 						trunks.append(height)
-				# Спутник (трава, папоротник) не имеет физики и не пишет тень.
+				# Низкий спутник-подлесок не имеет физики и не пишет тень.
 				if not companion_indices.is_empty() and rng.randf() < prop.undergrowth_chance:
 					var ux: float = point.x + rng.randf_range(-cfg.undergrowth_spread, cfg.undergrowth_spread)
 					var uz: float = point.z + rng.randf_range(-cfg.undergrowth_spread, cfg.undergrowth_spread)
@@ -6134,8 +6071,6 @@ func _configure_world() -> void:
 	RaceGraphics.apply(world_environment)
 	RaceGraphics.apply(sun_light)
 	_update_world_edge_tint(fog_color)
-	# Трава живёт той же погодой, что полотно и земля: ветер, влага, снег.
-	_apply_grass_weather()
 
 
 ## Отладка окружения без перезапуска: перечитывает .tres трассы с диска (мимо
@@ -7128,8 +7063,6 @@ func _process(delta: float) -> void:
 				_set_paused(false)
 		return
 	_update_route_weather(delta)
-	# Колея в траве тянется за машиной и распрямляется сзади.
-	_update_grass(delta)
 	# Машина не должна уехать за край карты даже в обход стен.
 	_keep_car_in_bounds(delta)
 	# Граница «по-человечески»: подсказка, мягкий отскок и возврат на трассу.

@@ -26,7 +26,7 @@ func active_props() -> Array[RallyProp]:
 	return out
 
 
-## Все виды со сценой — включая «спутников» с нулевым весом (трава, папоротник).
+## Все виды со сценой — включая «спутников» подлеска с нулевым весом.
 func spawnable_props() -> Array[RallyProp]:
 	var out: Array[RallyProp] = []
 	for prop in props:

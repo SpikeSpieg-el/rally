@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 
 #include "res://shaders/ps1_vertex.gdshaderinc"
+#include "res://shaders/ground_cover.gdshaderinc"
 
 // Цвет вершин: R — расстояние от дороги, G — скала, B — вариация.
 // Туман применяется окружением ко всем объектам, а не только к земле.
@@ -110,6 +111,21 @@ void fragment() {
 	vec2 rock_uv = world_pos.xz * rock_uv_scale;
 	vec3 rock_detail = ps1_textures ? texture(rock_texture, rock_uv).rgb : texture(rock_texture_smooth, rock_uv).rgb;
 	albedo = mix(albedo, rock_color * (rock_detail_base + rock_detail * rock_detail_gain) * mix(shade_min, shade_max, vertex_info.b), rock_amt);
+
+	// Трава теперь — фактура самой земли, а не отдельные «шапки» на карточках.
+	// У дороги слой плавно сходит на нет; на камнях и очень крутых склонах
+	// остаётся базовая порода. Берём уже рассчитанные шумы, не добавляя
+	// процедурных циклов или выборок высоты на CPU.
+	float grass_mask = grass_cover_mask(vertex_info.r, rock_amt, slope, broad_noise);
+	if (grass_mask > 0.001) {
+		// Небольшой world-space сдвиг прячет регулярный повтор тайла.
+		vec2 grass_uv = (world_pos.xz + vec2(broad_noise - 0.5, fine_noise - 0.5) * 1.4)
+			* grass_cover_uv_scale;
+		vec3 grass_detail = texture(grass_cover_texture, grass_uv).rgb;
+		vec3 grass_surface = mix(ground, grass_detail, 0.72);
+		grass_surface *= mix(vec3(1.0), grass_cover_tint, 0.22);
+		albedo = mix(albedo, grass_surface, grass_mask);
+	}
 
 	// Пространственные биомы: пашня золотится, верещатник буреет,
 	// дворы посёлков вытоптаны. Сила окраски — в альфе карты.
