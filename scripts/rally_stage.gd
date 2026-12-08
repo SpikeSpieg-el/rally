@@ -101,6 +101,10 @@ const DAY_SKY_MATERIAL_PATH := "res://data/stage/day_sky_material.tres"
 ## задано (в шейдере остаётся дефолт, из GDScript его не прочитать).
 const DEFAULT_CLOUD_BASE_HEIGHT := 950.0
 const DEFAULT_HAZE_AMOUNT := 0.32
+## Потолок скорости, выше которого физика уже сломалась: удар о край, провал
+## в коллизии, телепорт. 110 м/с — это 396 км/ч, в игре недостижимо, зато такой
+## «полёт» гасится, а не уносит машину на полтысячи.
+const MAX_SANE_SPEED_MPS := 110.0
 ## Подсказки у границы карты: сначала «предупреждение», у вала — «упёрся».
 const EDGE_NOTICE_NEAR := "КРАЙ КАРТЫ — РАЗВОРАЧИВАЙТЕСЬ"
 const EDGE_NOTICE_TOUCHING := "ДАЛЬШЕ КРАЙ КАРТЫ — ВОЗВРАТ НА ТРАССУ"
@@ -2457,74 +2461,155 @@ func _build_world_edge() -> void:
 		_build_world_ridges(inner, outer, apron)
 
 
-## Дальние гряды на кромке поляны: силуэт холмов вместо пустого неба за краем
-## карты. Занавес идёт по КОНТУРУ самой поляны, чуть внутрь от её края, —
-## поэтому между землёй и грядами нет пустоты ни с одной точки обзора.
-## Материал без света и без коллизии: задача гряд — закрыть горизонт и слиться
-## с туманом.
+## Дальние гряды на кромке поляны: силуэт гор вместо пустого неба за краем.
+##
+## Раньше это была одна лента `unshaded` с ровной кромкой: свет её не касался,
+## поэтому в ночи она оставалась светлой и читалась плоской картонкой на фоне
+## тёмного неба. Теперь гряды — обычная освещённая геометрия с нормалями к
+## центру карты, силуэт рваный (две октавы шума плюс отдельная «пила» по
+## высоте и по выносу), а поясов два: ближний темнее и ниже, дальний выше и
+## светлее — он выглядывает из-за ближнего. Воздушная перспектива даёт глубину,
+## а не одну ленту.
+##
+## Занавес идёт по КОНТУРУ поляны, поэтому между землёй и горами нет пустоты
+## ни с одной точки обзора. Коллизии нет: задача гряд — закрыть горизонт.
 func _build_world_ridges(inner: Rect2, outer: Rect2, apron: float) -> void:
 	var cfg := s_settings()
 	var segments: int = maxi(12, cfg.world_edge_ridge_segments)
-	var ring: Rect2 = outer.grow(-maxf(2.0, cfg.world_edge_apron_cell * 0.75))
-	var total: float = 2.0 * (ring.size.x + ring.size.y)
-	if total <= 1.0:
-		return
-	var noise := FastNoiseLite.new()
-	noise.seed = track.terrain_seed + 611
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.03
-	noise.fractal_octaves = 2
-	var colours := PackedColorArray()
-	var vertices := PackedVector3Array()
-	var indices := PackedInt32Array()
-	var foot: float = maxf(2.0, cfg.world_edge_ridge_foot)
-	var step: float = total / float(segments)
-	for i in range(segments + 1):
-		var along: float = float(i) * step
-		var point: Vector2 = _rect_outline_point(ring, along)
-		# Подошва уходит ниже земли, вершина — выше горизонта.
-		var ground: float = _world_edge_height(point.x, point.y, inner, apron, cfg.world_edge_apron_drop)
-		var profile: float = clampf(noise.get_noise_1d(along) * 0.5 + 0.5, 0.0, 1.0)
-		var ridge_top: float = ground + cfg.world_edge_ridge_height * (0.35 + 0.65 * profile)
-		vertices.append(Vector3(point.x, ground - foot, point.y))
-		vertices.append(Vector3(point.x, ridge_top, point.y))
-		# Вершинный цвет — только яркость: цвет гряд задаёт материал, и его
-		# подкрашивает погода (см. _update_world_edge_tint).
-		colours.append(Color(0.78, 0.78, 0.78, 1.0))
-		colours.append(Color(1.06, 1.06, 1.06, 1.0))
-	for i in range(segments):
-		var bottom_a: int = i * 2
-		var top_a: int = bottom_a + 1
-		var bottom_b: int = bottom_a + 2
-		var top_b: int = bottom_a + 3
-		indices.append(bottom_a)
-		indices.append(top_a)
-		indices.append(bottom_b)
-		indices.append(top_a)
-		indices.append(top_b)
-		indices.append(bottom_b)
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_COLOR] = colours
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	material.metallic = 0.0
+	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.disable_fog = false
 	material.albedo_color = cfg.world_edge_ridge_color
 	_world_edge_material = material
 	_update_world_edge_tint(_effective_fog_color())
-	var node := MeshInstance3D.new()
-	node.name = "WorldEdgeRidges"
-	node.mesh = mesh
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = 6000.0
-	generated.add_child(node)
+	var centre: Vector2 = inner.get_center()
+	# Пояс: отступ от края поляны, множитель высоты, яркость, имя. Дальний
+	# пояс выше и светлее — он выглядывает из-за ближнего, и горизонт
+	# получает два плана вместо одной ленты.
+	var belts: Array = [
+		[maxf(2.0, cfg.world_edge_apron_cell * 0.75), 1.0, 0.82, "Near"],
+		[maxf(8.0, cfg.world_edge_apron_cell * 2.2), 1.6, 1.06, "Far"],
+	]
+	for belt in belts:
+		var ring: Rect2 = outer.grow(-float(belt[0]))
+		var mesh := _make_world_ridge_mesh(
+			ring,
+			centre,
+			inner,
+			apron,
+			float(belt[1]),
+			float(belt[2]),
+			maxi(12, int(float(segments) * (1.0 if String(belt[3]) == "Near" else 0.7)))
+		)
+		if mesh == null:
+			continue
+		var node := MeshInstance3D.new()
+		node.name = "WorldEdgeRidges%s" % String(belt[3])
+		node.mesh = mesh
+		node.material_override = material
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = 6000.0
+		generated.add_child(node)
+
+
+## Меш одного пояса гряд: подошва — плечо — кромка.
+##
+## Три ряда на станцию дают настоящий профиль склона (низ, полка, пик), а не
+## вертикальный забор: на освещённой геометрии видно, где свет, а где тень.
+## Нормали смотрят внутрь карты и чуть вверх — к наблюдателю, поэтому горы
+## читаются объёмом даже на плоском фоне.
+func _make_world_ridge_mesh(
+	ring: Rect2,
+	centre: Vector2,
+	inner: Rect2,
+	apron: float,
+	height_scale: float,
+	brightness: float,
+	segments: int
+) -> ArrayMesh:
+	var total: float = 2.0 * (ring.size.x + ring.size.y)
+	if total <= 1.0 or segments < 3:
+		return null
+	var cfg := s_settings()
+	var noise := FastNoiseLite.new()
+	noise.seed = track.terrain_seed + 611
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.03
+	noise.fractal_octaves = 3
+	var saw := FastNoiseLite.new()
+	saw.seed = track.terrain_seed + 1511
+	saw.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	saw.frequency = 0.11
+	saw.fractal_octaves = 1
+	var foot_depth: float = maxf(6.0, cfg.world_edge_ridge_foot)
+	var step: float = total / float(segments)
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colours := PackedColorArray()
+	var indices := PackedInt32Array()
+	for i in range(segments + 1):
+		var along: float = float(i) * step
+		var point: Vector2 = _rect_outline_point(ring, along)
+		var ground: float = _world_edge_height(point.x, point.y, inner, apron, cfg.world_edge_apron_drop)
+		# Две октавы задают крупный рельеф пояса, «пила» — рваные пики.
+		var profile: float = clampf(noise.get_noise_1d(along) * 0.5 + 0.5, 0.0, 1.0)
+		var jag: float = clampf(saw.get_noise_1d(along) * 0.5 + 0.5, 0.0, 1.0)
+		var top_h: float = cfg.world_edge_ridge_height * height_scale
+		top_h *= 0.28 + 0.62 * profile + 0.30 * jag
+		var inward := (centre - point)
+		if inward.length() < 0.001:
+			inward = Vector2.UP
+		inward = inward.normalized()
+		# Кромка гуляет по выносу: линия гор не «начерчена по линейке».
+		var lean: float = (jag - 0.5) * cfg.world_edge_apron_cell * 1.6
+		var shoulder: Vector2 = point - inward * lean * 0.35
+		var crest: Vector2 = point + inward * lean
+		var normal := Vector3(inward.x, 0.35, inward.y).normalized()
+		var shade: float = brightness * (0.94 + 0.12 * jag)
+		vertices.append(Vector3(point.x, ground - foot_depth, point.y))
+		vertices.append(Vector3(shoulder.x, ground + top_h * 0.42, shoulder.y))
+		vertices.append(Vector3(crest.x, ground + top_h, crest.y))
+		normals.append(normal)
+		normals.append(normal)
+		normals.append(normal)
+		# Вершинный цвет — только яркость: цвет задаёт материал, и его
+		# подкрашивает погода (см. _update_world_edge_tint).
+		colours.append(Color(0.66, 0.66, 0.66, 1.0) * shade)
+		colours.append(Color(0.88, 0.88, 0.88, 1.0) * shade)
+		colours.append(Color(1.02, 1.02, 1.02, 1.0) * shade)
+	for i in range(segments):
+		var first: int = i * 3
+		var bottom_a: int = first
+		var shoulder_a: int = first + 1
+		var crest_a: int = first + 2
+		var bottom_b: int = first + 3
+		var shoulder_b: int = first + 4
+		var crest_b: int = first + 5
+		indices.append(bottom_a)
+		indices.append(shoulder_a)
+		indices.append(bottom_b)
+		indices.append(shoulder_a)
+		indices.append(shoulder_b)
+		indices.append(bottom_b)
+		indices.append(shoulder_a)
+		indices.append(crest_a)
+		indices.append(shoulder_b)
+		indices.append(crest_a)
+		indices.append(crest_b)
+		indices.append(shoulder_b)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 ## Цвет дальних гряд под погоду: туман и ночь гасят их вместе с остальным
@@ -2592,18 +2677,25 @@ func _build_world_bounds() -> void:
 	_build_world_barrier(rect)
 
 
-## Видимый вал на линии стен: земляной откос со скальной кромкой.
+## Видимый вал на линии стен: земляной банк со скальной бровкой.
 ##
 ## Невидимая стена «посреди поля» читается как баг: машина встаёт, и непонятно
 ## почему. Вал стоит ровно на линии коллизии — внутренняя подошва на границе
-## прямоугольника, кромка в полуширине наружу, — поэтому кузов упирается в
-## стену вплотную к подошве, и удар выглядит ударом о склон. Контур строится
-## тем же `rect`, что и коробки стен: разъехаться они не могут.
+## прямоугольника, — поэтому кузов упирается вплотную к склону, и удар выглядит
+## ударом о банк. Контур строится тем же `rect`, что и коробки стен: разъехаться
+## они не могут.
 ##
-## Материал — земляной, как у поляны: вал не «наклейка» поверх мира, он ловит
-## тот же свет, тот же туман и ту же палитру биома. Вершинный цвет держит
-## контракт шейдера земли: R — «это не обочина», G — камни (у кромки максимум),
-## B — разброс оттенка.
+## Геометрия — не забор из двух плоскостей, а профиль: шесть точек поперёк
+## (подошва → крутая бровка → полка → кромка → длинный внешний скат →
+## подошва) с шагом `world_bounds_barrier_cell` вдоль границы. Чем мельче
+## шаг, тем ближе вал к обычному рельефу: у земли включено плоское
+## затенение по производным, и на крупных треугольниках вал читался
+## «картонкой». Высота и вынос кромки гуляют шумом, поэтому линия границы не
+## выглядит начерченной по линейке.
+##
+## Материал — земляной, как у поляны: вал ловит тот же свет и туман, а
+## вершинный цвет держит контракт шейдера земли (R — «это не обочина»,
+## G — камни, B — разброс оттенка).
 func _build_world_barrier(rect: Rect2) -> void:
 	var cfg := s_settings()
 	if not cfg.world_bounds_barrier or generated == null:
@@ -2611,13 +2703,23 @@ func _build_world_barrier(rect: Rect2) -> void:
 	var height: float = cfg.world_bounds_barrier_height
 	if height <= 0.5 or rect.size.x <= 4.0 or rect.size.y <= 4.0:
 		return
-	var width: float = maxf(2.0, cfg.world_bounds_barrier_width)
-	var cell: float = clampf(cfg.world_bounds_barrier_cell, 2.0, 40.0)
+	var width: float = maxf(4.0, cfg.world_bounds_barrier_width)
+	var cell: float = clampf(cfg.world_bounds_barrier_cell, 1.5, 40.0)
 	var noise := FastNoiseLite.new()
 	noise.seed = track.terrain_seed + 907
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.045
-	noise.fractal_octaves = 2
+	noise.frequency = 0.012
+	noise.fractal_octaves = 3
+	var jag_noise := FastNoiseLite.new()
+	jag_noise.seed = track.terrain_seed + 1907
+	jag_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	jag_noise.frequency = 0.07
+	jag_noise.fractal_octaves = 1
+	# Профиль поперёк вала: доля ширины и доля высоты. Крутая бровка у
+	# подошвы — то, во что упирается машина, дальше полка и длинный скат.
+	var cross_u := PackedFloat32Array([0.0, 0.07, 0.22, 0.45, 0.74, 1.0])
+	var cross_h := PackedFloat32Array([-0.02, 0.62, 0.97, 1.0, 0.52, -0.02])
+	var cross_row: int = cross_u.size()
 	var corners: Array[Vector2] = [
 		Vector2(rect.position.x, rect.position.y),
 		Vector2(rect.end.x, rect.position.y),
@@ -2642,84 +2744,68 @@ func _build_world_barrier(rect: Rect2) -> void:
 		var outward := Vector2(forward.y, -forward.x)
 		if (a + edge * 0.5 + outward).distance_to(centre) < (a + edge * 0.5).distance_to(centre):
 			outward = -outward
-		var steps: int = maxi(2, int(ceil(length / cell)))
-		var base_index: int = vertices.size()
-		for step in range(steps + 1):
-			var t_step: float = float(step) / float(steps)
-			var foot: Vector2 = a + edge * float(t_step)
-			var along: float = walked + length * float(t_step)
-			var profile: float = clampf(noise.get_noise_1d(along) * 0.5 + 0.5, 0.0, 1.0)
-			var crest_height: float = height * (0.55 + 0.75 * profile)
-			# Кромка ходит вдоль линии: вал не «нарисован по линейке», линия
-			# границы читается как склон, а не как стена из конструктора.
-			var breadth: float = clampf(noise.get_noise_1d(along * 0.7 + 311.0) * 0.5 + 0.5, 0.0, 1.0)
-			var crest_offset: float = width * (0.30 + 0.35 * breadth)
-			var back_offset: float = width * (0.75 + 0.55 * breadth)
-			var foot_y: float = height_at(foot.x, foot.y) - WORLD_EDGE_SINK
-			var crest: Vector2 = foot + outward * crest_offset
-			var crest_y: float = maxf(height_at(crest.x, crest.y), foot_y) + crest_height
-			var back: Vector2 = foot + outward * back_offset
-			var back_y: float = minf(height_at(back.x, back.y) - WORLD_EDGE_SINK, crest_y)
-			var hue: float = TrackConfigType.hash_noise(foot.x * 2.3 + 61.0, foot.y * 1.9 + 17.0)
-			# Скат внутрь и скат наружу: нормаль — из вектора подъёма ряда.
-			var slope_in := Vector3(outward.x * crest_offset, crest_y - foot_y, outward.y * crest_offset)
-			var slope_out := Vector3(
-				outward.x * (back_offset - crest_offset),
-				back_y - crest_y,
-				outward.y * (back_offset - crest_offset)
-			)
-			var tangent := Vector3(forward.x, 0.0, forward.y)
-			var normal_in: Vector3 = tangent.cross(slope_in).normalized()
-			var normal_out: Vector3 = tangent.cross(slope_out).normalized()
-			# Кромка общая у двух скатов: усреднённая нормаль даёт гладкий
-			# гребень, а не два независимых блика.
-			var normal_crest: Vector3 = (normal_in + normal_out).normalized()
-			vertices.append(Vector3(foot.x, foot_y, foot.y))
-			vertices.append(Vector3(crest.x, crest_y, crest.y))
-			vertices.append(Vector3(back.x, back_y, back.y))
-			normals.append(normal_in)
-			normals.append(normal_crest)
-			normals.append(normal_out)
-			colours.append(Color(1.0, 0.22, hue, 1.0))
-			colours.append(Color(1.0, 0.92, hue, 1.0))
-			colours.append(Color(1.0, 0.5, hue, 1.0))
-		for step in range(steps):
-			var foot_a: int = base_index + step * 3
-			var crest_a: int = foot_a + 1
-			var back_a: int = foot_a + 2
-			var foot_b: int = foot_a + 3
-			var crest_b: int = foot_a + 4
-			var back_b: int = foot_a + 5
-			# Внутренний скат: подошва — кромка.
-			indices.append(foot_a)
-			indices.append(crest_a)
-			indices.append(foot_b)
-			indices.append(crest_a)
-			indices.append(crest_b)
-			indices.append(foot_b)
-			# Он же с обратной стороны: вал виден с любой точки, даже если
-			# порядок обхода материала окажется другим.
-			indices.append(foot_a)
-			indices.append(foot_b)
-			indices.append(crest_a)
-			indices.append(crest_a)
-			indices.append(foot_b)
-			indices.append(crest_b)
-			# Внешний скат: кромка — подошва.
-			indices.append(crest_a)
-			indices.append(back_a)
-			indices.append(crest_b)
-			indices.append(crest_b)
-			indices.append(back_a)
-			indices.append(back_b)
-			indices.append(crest_a)
-			indices.append(crest_b)
-			indices.append(back_a)
-			indices.append(crest_b)
-			indices.append(back_b)
-			indices.append(back_a)
+		var steps: int = clampi(int(ceil(length / cell)), 2, 512)
+		var first: int = vertices.size()
+		for row in range(cross_row):
+			for step in range(steps + 1):
+				var along: float = walked + length * (float(step) / float(steps))
+				var foot: Vector2 = a + forward * (length * (float(step) / float(steps)))
+				var breadth: float = clampf(noise.get_noise_1d(along) * 0.5 + 0.5, 0.0, 1.0)
+				var jag: float = clampf(jag_noise.get_noise_1d(along) * 0.5 + 0.5, 0.0, 1.0)
+				var crest_height: float = height * (0.45 + 0.75 * breadth + 0.20 * jag)
+				var u: float = cross_u[row]
+				var offset: Vector2 = outward * (width * u)
+				var point: Vector2 = foot + offset
+				var ground: float = height_at(point.x, point.y)
+				var y: float = ground + crest_height * cross_h[row] - WORLD_EDGE_SINK
+				vertices.append(Vector3(point.x, y, point.y))
+				# Вершинный цвет: R — не обочина, G — камни (больше к бровке
+				# и кромке), B — разброс оттенка.
+				var hue: float = TrackConfigType.hash_noise(point.x * 1.7 + 11.0, point.y * 2.1 + 5.0)
+				var rock: float = clampf(cross_h[row] * 0.85 + (jag - 0.5) * 0.25, 0.0, 1.0)
+				colours.append(Color(1.0, rock, hue, 1.0))
+		# Нормали — по сетке: сосед вдоль границы и сосед по профилю.
+		for row in range(cross_row):
+			for step in range(steps + 1):
+				var index: int = first + row * (steps + 1) + step
+				var step_lo: int = maxi(0, step - 1)
+				var step_hi: int = mini(steps, step + 1)
+				var row_lo: int = maxi(0, row - 1)
+				var row_hi: int = mini(cross_row - 1, row + 1)
+				var along_a: Vector3 = vertices[first + row * (steps + 1) + step_lo]
+				var along_b: Vector3 = vertices[first + row * (steps + 1) + step_hi]
+				var cross_a: Vector3 = vertices[first + row_lo * (steps + 1) + step]
+				var cross_b: Vector3 = vertices[first + row_hi * (steps + 1) + step]
+				var normal: Vector3 = (along_b - along_a).cross(cross_b - cross_a)
+				if normal.length() < 0.0001:
+					normal = Vector3(0.0, 1.0, 0.0)
+				normal = normal.normalized()
+				if normal.dot(Vector3.UP) < 0.0:
+					normal = -normal
+				normals.append(normal)
+		for row in range(cross_row - 1):
+			for step in range(steps):
+				var i00: int = first + row * (steps + 1) + step
+				var i10: int = i00 + 1
+				var i01: int = i00 + (steps + 1)
+				var i11: int = i01 + 1
+				indices.append(i00)
+				indices.append(i10)
+				indices.append(i01)
+				indices.append(i10)
+				indices.append(i11)
+				indices.append(i01)
+				# Обратный обход: материал земли не отключает отсечение задних
+				# граней, а сторона вала при таком порядке строк может оказаться
+				# «изнанкой». Дублирование дешевле, чем невидимый вал.
+				indices.append(i00)
+				indices.append(i01)
+				indices.append(i10)
+				indices.append(i10)
+				indices.append(i01)
+				indices.append(i11)
 		walked += length
-	if indices.is_empty():
+	if indices.is_empty() or vertices.is_empty():
 		return
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -2838,7 +2924,7 @@ func _update_world_bounds_feedback(delta: float) -> void:
 		inside = _world_bounds_inside_distance(point)
 		outward = _world_bounds_outward(point)
 		closing = Vector2(car.linear_velocity.x, car.linear_velocity.z).dot(outward)
-	var touching: bool = live and inside < 2.0
+	var touching: bool = live and inside < 2.0 and inside > -1.0
 	var approaching: bool = live and warn_distance > 0.0 and inside < warn_distance
 	var heading_in: bool = closing > 1.5 or inside < warn_distance * 0.25
 	var near_edge: bool = approaching and (heading_in or touching)
@@ -2870,12 +2956,28 @@ func _nudge_from_barrier(cfg: StageSettingsType, outward: Vector2) -> void:
 		return
 	var velocity: Vector3 = car.linear_velocity
 	var planar := Vector2(velocity.x, velocity.z)
-	# Скорость «в вал» положительная: её и гасим.
-	var into_wall: float = -planar.dot(outward)
+	# Скорость «в вал» — проекция НА внешнюю нормаль: едем в стену —
+	# положительная. Раньше здесь стоял минус, и отвод срабатывал на машину,
+	# которая от стены уже ОТЪЕЗЖАЕТ: он подмешивал ей скорость внутрь карты
+	# каждый кадр, то есть удваивал её. Отсюда и «катапульта» на полтысячи.
+	var into_wall: float = planar.dot(outward)
 	if into_wall <= 0.2:
 		return
-	planar += -outward * (into_wall + nudge)
+	planar -= outward * (into_wall + nudge)
 	car.linear_velocity = Vector3(planar.x, velocity.y, planar.y)
+
+
+## Страховка от «катапульты»: если физика всё же разогнала машину выше
+## игрового потолка, гасим скорость до него. Лучше потерять скорость, чем
+## наблюдать, как кузов улетает на сотни метров в кадре и за кадром.
+func _guard_car_speed() -> void:
+	if car == null:
+		return
+	var velocity: Vector3 = car.linear_velocity
+	var speed: float = velocity.length()
+	if speed <= MAX_SANE_SPEED_MPS:
+		return
+	car.linear_velocity = velocity * (MAX_SANE_SPEED_MPS / speed)
 
 
 ## Подсказка о крае карты: гаснет по мере приближения к валу и зажигается
@@ -5675,6 +5777,16 @@ func _configure_world() -> void:
 			night_material.set_shader_parameter("sky_top_color", sky_top)
 			night_material.set_shader_parameter("sky_horizon_color", sky_horizon)
 			night_material.set_shader_parameter("star_intensity", star_intensity)
+			# Ночные облака: «сколько неба закрыто» берём у погоды (в ясную
+			# ночь небо почти пустое, в грозу затянуто), ветер — её же.
+			var night_clouds: float = 0.22
+			var night_wind := Vector2(0.8, 0.6)
+			if weather != null:
+				night_clouds = clampf(0.10 + weather.cloudiness * 0.55, 0.0, 1.0)
+				var night_wind_rad: float = deg_to_rad(weather.wind_direction_deg)
+				night_wind = Vector2(cos(night_wind_rad), sin(night_wind_rad))
+			night_material.set_shader_parameter("night_cloud_amount", night_clouds)
+			night_material.set_shader_parameter("night_cloud_wind", night_wind)
 			sky.sky_material = night_material
 		else:
 			var day_ground := track.ground_color * (
@@ -6741,6 +6853,8 @@ func _process(delta: float) -> void:
 	_keep_car_in_bounds(delta)
 	# Граница «по-человечески»: подсказка, мягкий отскок и возврат на трассу.
 	_update_world_bounds_feedback(delta)
+	# Страховка от «катапульты»: скорость выше игровой — это уже баг физики.
+	_guard_car_speed()
 	# Свободная езда: без таймера, КПП и финиша — просто катаемся.
 	var free_roam: bool = track != null and track.free_roam
 	if not stage_finished and not free_roam:
