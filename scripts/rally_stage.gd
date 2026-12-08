@@ -358,6 +358,10 @@ var _world_bounds_cooldown: float = 0.0
 var _world_bounds_warn: float = 0.0
 ## Сколько секунд машина упирается в вал — после этого её вернут на трассу.
 var _world_bounds_push_time: float = 0.0
+# Травяной ковёр на холмах (см. _build_grass_field) и лесополоса по краю
+# карты (см. _build_world_edge_forest): без них дальние склоны — голый рельеф.
+var _grass_field: GrassField = null
+var _edge_forest: Node3D = null
 
 
 func _enter_tree() -> void:
@@ -1140,6 +1144,15 @@ func _build_world_async(fast_mode: bool = false) -> void:
 	_build_river()
 	_build_lakes()
 	_spawn_bridges()
+	if not fast_mode and not streaming:
+		# Склоны за обстановкой не должны оставаться голыми: сплошной ковёр
+		# травы по карте и плотная лесополоса вдоль вала. Потоковая карта
+		# строит свои тайлы (WorldStreamer), ей эти узлы не нужны.
+		if has_progress:
+			_report_progress(0.82, "Трава на холмах и лесополоса…")
+			await get_tree().process_frame
+		await _build_grass_field()
+		_build_world_edge_forest()
 	if has_progress:
 		_report_progress(0.82, "Ассеты, ворота и КПП…")
 		await get_tree().process_frame
@@ -1220,6 +1233,8 @@ func _clear_generated() -> void:
 	_edge_cap_mesh = null
 	_biome_map = null
 	_world_edge_material = null
+	_grass_field = null
+	_edge_forest = null
 	_world_bounds_rect = Rect2()
 	_world_bounds_cooldown = 0.0
 	_world_bounds_warn = 0.0
@@ -2822,6 +2837,231 @@ func _build_world_barrier(rect: Rect2) -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end = 4000.0
 	generated.add_child(node)
+
+
+## Сплошной травяной ковёр на всей карте.
+##
+## Пропсы травы растут полосой вдоль полотна, поэтому в глубине карты склоны
+## оставались голыми — «поля из полигонов». Ковёр ставит кустики по всей
+## площади рельефа (кроме полотна, обочин и воды) и передаёт в шейдер ветер,
+## погоду и колею от машины. Сама сборка — в GrassField, здесь только выбор
+## места и запреты.
+func _build_grass_field() -> void:
+	_grass_field = null
+	var cfg := s_settings()
+	if not cfg.grass_field_enabled or generated == null:
+		return
+	if terrain_rect.size.x <= 24.0 or terrain_rect.size.y <= 24.0:
+		return
+	var field := GrassField.new()
+	field.name = "GrassField"
+	generated.add_child(field)
+	var rect: Rect2 = terrain_rect.grow(-2.0)
+	# Слабые машины получают половину кустиков: поле остаётся, кадр дешевле.
+	var budget: int = cfg.grass_field_max_instances
+	if GameSettings.is_low_power_runtime():
+		budget = maxi(4000, int(float(budget) * 0.5))
+	if not await field.build(cfg, budget, rect, Callable(self, "ground_height"), Callable(self, "_grass_field_at")):
+		field.queue_free()
+		return
+	_grass_field = field
+	_apply_grass_weather()
+
+
+## Плотность травы в точке: x — доля от заданной плотности (0 — травы нет),
+## y — «дальность» 0..1 от кромки полотна до края полосы.
+##
+## У дороги поле плотное — там машина и глаз игрока; к горизонту редеет, но
+## не до нуля: дальние холмы должны читаться травой, а не голыми полигонами.
+## За краем полосы травы нет — там уже дымка и дальние гряды.
+func _grass_field_at(x: float, z: float) -> Vector2:
+	var cfg := s_settings()
+	if _lake_blocks(x, z):
+		return Vector2.ZERO
+	# Русло реки: под водой трава не нужна (и не должна торчать из откоса).
+	if river_network != null and river_network.blocks(x, z, 1.0):
+		return Vector2.ZERO
+	if network == null:
+		return Vector2.ONE
+	var clearance: float = corridor_half() + maxf(0.0, cfg.grass_field_road_margin)
+	var band: float = maxf(clearance + 4.0, cfg.grass_field_band)
+	var distance: float = network.distance_to_road(x, z)
+	if distance < clearance or distance > band:
+		return Vector2.ZERO
+	var far: float = clampf((distance - clearance) / maxf(band - clearance, 1.0), 0.0, 1.0)
+	var weight: float = lerpf(1.0, clampf(cfg.grass_field_far_density, 0.0, 1.0), far * far)
+	return Vector2(weight, far)
+
+
+## Плотная лесополоса по краю карты: несколько рядов деревьев вдоль вала.
+##
+## Вал останавливает машину, но за ним читалась пустая поляна — дальние гряды
+## далеко, а между валом и небом голый рельеф. Полоса из елей, сосен и берёз
+## ставит вдоль границы стену леса: край карты перестаёт быть краем
+## декораций. Деревья берутся из библиотеки пропсов и пекутся тем же
+## `_bake_prop_mesh`, что и обстановка, — своих мешей у полосы нет.
+func _build_world_edge_forest() -> void:
+	_edge_forest = null
+	var cfg := s_settings()
+	if not cfg.world_edge_forest or generated == null:
+		return
+	var rect: Rect2 = _world_bounds_rect
+	if rect.size.x < 16.0 or rect.size.y < 16.0:
+		return
+	var library := s_props()
+	if library == null:
+		return
+	var kinds: Array[RallyProp] = []
+	var meshes: Array = []
+	for id in cfg.world_edge_forest_ids:
+		var prop: RallyProp = library.by_id(id)
+		if prop == null or kinds.has(prop):
+			continue
+		var baked: Mesh = _bake_prop_mesh(prop)
+		if baked == null:
+			continue
+		kinds.append(prop)
+		meshes.append(baked)
+	if kinds.is_empty():
+		return
+	var rows: int = clampi(cfg.world_edge_forest_rows, 1, 8)
+	var spacing: float = maxf(2.0, cfg.world_edge_forest_spacing)
+	var depth: float = maxf(0.0, cfg.world_edge_forest_depth)
+	var inset: float = clampf(cfg.world_edge_forest_inset, 0.0, maxf(0.0, minf(rect.size.x, rect.size.y) * 0.4))
+	var size_range: Vector2 = Vector2(
+		maxf(0.2, minf(cfg.world_edge_forest_size.x, cfg.world_edge_forest_size.y)),
+		maxf(0.2, maxf(cfg.world_edge_forest_size.x, cfg.world_edge_forest_size.y))
+	)
+	var shade_range: Vector2 = Vector2(
+		clampf(minf(cfg.world_edge_forest_shade.x, cfg.world_edge_forest_shade.y), 0.1, 1.6),
+		clampf(maxf(cfg.world_edge_forest_shade.x, cfg.world_edge_forest_shade.y), 0.1, 1.6)
+	)
+	var budget: int = maxi(50, cfg.world_edge_forest_max)
+	# Ячейка -> индексы вида + трансформ + цвет. Ключ кодирует вид, сторону и
+	# отрезок границы: по нему строится отдельный MultiMesh, поэтому дальняя
+	# сторона карты отсекается целиком.
+	var buckets: Dictionary = {}
+	var instances: int = 0
+	var corners: Array[Vector2] = [
+		Vector2(rect.position.x, rect.position.y),
+		Vector2(rect.end.x, rect.position.y),
+		Vector2(rect.end.x, rect.end.y),
+		Vector2(rect.position.x, rect.end.y),
+	]
+	var row_step: float = (depth / float(maxi(rows - 1, 1))) if rows > 1 else 0.0
+	for side in range(4):
+		var a: Vector2 = corners[side]
+		var b: Vector2 = corners[(side + 1) % 4]
+		var edge: Vector2 = b - a
+		var length: float = edge.length()
+		if length < spacing:
+			continue
+		var forward: Vector2 = edge / length
+		# Внутрь карты — к её центру: полоса стоит на рельефе, а не на валу.
+		var inward: Vector2 = Vector2(-forward.y, forward.x)
+		if (a + edge * 0.5 + inward).distance_to(rect.get_center()) > (a + edge * 0.5).distance_to(rect.get_center()):
+			inward = -inward
+		var steps: int = maxi(1, int(floor(length / spacing)))
+		for row in range(rows):
+			var offset: float = inset + row_step * float(row)
+			for step_index in range(steps + 1):
+				if instances >= budget:
+					break
+				var along: float = length * (float(step_index) / float(steps))
+				# Ряды не совпадают по шагу: иначе полоса читается сеткой.
+				var jitter_along: float = (TrackConfigType.hash_noise(along * 0.37 + offset, float(side) * 7.0) - 0.5) * spacing * 0.9
+				var jitter_in: float = (TrackConfigType.hash_noise(along * 0.71, float(row) * 13.0 + float(side)) - 0.5) * spacing * 0.6
+				var point: Vector2 = a + forward * (along + jitter_along) + inward * (offset + jitter_in)
+				var roll: float = TrackConfigType.hash_noise(point.x * 1.7 + 3.0, point.y * 2.3 + 9.0)
+				# Прорехи: сплошная стена из одинаковых деревьев — забор.
+				if roll < 0.12:
+					continue
+				if not rect.grow(-0.5).has_point(point):
+					continue
+				if _lake_blocks(point.x, point.y):
+					continue
+				# Полотно у самого края карты: деревья не растут на асфальте.
+				if network != null and network.distance_to_road(point.x, point.y) < corridor_half() + 3.0:
+					continue
+				var ground: float = ground_height(point.x, point.y)
+				var dx: float = height_at(point.x + 0.7, point.y) - height_at(point.x - 0.7, point.y)
+				var dz: float = height_at(point.x, point.y + 0.7) - height_at(point.x, point.y - 0.7)
+				if rad_to_deg(atan(Vector2(dx, dz).length())) > 40.0:
+					continue
+				var pick: int = clampi(int(roll * 13.7 * float(kinds.size())) % kinds.size(), 0, kinds.size() - 1)
+				var tree_scale: float = lerpf(size_range.x, size_range.y, TrackConfigType.hash_noise(point.x * 3.1, point.y * 1.9))
+				var yaw: float = TrackConfigType.hash_noise(point.x * 5.3 + 1.0, point.y * 4.7) * TAU
+				var shade: float = lerpf(shade_range.x, shade_range.y, TrackConfigType.hash_noise(point.x * 0.9 + 7.0, point.y * 1.3))
+				var tree_basis := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(tree_scale, tree_scale, tree_scale))
+				# Дерево сажается в землю: подошва ствола не висит над склоном.
+				var segment: int = int(float(step_index) / float(steps) * 4.0)
+				var key: int = (side * 8 + segment) * maxi(kinds.size(), 1) + pick
+				var bucket: Dictionary = buckets.get(key)
+				if bucket == null:
+					bucket = {"kind": pick, "xform": [], "color": []}
+					buckets[key] = bucket
+				(bucket["xform"] as Array).append(Transform3D(tree_basis, Vector3(point.x, ground - 0.15 * tree_scale, point.y)))
+				(bucket["color"] as Array).append(Color(shade, shade, shade, 1.0))
+				instances += 1
+	if buckets.is_empty():
+		return
+	var root := Node3D.new()
+	root.name = "EdgeForest"
+	generated.add_child(root)
+	_edge_forest = root
+	for key in buckets:
+		var bucket: Dictionary = buckets[key]
+		var pick: int = int(bucket["kind"])
+		var xforms: Array = bucket["xform"]
+		var colors: Array = bucket["color"]
+		var count: int = xforms.size()
+		if count <= 0:
+			continue
+		var centre := Vector3.ZERO
+		for i in range(count):
+			centre += (xforms[i] as Transform3D).origin
+		centre /= float(count)
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_colors = true
+		multimesh.mesh = meshes[pick]
+		multimesh.instance_count = count
+		for i in range(count):
+			var xform: Transform3D = xforms[i]
+			xform.origin -= centre
+			multimesh.set_instance_transform(i, xform)
+			multimesh.set_instance_color(i, colors[i] as Color)
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "Belt_%d" % int(key)
+		instance.position = centre
+		instance.multimesh = multimesh
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cfg.world_edge_forest_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		instance.visibility_range_end = maxf(60.0, cfg.world_edge_forest_range)
+		instance.visibility_range_end_margin = 40.0
+		instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		root.add_child(instance)
+	# Печёные меши полосы больше не нужны: обстановка испечёт свои.
+	_prop_mesh_cache.clear()
+
+
+## Ветер, влага, снег и цвет солнца — в шейдер травяного ковра.
+func _apply_grass_weather() -> void:
+	if _grass_field == null:
+		return
+	var wind: float = weather.wind_speed if weather != null else 0.0
+	var wind_deg: float = weather.wind_direction_deg if weather != null else 55.0
+	var sun_color := Color(1.0, 0.93, 0.72, 1.0)
+	if sun_light != null:
+		sun_color = sun_light.light_color
+	_grass_field.apply_weather(wind, wind_deg, _weather_wetness(), _weather_snow_cover(), sun_color)
+
+
+## Колея от машины: шейдер травы приминает кустики вдоль последних метров
+## пути, а хвост колеи распрямляется сам (GrassField.tick).
+func _update_grass(delta: float) -> void:
+	if _grass_field == null or car == null:
+		return
+	_grass_field.tick(delta, car.global_position, car.speed_kmh)
 
 
 ## Нижняя и верхняя точки рельефа (x — низ, y — верх): от них считается
@@ -5858,6 +6098,8 @@ func _configure_world() -> void:
 	RaceGraphics.apply(world_environment)
 	RaceGraphics.apply(sun_light)
 	_update_world_edge_tint(fog_color)
+	# Трава живёт той же погодой, что полотно и земля: ветер, влага, снег.
+	_apply_grass_weather()
 
 
 ## Отладка окружения без перезапуска: перечитывает .tres трассы с диска (мимо
@@ -6849,6 +7091,8 @@ func _process(delta: float) -> void:
 				_set_paused(false)
 		return
 	_update_route_weather(delta)
+	# Колея в траве тянется за машиной и распрямляется сзади.
+	_update_grass(delta)
 	# Машина не должна уехать за край карты даже в обход стен.
 	_keep_car_in_bounds(delta)
 	# Граница «по-человечески»: подсказка, мягкий отскок и возврат на трассу.
