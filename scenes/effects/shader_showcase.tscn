@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://cj3suxs6mfbqk"]
 
-[ext_resource type="Script" path="res://scripts/effects/shader_showcase.gd" id="1_showcase"]
+[ext_resource type="Script" uid="uid://d1tpajwwa6iap" path="res://scripts/effects/shader_showcase.gd" id="1_showcase"]
 
-[node name="ShaderShowcase" type="Node3D"]
+[node name="ShaderShowcase" type="Node3D" unique_id=310391258]
 script = ExtResource("1_showcase")

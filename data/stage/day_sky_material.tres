@@ -1,7 +1,30 @@
-[gd_resource type="ShaderMaterial" format=3]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://8by3fglkbwu5"]
 
 [ext_resource type="Shader" uid="uid://drb7cju0tvdv5" path="res://shaders/sky_day_sunset.gdshader" id="1_sky"]
 
 [resource]
 shader = ExtResource("1_sky")
+shader_parameter/day_top_color = Color(0.18, 0.42, 0.85, 1)
+shader_parameter/day_horizon_color = Color(0.62, 0.78, 0.95, 1)
+shader_parameter/sunset_top_color = Color(0.25, 0.16, 0.55, 1)
+shader_parameter/sunset_horizon_color = Color(1, 0.45, 0.18, 1)
+shader_parameter/sunset_glow_color = Color(1, 0.62, 0.25, 1)
+shader_parameter/cloud_light_color = Color(0.92, 0.96, 1, 1)
+shader_parameter/cloud_shadow_color = Color(0.18, 0.24, 0.36, 1)
+shader_parameter/sunset_amount = 1.0
+shader_parameter/sun_size = 10.73400044327314
+shader_parameter/sun_glow = 0.870000041325
+shader_parameter/cloud_amount = 0.55
+shader_parameter/cloud_scale = 1.2
+shader_parameter/cloud_speed = 0.012
+shader_parameter/cloud_detail = 0.68
+shader_parameter/cloud_shadow_strength = 0.68
+shader_parameter/horizon_softness = 0.22
+shader_parameter/horizon_glow = 0.85
+shader_parameter/ground_color = Color(0.16, 0.17, 0.15, 1)
+shader_parameter/sky_resolution = 48.0
+shader_parameter/pixelation = 0.0
+shader_parameter/color_levels = 8.0
 shader_parameter/dither_strength = 0.0
+shader_parameter/color_saturation = 1.16
+shader_parameter/color_exposure = 1.04
