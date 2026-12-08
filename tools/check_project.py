@@ -939,6 +939,7 @@ def check_gdscript_strict():
             with open(path, encoding="utf-8") as handle:
                 source = handle.read()
             errors.extend(_typed_from_nil(rel, source))
+            errors.extend(_object_get_arity(rel, source))
     return errors
 
 
@@ -981,6 +982,141 @@ def _statement_rhs(text, start):
             break
         index += 1
     return text[start:index]
+
+
+def _call_commas(text, start):
+    """Сколько запятых верхнего уровня в вызове и где он закрывается.
+
+    `start` — индекс сразу после открывающей скобки. Строки и вложенные
+    скобки учитываются: `f("a,b", g(1, 2))` — ноль запятых верхнего уровня.
+    """
+    depth = 1
+    index = start
+    commas = 0
+    quote = ""
+    while index < len(text) and depth > 0:
+        char = text[index]
+        if quote:
+            if char == "\\":
+                index += 2
+                continue
+            if char == quote:
+                quote = ""
+        elif char in "\"'":
+            quote = char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif char == "," and depth == 1:
+            commas += 1
+        index += 1
+    return commas, index
+
+
+## Типы, у которых .get() принимает ДВА аргумента. У всех остальных (Object,
+## Resource, RefCounted, узлы, скрипты) Object.get() берёт только имя свойства.
+DICTIONARY_LIKE_TYPES = ("Dictionary", "Variant")
+
+
+def _object_get_arity(rel, text):
+    """`.get(ключ, дефолт)` на объекте — ошибка парсинга, а не Nil.
+
+    Object.get(property) в Godot 4 принимает РОВНО один аргумент, а
+    Dictionary.get(key, default) — два. Перепутать легко: «добавил дефолт,
+    чтобы не было Nil» превращается в «Parse Error: Too many arguments for
+    get() call. Expected at most 1 but received 2», и скрипт не грузится
+    целиком — каскадом падают все, кто его прелоадит.
+
+    Типы собираются ПО ФУНКЦИЯМ: одно и то же имя (`entry`, `a`, `b`) в
+    соседних функциях бывает разного типа, и общая таблица на файл даёт
+    ложные срабатывания.
+    """
+    errors = []
+    lines = text.split("\n")
+
+    def base_type(name):
+        return name.split("[")[0]
+
+    def remember(table, name, type_name):
+        type_name = base_type(type_name)
+        if name in table and table[name] != type_name:
+            table[name] = None  # одно имя с разными типами — не гадаем
+        else:
+            table[name] = type_name
+
+    def collect(table, chunk):
+        for match in re.finditer(
+            r"(?:@export[^\n]*?\s)?var\s+(\w+)\s*:\s*([A-Za-z_]\w*(?:\[[^\]]*\])?)",
+            chunk,
+        ):
+            remember(table, match.group(1), match.group(2))
+        for match in re.finditer(r"for\s+(\w+)\s*:\s*([A-Za-z_]\w*)\s+in\s", chunk):
+            remember(table, match.group(1), match.group(2))
+
+    def collect_params(table, signature):
+        """Параметры функции: `func f(setup: PropType, cfg: Resource)`."""
+        inner = re.search(r"\bfunc\s+\w+\s*\((.*)\)", signature, re.S)
+        if inner is None:
+            return
+        for part in inner.group(1).split(","):
+            param = re.match(r"\s*(\w+)\s*:\s*([A-Za-z_]\w*)", part)
+            if param:
+                remember(table, param.group(1), param.group(2))
+
+    file_scope = {}
+    spans = []  # (первая строка тела, последняя строка тела, таблица имён)
+    head = re.compile(r"^(\t*)(?:static )?func (\w+)\(")
+    index = 0
+    # Члены класса — только строки нулевого отступа: собирать «всё, что вне
+    # найденных функций» нельзя, многострочные подписи дают ложные типы.
+    outside = [i for i, line in enumerate(lines) if re.match(r"^(?:@export\b.*?\s)?var\s+\w+\s*:", line)]
+    while index < len(lines):
+        match = head.match(lines[index])
+        if not match:
+            index += 1
+            continue
+        indent = len(match.group(1))
+        params = {}
+        # Подпись бывает многострочной: сначала находим закрывающую скобку,
+        # и только потом считаем тело — иначе тело начинается с «) -> void:».
+        sig_end = index
+        while sig_end + 1 < len(lines) and ")" not in lines[sig_end]:
+            sig_end += 1
+        collect_params(params, "\n".join(lines[index:sig_end + 1]))
+        body_end = sig_end + 1
+        while body_end < len(lines):
+            line = lines[body_end]
+            if line.strip() and not line.startswith("\t" * (indent + 1)):
+                break
+            body_end += 1
+        chunk = "\n".join(lines[index + 1:body_end])
+        collect(params, chunk)
+        spans.append((index, body_end, params))
+        index = body_end
+    collect(file_scope, "\n".join(lines[i] for i in outside))
+
+    for match in re.finditer(r"(?<![\w.\"])(\w+)\s*\.\s*get\(", text):
+        receiver = match.group(1)
+        line = text.count("\n", 0, match.start())
+        table = file_scope
+        for first, last, params in spans:
+            if first <= line <= last:
+                table = params
+                break
+        type_name = table.get(receiver)
+        if type_name is None:
+            type_name = file_scope.get(receiver)
+        if type_name is None or type_name in DICTIONARY_LIKE_TYPES:
+            continue
+        commas, _end = _call_commas(text, match.end())
+        if commas < 1:
+            continue
+        errors.append(
+            "%s:%d: %s — это %s, у Object.get() один аргумент; дефолт есть "
+            "только у Dictionary.get()" % (rel, line + 1, receiver, type_name)
+        )
+    return errors
 
 
 def _get_without_default(rhs):
@@ -1047,8 +1183,9 @@ def _typed_from_nil(rel, text):
             continue
         line = text.count("\n", 0, match.start()) + 1
         errors.append(
-            "%s:%d: %s = .get() без значения по умолчанию даёт Nil — "
-            "нужно .get(ключ, значение)" % (rel, line, match.group(1))
+            "%s:%d: %s = .get() даёт Nil в не-nullable тип — у Dictionary это "
+            ".get(ключ, значение), у Object/Resource дефолта нет: берите "
+            "Variant и проверяйте через is" % (rel, line, match.group(1))
         )
     return errors
 

@@ -7017,7 +7017,8 @@ func _update_route_weather(delta: float) -> void:
 		if property.type == TYPE_FLOAT:
 			next_weather.set(key, lerpf(float(previous.get(key)), float(section.weather.get(key)), blend))
 		elif property.type == TYPE_COLOR:
-			var from_color: Color = previous.get(key, Color.WHITE)
+			var raw_color: Variant = previous.get(key)
+			var from_color: Color = raw_color if raw_color is Color else Color.WHITE
 			next_weather.set(key, from_color.lerp(section.weather.get(key), blend))
 	if blend < 0.5:
 		next_weather.precipitation = previous.precipitation
