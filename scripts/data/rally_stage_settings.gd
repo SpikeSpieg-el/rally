@@ -235,8 +235,8 @@ extends Resource
 @export var world_edge_forest_shadows: bool = true
 
 @export_group("Трава на холмах")
-## Базовая фактура травы в материале земли; объёмные пучки отдельно задаются
-## в RallySceneryConfig и пакетно рисуются через MultiMesh.
+## Трава больше не собирается кустиками и карточками: это низкий слой фактуры
+## в материале земли, поэтому нет сотен тысяч экземпляров и чанков.
 @export var grass_field_enabled: bool = true
 ## Сила смешивания травяной фактуры с землёй. 0 — исходная земля, 1 — густой покров.
 @export_range(0.0, 1.0, 0.01) var grass_field_coverage: float = 0.62

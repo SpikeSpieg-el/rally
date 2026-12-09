@@ -63,17 +63,14 @@ func _run() -> void:
 	var defaults = load("res://data/stage/default_prop_library.tres")
 	var cfg = load("res://data/stage/default_scenery.tres")
 	var covers: Array[RallyProp] = defaults.ground_cover_props(cfg.ground_cover_prop_ids)
-	check(covers.size() == 2, "грибы и цветы остаются отдельным декором, вне травяной урны")
-	check(cfg.ground_cover_prop_ids.is_empty(), "декоративное заполнение работает без legacy-списка")
-	check(cfg.grass_prop_ids == ["grass", "grass2", "grass3"], "основной проход включает все три объёмных вида")
-	check(cfg.grass_density >= 4.0, "объёмные пучки имеют заметную базовую плотность")
-	check(cfg.extra_grass_prop_ids.is_empty(), "дополнительный проход по умолчанию использует основной список")
-	check(is_zero_approx(cfg.extra_grass_density), "общая сцена не получает лесную надбавку")
-	check(is_zero_approx(defaults.by_id("grass").weight), "трава не попадает в урну крупных пропсов")
-	check(not defaults.by_id("grass").ground_cover, "grass остаётся отдельным видом объёмной травы")
-	check(not defaults.by_id("grass2").ground_cover, "grass2 остаётся отдельным видом объёмной травы")
-	check(not defaults.by_id("grass3").ground_cover, "grass3 остаётся отдельным видом объёмной травы")
-	check(defaults.by_id("grass2").supports_biome("forest"), "grass2 растёт в лесном биоме")
+	check(covers.size() == 2, "по умолчанию заполнением остаются грибы и цветы, без травяных карточек")
+	check(cfg.ground_cover_prop_ids.is_empty(), "старый массовый список травы выключен")
+	check(cfg.extra_grass_prop_ids.is_empty(), "дополнительный проход карточной травы выключен")
+	check(is_zero_approx(cfg.extra_grass_density), "дополнительная плотность карточной травы равна нулю")
+	check(is_zero_approx(defaults.by_id("grass").weight), "обычная карточная трава не попадает в рассадку")
+	check(not defaults.by_id("grass2").ground_cover, "grass2 не включён в массовый покров")
+	check(not defaults.by_id("grass3").ground_cover, "grass3 не включён в массовый покров")
+	check(defaults.by_id("grass2").supports_biome("forest"), "grass2 сохраняет фильтр биома для совместимости")
 	check(
 		not defaults.by_id("grass3").supports_biome("forest"),
 		"grass3 не смешивается с лесной травой"
@@ -133,11 +130,11 @@ func _run() -> void:
 	stage.generated = Node3D.new()
 	stage.add_child(stage.generated)
 	var baked: Mesh = stage._bake_prop_mesh(grass)
-	check(baked.get_surface_count() > 0, "объёмный пучок запекается в один меш для MultiMesh")
-	var baked_arrays: Array = baked.surface_get_arrays(0)
+	check(baked.get_surface_count() > 0, "cross-card трава запекается в MultiMesh")
+	var material = baked.surface_get_material(0)
 	check(
-		baked_arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array and (baked_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() >= 60,
-		"пучок состоит из объёмных лопастей, а не одной плоской карточки"
+		material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR,
+		"alpha scissor сохраняется после запекания"
 	)
 	await stage._spawn_procedural_scenery(false)
 	var first := positions(stage)
@@ -153,23 +150,14 @@ func _run() -> void:
 	check(positions(stage).is_empty(), "нулевая плотность трассы отключает заполнение")
 	clear_scenery(stage)
 	stage.track.scenery_density = 1.0
-	stage.scenery.grass_prop_ids = ["custom_cover"]
-	stage.scenery.grass_density = 1.0
-	stage.scenery.ground_cover_density = 0.0
-	stage.scenery.extra_grass_density = 0.0
-	await stage._spawn_procedural_scenery(false)
-	check(not positions(stage).is_empty(), "основной список объёмной травы рассаживается отдельно")
-	clear_scenery(stage)
-	stage.scenery.grass_density = 0.0
 	stage.scenery.extra_grass_prop_ids = ["custom_cover"]
 	stage.scenery.extra_grass_density = 2.5
+	stage.scenery.ground_cover_density = 0.0
 	await stage._spawn_procedural_scenery(false)
-	check(not positions(stage).is_empty(), "дополнительный травяной проход независим от декора")
+	check(positions(stage).is_empty(), "нулевая плотность заполнения работает")
 	clear_scenery(stage)
-	stage.scenery.grass_prop_ids.clear()
-	stage.scenery.extra_grass_prop_ids.clear()
-	stage.scenery.extra_grass_density = 0.0
 	stage.scenery.ground_cover_density = 1.0
+	stage.scenery.extra_grass_density = 0.0
 	grass.cover_altitude = Vector2(99999, 100000)
 	await stage._spawn_procedural_scenery(false)
 	check(positions(stage).is_empty(), "ограничение по высоте работает")

@@ -1,9 +1,9 @@
-"""Текстурная основа травы дополняется лёгкими объёмными MultiMesh-пучками.
+"""Покров травы теперь рендерится материалом рельефа, а не карточками.
 
-Проверки фиксируют разделение ground-шейдера и геометрического прохода,
-низкополигональные сцены, независимые плотности, отсечение и отсутствие
-кадровой симуляции. Они текстовые, потому что Godot в CI-песочнице может
-отсутствовать.
+Эти проверки фиксируют важное для новой схемы: на CPU нет рассадки/чанков,
+в кадре нет обновления поля, а травяная фактура смешивается с землёй по
+маске дороги, уклона и камней. Проверки текстовые, потому что Godot в CI-
+песочнице может отсутствовать.
 """
 import importlib.util
 import re
@@ -122,90 +122,39 @@ class GrassFieldCodeTest(unittest.TestCase):
         self.assertNotIn("alpha_cutoff", field)
 
 
-class VolumetricGrassDefaultsTest(unittest.TestCase):
-    """Пучки снова дают высоту, но остаются низкополигональными MultiMesh-пропсами."""
+class LegacyGrassDefaultsTest(unittest.TestCase):
+    """Старые карточные травы больше не рассаживаются в стандартных сценах."""
 
-    def test_builtin_grass_is_batched_3d_geometry_and_decor_stays_separate(self):
+    def test_builtin_grass_cards_are_disabled_but_non_grass_cover_remains(self):
         library = read(PROP_LIBRARY)
         for prop_id in ("grass", "grass2", "grass3"):
             marker = f'[sub_resource type="Resource" id="RallyProp_{prop_id}"]'
             self.assertIn(marker, library)
             block = library.split(marker, 1)[1].split("\n[sub_resource ", 1)[0]
             self.assertRegex(block, r"(?m)^weight = 0\.0$")
-            self.assertIn("small = true", block)
-            self.assertIn("ground_cover = false", block)
-            self.assertIn("min_offset = 0.0", block)
-            self.assertIn("max_offset = 32.0", block)
-            scene = read(ROOT / f"scenes/props/{prop_id}.tscn")
-            self.assertIn("CylinderMesh", scene)
-            self.assertNotIn("QuadMesh", scene)
-            self.assertNotRegex(scene, r"(?m)^radial_segments = [5-9]")
+            self.assertNotRegex(block, r"(?m)^ground_cover = true$")
         for prop_id in ("grass2", "grass3"):
             marker = f'[sub_resource type="Resource" id="RallyProp_{prop_id}"]'
             block = library.split(marker, 1)[1].split("\n[sub_resource ", 1)[0]
-            self.assertIn("biome_ids = Array[String]", block)
+            self.assertIn("ground_cover = false", block)
 
         config = read(SCENERY_CONFIG)
-        self.assertIn('var grass_prop_ids: Array[String] = ["grass", "grass2", "grass3"]', config)
-        self.assertIn("var grass_density: float = 4.0", config)
+        self.assertIn("var ground_cover_prop_ids: Array[String] = []", config)
         self.assertIn("var extra_grass_prop_ids: Array[String] = []", config)
         self.assertIn("var extra_grass_density: float = 0.0", config)
-        self.assertIn("ground_cover_prop_ids: Array[String] = []", config)
         self.assertIn("ground_cover = true", library)  # грибы и цветы остаются декором
 
-    def test_dense_forest_alone_enables_the_extra_grass_pass(self):
-        default = read(DEFAULT_SCENERY)
-        openworld = read(ROOT / "data/stage/openworld_scenery.tres")
+    def test_bundled_stages_do_not_enable_legacy_grass_passes(self):
+        for path in (DEFAULT_SCENERY, ROOT / "data/stage/openworld_scenery.tres", DENSE_SCENERY):
+            text = read(path)
+            if "extra_grass_density =" in text:
+                self.assertRegex(text, r"(?m)^extra_grass_density = 0\.0$")
         dense = read(DENSE_SCENERY)
-        for text in (default, openworld):
-            self.assertRegex(text, r"(?m)^extra_grass_density = 0\.0$")
-        self.assertRegex(default, r"(?m)^grass_density = 4\.0$")
-        self.assertRegex(openworld, r"(?m)^grass_density = 3\.0$")
-        self.assertRegex(dense, r"(?m)^grass_density = 1\.6$")
-        self.assertRegex(dense, r"(?m)^extra_grass_density = 1\.2$")
-        self.assertIn('extra_grass_prop_ids = Array[String](["grass", "grass2", "grass3"])', dense)
-        self.assertIn('extra_grass_biome_ids = Array[String]([])', dense)
         self.assertIn('undergrowth_prop_ids = Array[String](["fern"])', dense)
 
 
-class GrassSceneryIntegrationTest(unittest.TestCase):
-    """Одна посадка на пучок, пакетная отрисовка и дальнее отсечение."""
-
-    def test_decor_main_grass_and_forest_extra_pass_are_independent(self):
-        config = read(SCENERY_CONFIG)
-        stage = read(STAGE)
-        spawn = stage[stage.index("func _spawn_procedural_scenery("):]
-        spawn = spawn[:spawn.index("\n## Номер пространственной ячейки", 1)]
-        self.assertIn("cfg.grass_prop_ids", spawn)
-        self.assertIn("cfg.extra_grass_prop_ids", spawn)
-        self.assertIn("for cover_pass in range(3)", spawn)
-        self.assertIn("var pass_density: float = cfg.ground_cover_density", spawn)
-        self.assertIn("pass_density = cfg.grass_density", spawn)
-        self.assertIn("pass_density = cfg.extra_grass_density", spawn)
-        self.assertIn("var pass_track_density: float = density if cover_pass == 0 else maxf(0.6, density)", spawn)
-        self.assertNotIn("cfg.ground_cover_density > 0.0", spawn)
-        self.assertIn("extra_grass_biome_ids", config)
-
-    def test_grass_is_baked_into_colored_multimeshes_with_shorter_visibility(self):
-        stage = read(STAGE)
-        build = stage[stage.index("func _build_scenery_multimeshes("):]
-        build = build[:build.index("\n## Коллизии крупных", 1)]
-        self.assertIn("_bake_prop_mesh(kinds[prop_index])", build)
-        self.assertIn("multimesh.use_colors = true", build)
-        self.assertIn("GRASS_VISIBILITY_SCALE", build)
-        self.assertIn("instance.lod_bias = cfg.scenery_lod_bias", build)
-        self.assertIn("if small or network.distance_to_road", build)
-        self.assertIn("instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF", build)
-
-    def test_streaming_primes_main_and_extra_grass_meshes(self):
-        stream = read(STREAMER)
-        self.assertIn("scenery.grass_prop_ids", stream)
-        self.assertIn("scenery.extra_grass_prop_ids", stream)
-        self.assertIn("stage._bake_prop_mesh(prop)", stream)
-
-
 class GrassSettingsTest(unittest.TestCase):
-    """Текстурный покров земли настраивается отдельно от геометрических пучков."""
+    """Настройки описывают покрытие и фактуру, а не число карточек."""
 
     def test_new_settings_group_is_compact_and_playable(self):
         values = _grass_settings(read(SETTINGS))
@@ -279,7 +228,7 @@ class StageWiringTest(unittest.TestCase):
         block = block[:block.index("\n## ", 1)]
         self.assertIn("field.setup(cfg, material)", block)
         self.assertIn('push_warning("GrassField:', block)
-        self.assertIn("3D-пучки идут отдельными MultiMesh", block)
+        self.assertIn("0 травяных мешей", block)
 
     def test_edge_forest_still_uses_baked_multimeshes(self):
         text = read(STAGE)
