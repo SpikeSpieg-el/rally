@@ -31,8 +31,10 @@ varying float v_weight;
 varying float v_hue;
 varying float v_press;
 varying float v_fade;
+varying vec2 v_world_xz;
 
 uniform sampler2D albedo_texture : source_color, repeat_enable, filter_nearest_mipmap, hint_default_white;
+uniform sampler2D albedo_texture_alt : source_color, repeat_enable, filter_nearest_mipmap, hint_default_white;
 // Кадр текстуры: в файле пучок нарисован широким «блином» с большими полями.
 // Берём только сам пучок (x0, y_верх, x1, y_низ), иначе карточка читается
 // приплюснутым кустом.
@@ -96,6 +98,7 @@ void vertex() {
 	v_hue = INSTANCE_CUSTOM.w;
 
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_xz = world.xz;
 	// Поворот экземпляра — только вокруг Y, поэтому мировое смещение можно
 	// вернуть в локальные оси двумя скалярными произведениями. Обратная
 	// матрица на каждую вершину поля не нужна (и заметно дороже).
@@ -174,6 +177,14 @@ void fragment() {
 		mix(uv_rect.w, uv_rect.y, UV.y)
 	);
 	vec4 tex = texture(albedo_texture, tex_uv);
+	// Второй вид (grass3) для полянок: детерминированный хеш по мировой позиции,
+	// чтобы не было копипасты и оба ассета использовались в ковре.
+	{
+		vec4 tex_alt = texture(albedo_texture_alt, tex_uv);
+		float species = fract(sin(dot(v_world_xz * 0.17, vec2(12.9898, 78.233))) * 43758.5453);
+		species = step(0.62, species);
+		tex = mix(tex, tex_alt, species * 0.85);
+	}
 	// Цвет ведёт не текстура, а градиент «корень → верхушка» с сухими пятнами:
 	// одна текстура на всё поле не должна давать одинаковые кустики.
 	vec3 albedo = mix(base_color, tip_color, smoothstep(0.08, 1.0, v_weight));

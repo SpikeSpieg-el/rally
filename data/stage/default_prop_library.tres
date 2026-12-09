@@ -155,15 +155,15 @@ id = "grass2"
 display_name = "Трава 2"
 scene = ExtResource("scene_grass2")
 weight = 0.0
-size = Vector2(0.6, 1.25)
-width_jitter = Vector2(0.85, 1.2)
-height_jitter = Vector2(0.85, 1.15)
+size = Vector2(0.55, 1.45)
+width_jitter = Vector2(0.78, 1.32)
+height_jitter = Vector2(0.72, 1.28)
 category = 1
-placement_radius = 0.3
+placement_radius = 0.42
 small = true
 biome_ids = Array[String](["forest", "meadow", "roadside"])
 ground_cover = true
-cover_weight = 1.3
+cover_weight = 1.25
 
 [sub_resource type="Resource" id="RallyProp_grass3"]
 script = ExtResource("2_prop")
@@ -171,14 +171,15 @@ id = "grass3"
 display_name = "Трава 3"
 scene = ExtResource("scene_grass3")
 weight = 0.0
-size = Vector2(0.6, 1.25)
-width_jitter = Vector2(0.85, 1.2)
-height_jitter = Vector2(0.85, 1.15)
+size = Vector2(0.52, 1.42)
+width_jitter = Vector2(0.76, 1.35)
+height_jitter = Vector2(0.70, 1.30)
 category = 1
-placement_radius = 0.3
+placement_radius = 0.44
 small = true
 biome_ids = Array[String](["meadow", "rocky", "roadside"])
 ground_cover = true
+cover_weight = 1.15
 
 [sub_resource type="Resource" id="RallyProp_boulder"]
 script = ExtResource("2_prop")

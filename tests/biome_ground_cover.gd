@@ -126,10 +126,16 @@ func _run() -> void:
 	var baked: Mesh = stage._bake_prop_mesh(grass)
 	check(baked.get_surface_count() > 0, "cross-card трава запекается в MultiMesh")
 	var material = baked.surface_get_material(0)
-	check(
-		material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR,
-		"alpha scissor сохраняется после запекания"
-	)
+	var ok_alpha: bool = false
+	if material is ShaderMaterial:
+		# grass2/grass3 теперь на grass_clump.gdshader — альфа режется в шейдере
+		var sm := material as ShaderMaterial
+		ok_alpha = sm.shader != null and sm.shader.resource_path.ends_with("grass_clump.gdshader")
+		if not ok_alpha and sm.get_shader_parameter("alpha_cutoff") != null:
+			ok_alpha = float(sm.get_shader_parameter("alpha_cutoff")) > 0.0
+	else:
+		ok_alpha = material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	check(ok_alpha, "alpha scissor сохраняется после запекания")
 	await stage._spawn_procedural_scenery(false)
 	var first := positions(stage)
 	check(

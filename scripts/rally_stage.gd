@@ -3078,26 +3078,109 @@ func _build_world_edge_forest() -> void:
 
 ## Ветер, влага, снег и цвет солнца — в шейдер травяного ковра.
 func _apply_grass_weather() -> void:
-	if _grass_field == null:
+	if _grass_field != null:
+		var wind: float = weather.wind_speed if weather != null else 0.0
+		var wind_deg: float = weather.wind_direction_deg if weather != null else 55.0
+		var sun_color := Color(1.0, 0.93, 0.72, 1.0)
+		if sun_light != null:
+			sun_color = sun_light.light_color
+		_grass_field.apply_weather(wind, wind_deg, _weather_wetness(), _weather_snow_cover(), sun_color)
+	_apply_prop_grass_weather()
+
+
+## То же для пропсов grass2/grass3 — чтобы ковёр и ближняя трава качались синхронно.
+func _apply_prop_grass_weather() -> void:
+	if generated == null:
+		return
+	var scenery_root := generated.get_node_or_null("Scenery") as Node3D
+	if scenery_root == null:
 		return
 	var wind: float = weather.wind_speed if weather != null else 0.0
 	var wind_deg: float = weather.wind_direction_deg if weather != null else 55.0
-	var sun_color := Color(1.0, 0.93, 0.72, 1.0)
-	if sun_light != null:
-		sun_color = sun_light.light_color
-	_grass_field.apply_weather(wind, wind_deg, _weather_wetness(), _weather_snow_cover(), sun_color)
+	var speed: float = clampf(0.9 + wind * 0.14, 0.2, 6.0)
+	var strength: float = clampf(0.35 + wind * 0.07, 0.05, 2.0)
+	var gust: float = clampf(0.25 + wind * 0.028, 0.0, 1.0)
+	var rad: float = deg_to_rad(wind_deg)
+	var dir := Vector2(cos(rad), sin(rad))
+	# Собираем уникальные меши grass2/grass3, чтобы не ставить один параметр 40 раз.
+	var seen := {}
+	for name in ["Grass2", "Grass3"]:
+		var group := scenery_root.get_node_or_null(name) as Node3D
+		if group == null:
+			continue
+		for cell in group.get_children():
+			if not cell is MultiMeshInstance3D:
+				continue
+			var mm := (cell as MultiMeshInstance3D).multimesh
+			if mm == null or mm.mesh == null:
+				continue
+			var mesh: Mesh = mm.mesh
+			var key: int = mesh.get_instance_id()
+			if seen.has(key):
+				continue
+			seen[key] = true
+			for s in range(mesh.get_surface_count()):
+				var mat := mesh.surface_get_material(s) as ShaderMaterial
+				if mat == null or mat.shader == null:
+					continue
+				# grass_clump.gdshader uniforms
+				if mat.shader.resource_path.ends_with("grass_clump.gdshader"):
+					mat.set_shader_parameter("wind_speed", speed)
+					mat.set_shader_parameter("wind_strength", strength * 0.95)
+					mat.set_shader_parameter("gust_amount", gust)
+					mat.set_shader_parameter("wind_direction", dir)
 
 
 ## Колея от машины: шейдер травы приминает кустики вдоль последних метров
 ## пути, а хвост колеи распрямляется сам (GrassField.tick).
 func _update_grass(delta: float) -> void:
-	if _grass_field == null or car == null:
+	if car == null:
 		return
-	var car_point: Vector3 = car.global_position
-	# Сначала достроить чанки у машины, потом тянуть колею: так трава под
-	# колёсами уже стоит, когда шейдер получает путь.
-	_grass_field.update_focus(car_point)
-	_grass_field.tick(delta, car_point, car.speed_kmh)
+	if _grass_field != null:
+		var car_point: Vector3 = car.global_position
+		# Сначала достроить чанки у машины, потом тянуть колею: так трава под
+		# колёсами уже стоит, когда шейдер получает путь.
+		_grass_field.update_focus(car_point)
+		_grass_field.tick(delta, car_point, car.speed_kmh)
+	_update_prop_grass(delta)
+
+
+func _update_prop_grass(delta: float) -> void:
+	# Приминание пропсов у дороги — лёгкая радиальная зона вокруг машины.
+	if generated == null or car == null:
+		return
+	var scenery_root := generated.get_node_or_null("Scenery") as Node3D
+	if scenery_root == null:
+		return
+	var car_pos: Vector3 = car.global_position
+	# Чем быстрее едет, тем шире след (на скорости трава должна «расступаться»)
+	var speed_k: float = clampf(car.speed_kmh / 80.0, 0.0, 1.0)
+	var radius: float = lerpf(2.6, 4.2, speed_k)
+	var strength: float = lerpf(0.55, 1.05, speed_k)
+	var seen := {}
+	for name in ["Grass2", "Grass3"]:
+		var group := scenery_root.get_node_or_null(name) as Node3D
+		if group == null:
+			continue
+		for cell in group.get_children():
+			if not cell is MultiMeshInstance3D:
+				continue
+			var mm := (cell as MultiMeshInstance3D).multimesh
+			if mm == null or mm.mesh == null:
+				continue
+			var mesh: Mesh = mm.mesh
+			var key: int = mesh.get_instance_id()
+			if seen.has(key):
+				continue
+			seen[key] = true
+			for s in range(mesh.get_surface_count()):
+				var mat := mesh.surface_get_material(s) as ShaderMaterial
+				if mat == null or mat.shader == null:
+					continue
+				if mat.shader.resource_path.ends_with("grass_clump.gdshader"):
+					mat.set_shader_parameter("car_position", car_pos)
+					mat.set_shader_parameter("car_radius", radius)
+					mat.set_shader_parameter("car_strength", strength)
 
 
 ## Нижняя и верхняя точки рельефа (x — низ, y — верх): от них считается
