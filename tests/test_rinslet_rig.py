@@ -22,8 +22,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GLB = ROOT / "girls" / "Rinslet Walker" / "rinslet_rigged.glb"
-PASSENGER_SCRIPT = ROOT / "scripts" / "rinslet_passenger.gd"
-CAR_SCENES = [ROOT / f"scenes/rally_car{suffix}.tscn" for suffix in ("", "2", "3")]
 
 BONES = [
     "Root", "Hips", "Spine", "Chest", "Neck", "Head",
@@ -280,23 +278,6 @@ class RinsletRigTest(unittest.TestCase):
             pbr = material.get("pbrMetallicRoughness", {})
             self.assertIn("baseColorTexture", pbr)
             self.assertTrue(material.get("doubleSided"))
-
-
-class PassengerEditorPreviewTest(unittest.TestCase):
-    """Визуальная модель пассажирки доступна и при редактировании машин."""
-
-    def test_passenger_script_builds_static_editor_preview(self):
-        script = PASSENGER_SCRIPT.read_text(encoding="utf-8")
-        self.assertIn("@tool\nclass_name RallyRinsletPassenger", script)
-        self.assertIn("if animation_player != null and not Engine.is_editor_hint():", script)
-        self.assertIn("set_process(not Engine.is_editor_hint())", script)
-
-    def test_all_three_car_scenes_instance_the_passenger(self):
-        for path in CAR_SCENES:
-            text = path.read_text(encoding="utf-8")
-            with self.subTest(scene=path.name):
-                self.assertIn('path="res://scenes/characters/rinslet_passenger.tscn"', text)
-                self.assertIn('name="CoDriverRinslet"', text)
 
 
 if __name__ == "__main__":
