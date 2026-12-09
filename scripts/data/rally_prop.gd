@@ -60,7 +60,7 @@ enum Category { FOREST, VEGETATION, ROCKS, FIELD, FENCE, RALLY }
 @export_group("Тень и мелочь")
 ## Мелкий объект: не отбрасывает тень и пропадает раньше крупного.
 @export var small: bool = false
-## Шанс посадить рядом низкий пропс подлеска (например, папоротник).
+## Шанс посадить рядом спутника (трава, папоротник — id в конфиге обстановки).
 @export_range(0.0, 1.0, 0.01) var undergrowth_chance: float = 0.0
 
 @export_group("Биомы и заполнение")

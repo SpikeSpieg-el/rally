@@ -19,8 +19,7 @@
 ##    клипом и работают даже без него.
 ##
 ## Путь `Rig` фиксированный, чтобы тест `tests/rinslet_rig.gd` проверял позу
-## без запуска игры. В редакторе скрипт показывает ту же модель в кресле.
-@tool
+## без запуска игры.
 class_name RallyRinsletPassenger
 extends Node3D
 
@@ -71,15 +70,13 @@ func _ready() -> void:
 	if rig != null:
 		_rig_base_position = rig.position
 	animation_player = _find_animation_player()
-	# В редакторе оставляем позу посадки неподвижной и просто показываем модель.
-	# Idle и реакции на руль/тормоз нужны только в запущенном заезде.
-	if animation_player != null and not Engine.is_editor_hint():
+	if animation_player != null:
 		var clip := _pick_idle_clip(animation_player)
 		if clip != "":
 			animation_player.play(clip)
 			animation_player.seek(0.0, true)
 	_car = _find_car()
-	set_process(not Engine.is_editor_hint())
+	set_process(true)
 
 
 ## Поднимает модель штурмана, если её ещё нет: сначала импортированный
