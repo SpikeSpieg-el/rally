@@ -11,6 +11,11 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D albedo_texture : source_color, repeat_enable, filter_nearest_mipmap;
 uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.35;
+// Палитра как у поля — чтобы вписывалась в окружение, а не неон
+uniform vec3 base_color : source_color = vec3(0.13, 0.19, 0.09);
+uniform vec3 tip_color : source_color = vec3(0.29, 0.38, 0.16);
+uniform vec3 dry_color : source_color = vec3(0.31, 0.28, 0.14);
+uniform float color_variation : hint_range(0.0, 1.0) = 0.32;
 uniform vec2 wind_direction = vec2(1.0, 0.35);
 uniform float wind_speed : hint_range(0.0, 6.0) = 1.6;
 uniform float wind_strength : hint_range(0.0, 0.8) = 0.32;
@@ -80,14 +85,17 @@ void vertex() {
 
 void fragment() {
 	vec4 tex = texture(albedo_texture, UV);
-	vec3 albedo = ps1_posterize(tex.rgb, color_levels, 0.0, floor(FRAGCOORD.xy));
-	// Вариация яркости/цвета уже приходит из INSTANCE_COLOR (shade 0.72..1.0),
-	// поэтому здесь только домножаем на неё и чуть тонируем по высоте.
+	// Вместо прямого tex.rgb (ярко-неон) — палитра поля: тёмный корень → светлый верх
+	// + примесь сухой травы и текстуры (чтобы оба вида grass2/3 читались, но вписывались)
+	float h = fract(sin(dot(UV * 13.7, vec2(12.3, 78.2))) * 43758.5);
+	float is_tip = smoothstep(0.12, 1.0, UV.y);
+	vec3 pal = mix(base_color, tip_color, is_tip);
+	pal = mix(pal, dry_color, h * color_variation * 0.55);
+	// Текстура модулирует, а не ведёт цвет: убирает неон, оставляет форму пучка
+	vec3 albedo = pal * (0.65 + 0.55 * tex.rgb);
+	albedo = ps1_posterize(albedo, color_levels, 0.0, floor(FRAGCOORD.xy));
+	// Шейд от MultiMesh (0.78..1.0) — яркость/тень от окружения
 	albedo *= COLOR.rgb;
-	// Лёгкая высотная тонировка: верхушки светлее — читается объём без копипасты
-	// (вес уже интерполирован, но можно взять UV.y напрямую)
-	float tip = smoothstep(0.15, 1.0, UV.y);
-	albedo = mix(albedo * 0.92, albedo * 1.08, tip * 0.35);
 
 	ALBEDO = albedo;
 	if (alpha_cutoff > 0.0) {
