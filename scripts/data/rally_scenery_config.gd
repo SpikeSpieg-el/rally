@@ -118,8 +118,8 @@ func has_ground_tints() -> bool:
 @export_group("Объёмная трава")
 ## Сцены низкополигональных пучков; они объединяются в пространственные MultiMesh.
 @export var grass_prop_ids: Array[String] = ["grass", "grass2", "grass3"]
-## Основная, умеренная плотность объёмных пучков.
-@export_range(0.0, 40.0, 0.1) var grass_density: float = 1.5
+## Плотность заметных объёмных пучков; на редких трассах не опускается до нуля.
+@export_range(0.0, 40.0, 0.1) var grass_density: float = 4.0
 ## Дополнительная плотность поверх основной (0 — дополнительного прохода нет).
 @export_range(0.0, 40.0, 0.1) var extra_grass_density: float = 0.0
 ## Необязательный список вариантов дополнительного прохода; пустой — все grass_prop_ids.
