@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://64blxjsu6mkd"
-path="res://.godot/imported/rinslet_rig_preview_apose_front.png-f6e5ed0012ef1666e9d13f2493e4b361.ctex"
+uid="uid://cyotd007pnbvs"
+path="res://.godot/imported/mat_2_Opacity.png-8cfee187e2ea2593e6839e9b345af157.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://girls/Rinslet Walker/rinslet_rig_preview_apose_front.png"
-dest_files=["res://.godot/imported/rinslet_rig_preview_apose_front.png-f6e5ed0012ef1666e9d13f2493e4b361.ctex"]
+source_file="res://girls/Rinslet Walker/fullRigGirl.fbm/mat_2_Opacity.png"
+dest_files=["res://.godot/imported/mat_2_Opacity.png-8cfee187e2ea2593e6839e9b345af157.ctex"]
 
 [params]
 

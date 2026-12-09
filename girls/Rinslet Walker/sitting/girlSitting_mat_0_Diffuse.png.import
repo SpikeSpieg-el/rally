@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0nqnpqjlp2uk"
-path.s3tc="res://.godot/imported/rinslet_rigged_rins_01.png-c999f9dd4c0c3ec32032e83b69bb2da1.s3tc.ctex"
-path.etc2="res://.godot/imported/rinslet_rigged_rins_01.png-c999f9dd4c0c3ec32032e83b69bb2da1.etc2.ctex"
+uid="uid://dcc7mgrmexj7y"
+path.s3tc="res://.godot/imported/girlSitting_mat_0_Diffuse.png-fb587c784d8758e53f78677639a0d4cb.s3tc.ctex"
+path.etc2="res://.godot/imported/girlSitting_mat_0_Diffuse.png-fb587c784d8758e53f78677639a0d4cb.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "c1a7ee95b6230c5c3f048affbe7621c2"
+"md5": "8e0505f677049de81729fd45b1566b9b"
 }
 
 [deps]
 
-source_file="res://girls/Rinslet Walker/rinslet_rigged_rins_01.png"
-dest_files=["res://.godot/imported/rinslet_rigged_rins_01.png-c999f9dd4c0c3ec32032e83b69bb2da1.s3tc.ctex", "res://.godot/imported/rinslet_rigged_rins_01.png-c999f9dd4c0c3ec32032e83b69bb2da1.etc2.ctex"]
+source_file="res://girls/Rinslet Walker/sitting/girlSitting_mat_0_Diffuse.png"
+dest_files=["res://.godot/imported/girlSitting_mat_0_Diffuse.png-fb587c784d8758e53f78677639a0d4cb.s3tc.ctex", "res://.godot/imported/girlSitting_mat_0_Diffuse.png-fb587c784d8758e53f78677639a0d4cb.etc2.ctex"]
 
 [params]
 

@@ -12,10 +12,10 @@
 [ext_resource type="Script" uid="uid://c6m3k7n8v2p4w" path="res://scripts/ui/rally_cockpit.gd" id="7_ggxr1"]
 [ext_resource type="Material" uid="uid://46g0xele4pv" path="res://material_cok.tres" id="8_endy0"]
 [ext_resource type="Script" uid="uid://c0l7seebprb8u" path="res://scenes/charm_pivot.gd" id="9_nx6sy"]
-[ext_resource type="PackedScene" path="res://scenes/charms/charm_library.tscn" id="charm_lib"]
 [ext_resource type="Script" uid="uid://dsqmoyes6p3wi" path="res://scripts/ui/rally_cockpit_radio.gd" id="11_lkhb3"]
+[ext_resource type="PackedScene" uid="uid://cviv7hgt0e3bm" path="res://scenes/charms/charm_library.tscn" id="charm_lib"]
+[ext_resource type="PackedScene" uid="uid://x8raw477sipa" path="res://scenes/characters/rinslet_passenger.tscn" id="rinslet_passenger"]
 [ext_resource type="PackedScene" uid="uid://bmcd7ia5sn87s" path="res://scenes/effects/windshield_wipers.tscn" id="wipers"]
-[ext_resource type="PackedScene" path="res://scenes/characters/rinslet_passenger.tscn" id="rinslet_passenger"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_37cw1"]
 friction = 0.15
@@ -955,7 +955,7 @@ roughness = 0.88
 
 [sub_resource type="BoxMesh" id="BoxMesh_k4ojr"]
 material = SubResource("Mat_SeatFabric")
-size = Vector3(0.48, 0.09, 0.52)
+size = Vector3(0.467417, 0.09, 0.52)
 
 [sub_resource type="BoxMesh" id="BoxMesh_26toa"]
 material = SubResource("Mat_SeatFabric")
@@ -1232,7 +1232,7 @@ charm_library = ExtResource("charm_lib")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.037310183, -0.01331687, 0.014403522)
 mesh = SubResource("CylinderMesh_mgh2m")
 
-[node name="CharmLibrary" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" instance=ExtResource("charm_lib")]
+[node name="CharmLibrary" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=810012880 instance=ExtResource("charm_lib")]
 
 [node name="RoofPanel2" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/InteriorShell" unique_id=258254381]
 transform = Transform3D(1, 0, 0, 0, 0.0073566064, 0.99997294, 0, -0.99997294, 0.0073566064, 0, 0.02076596, -0.86927736)
@@ -1545,39 +1545,40 @@ mesh = SubResource("BoxMesh_4buis")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.384, -0.58, -0.04)
 
 [node name="SeatBase" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1629899137]
+transform = Transform3D(1, 0, 0, 0, 1.0000013, 0, 0, 0, 1, -0.006291479, 0.39704323, 0)
 mesh = SubResource("BoxMesh_k4ojr")
 
 [node name="BolsterL" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=533666956]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 0.08, 0)
+transform = Transform3D(1, 0, 0, 0, 1.0000004, 0, 0, 0, 1, 0.2624253, 0.42930853, 0)
 material_override = ExtResource("8_endy0")
 mesh = SubResource("BoxMesh_26toa")
 
 [node name="BolsterR" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=70492886]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.22, 0.08, 0)
+transform = Transform3D(1, 0, 0, 0, 1.0000002, 0, 0, 0, 1, -0.25639248, 0.3428225, 0)
 material_override = ExtResource("8_endy0")
 mesh = SubResource("BoxMesh_26toa")
 
 [node name="SeatBack" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1404950750]
-transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0, 0.44, -0.26)
+transform = Transform3D(1, 0, 0, 0, 0.998311, 0.058100183, 0, -0.058100246, 0.9983108, 0, 0.69250125, -0.26286656)
 mesh = SubResource("BoxMesh_7uuxk")
 
 [node name="HeadEarL" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1353097330]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.21, 0.74, -0.22)
+transform = Transform3D(1, 0, 0, 0, 1.0000001, 0, 0, 0, 1, 0.21000001, 1.0028226, -0.22)
 mesh = SubResource("BoxMesh_lbfjx")
 
 [node name="HeadEarR" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1863972678]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.21, 0.74, -0.22)
+transform = Transform3D(1, 0, 0, 0, 1.0000001, 0, 0, 0, 1, -0.20999998, 1.0028226, -0.22)
 mesh = SubResource("BoxMesh_lbfjx")
 
 [node name="HarnessL" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1624294010]
-transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0.1, 0.42, -0.21)
+transform = Transform3D(1, 0, 0, 0, 0.998311, 0.058100183, 0, -0.058100246, 0.9983108, 0.10000005, 0.6879832, -0.20856677)
 mesh = SubResource("BoxMesh_4buis")
 
 [node name="HarnessR" type="MeshInstance3D" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=449074232]
-transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, -0.1, 0.42, -0.21)
+transform = Transform3D(1, 0, 0, 0, 0.998311, 0.058100183, 0, -0.058100246, 0.9983108, -0.099999994, 0.6879832, -0.20856677)
 mesh = SubResource("BoxMesh_4buis")
 
-[node name="CoDriverRinslet" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" instance=ExtResource("rinslet_passenger")]
+[node name="CoDriverRinslet" parent="Volkswagen Golf R32 Mk4/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=932389678 instance=ExtResource("rinslet_passenger")]
 
 [node name="WindshieldWipers" parent="Volkswagen Golf R32 Mk4" unique_id=453340048 instance=ExtResource("wipers")]
 transform = Transform3D(0.8183639, 0, 0, 0, 0.5009483, 0.58375233, 0, -0.58375233, 0.5009483, -0.22302625, 0.933243, 0.8758716)

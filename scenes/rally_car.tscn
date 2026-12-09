@@ -22,7 +22,7 @@
 [ext_resource type="Texture2D" uid="uid://ch66w628acnj1" path="res://textures/иташа2.jpg" id="livery_0"]
 [ext_resource type="Texture2D" uid="uid://hea8yeji0bse" path="res://textures/иташа.jpg" id="livery_1"]
 [ext_resource type="Texture2D" uid="uid://byw7se1senceh" path="res://textures/иташа3.jpg" id="livery_2"]
-[ext_resource type="PackedScene" path="res://scenes/characters/rinslet_passenger.tscn" id="rinslet_passenger"]
+[ext_resource type="PackedScene" uid="uid://x8raw477sipa" path="res://scenes/characters/rinslet_passenger.tscn" id="rinslet_passenger"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_37cw1"]
 friction = 0.15
@@ -914,6 +914,34 @@ roughness = 0.6
 material = SubResource("Mat_HarnessRed")
 size = Vector3(0.065, 0.68, 0.018)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7x55j"]
+albedo_color = Color(0.09, 0.09, 0.1, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_b2qog"]
+material = SubResource("StandardMaterial3D_7x55j")
+size = Vector3(0.467417, 0.09, 0.52)
+
+[sub_resource type="BoxMesh" id="BoxMesh_11sno"]
+material = SubResource("StandardMaterial3D_7x55j")
+size = Vector3(0.07, 0.24, 0.52)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lnxu0"]
+material = SubResource("StandardMaterial3D_7x55j")
+size = Vector3(0.46, 0.86, 0.09)
+
+[sub_resource type="BoxMesh" id="BoxMesh_2ytae"]
+material = SubResource("StandardMaterial3D_7x55j")
+size = Vector3(0.06, 0.22, 0.24)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dbuxc"]
+albedo_color = Color(0.82, 0.1, 0.12, 1)
+roughness = 0.6
+
+[sub_resource type="BoxMesh" id="BoxMesh_u1gwr"]
+material = SubResource("StandardMaterial3D_dbuxc")
+size = Vector3(0.065, 0.68, 0.018)
+
 [node name="RallyCar" type="RigidBody3D" unique_id=502670295 node_paths=PackedStringArray("front_left_wheel", "front_right_wheel", "rear_left_wheel", "rear_right_wheel")]
 collision_mask = 3
 mass = 1230.0
@@ -1174,7 +1202,7 @@ selected_charm = 1
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.037310183, -0.01331687, 0.014403522)
 mesh = SubResource("CylinderMesh_wiqw4")
 
-[node name="CharmLibrary" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" instance=ExtResource("charm_lib")]
+[node name="CharmLibrary" parent="low poly lance evo/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=1286323146 instance=ExtResource("charm_lib")]
 
 [node name="RoofPanel2" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/InteriorShell" unique_id=2115038823]
 transform = Transform3D(1, 0, 0, 0, 0.0073566064, 0.99997294, 0, -0.99997294, 0.0073566064, 0, 0.02076596, -0.86927736)
@@ -1483,43 +1511,44 @@ mesh = SubResource("BoxMesh_harness")
 transform = Transform3D(1, 0, 0, 0, 0.9791116, 0.20332414, 0, -0.20332414, 0.9791116, -0.099999994, 0.48552996, -0.24749303)
 mesh = SubResource("BoxMesh_harness")
 
-[node name="CoDriverBucketSeat" type="Node3D" parent="low poly lance evo/RallyCockpit/Seats" unique_id=1974243080]
+[node name="CoDriverBucketSeat" type="Node3D" parent="low poly lance evo/RallyCockpit/Seats" unique_id=1387521477]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.384, -0.58, -0.04)
 
-[node name="SeatBase" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=121512522]
-mesh = SubResource("BoxMesh_seat_base")
+[node name="SeatBase" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=931991976]
+transform = Transform3D(1, 0, 0, 0, 1.0000013, 0, 0, 0, 1, -0.006291479, 0.39704323, 0)
+mesh = SubResource("BoxMesh_b2qog")
 
-[node name="BolsterL" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=947504200]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 0.08, 0)
+[node name="BolsterL" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=316089948]
+transform = Transform3D(1, 0, 0, 0, 1.0000004, 0, 0, 0, 1, 0.2624253, 0.42930853, 0)
 material_override = ExtResource("11_yojui")
-mesh = SubResource("BoxMesh_seat_bolster")
+mesh = SubResource("BoxMesh_11sno")
 
-[node name="BolsterR" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1245087044]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.22, 0.08, 0)
+[node name="BolsterR" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1169007867]
+transform = Transform3D(1, 0, 0, 0, 1.0000002, 0, 0, 0, 1, -0.25639248, 0.3428225, 0)
 material_override = ExtResource("11_yojui")
-mesh = SubResource("BoxMesh_seat_bolster")
+mesh = SubResource("BoxMesh_11sno")
 
-[node name="SeatBack" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1258145682]
-transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0, 0.44, -0.26)
-mesh = SubResource("BoxMesh_seat_back")
+[node name="SeatBack" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1575764773]
+transform = Transform3D(1, 0, 0, 0, 0.998311, 0.058100183, 0, -0.058100246, 0.9983108, 0, 0.69250125, -0.26286656)
+mesh = SubResource("BoxMesh_lnxu0")
 
-[node name="HeadEarL" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=710376227]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.21, 0.74, -0.22)
-mesh = SubResource("BoxMesh_seat_ear")
+[node name="HeadEarL" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1933912252]
+transform = Transform3D(1, 0, 0, 0, 1.0000001, 0, 0, 0, 1, 0.21000001, 1.0028226, -0.22)
+mesh = SubResource("BoxMesh_2ytae")
 
-[node name="HeadEarR" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1076092828]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.21, 0.74, -0.22)
-mesh = SubResource("BoxMesh_seat_ear")
+[node name="HeadEarR" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=2094088821]
+transform = Transform3D(1, 0, 0, 0, 1.0000001, 0, 0, 0, 1, -0.20999998, 1.0028226, -0.22)
+mesh = SubResource("BoxMesh_2ytae")
 
-[node name="HarnessL" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=748842192]
-transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0.1, 0.42, -0.21)
-mesh = SubResource("BoxMesh_harness")
+[node name="HarnessL" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=808901503]
+transform = Transform3D(1, 0, 0, 0, 0.998311, 0.058100183, 0, -0.058100246, 0.9983108, 0.10000005, 0.6879832, -0.20856677)
+mesh = SubResource("BoxMesh_u1gwr")
 
-[node name="HarnessR" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1654173906]
-transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, -0.1, 0.42, -0.21)
-mesh = SubResource("BoxMesh_harness")
+[node name="HarnessR" type="MeshInstance3D" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=885589476]
+transform = Transform3D(1, 0, 0, 0, 0.998311, 0.058100183, 0, -0.058100246, 0.9983108, -0.099999994, 0.6879832, -0.20856677)
+mesh = SubResource("BoxMesh_u1gwr")
 
-[node name="CoDriverRinslet" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" instance=ExtResource("rinslet_passenger")]
+[node name="CoDriverRinslet" parent="low poly lance evo/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1820954336 instance=ExtResource("rinslet_passenger")]
 
 [node name="WindshieldWipers" parent="low poly lance evo" unique_id=453340048 instance=ExtResource("13_4mbpt")]
 transform = Transform3D(1, 0, 0, 0, 0.5669699, 0.82373846, 0, -0.82373846, 0.5669699, -0.2802538, 2.2930186, 2.2025576)

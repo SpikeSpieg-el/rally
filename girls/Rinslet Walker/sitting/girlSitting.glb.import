@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://deivmdjcufny4"
-path="res://.godot/imported/rinslet_rigged.glb-2f15b0e33e41b2aa66ddc9d927a1cb87.scn"
+uid="uid://dnsfgdj5phrrt"
+path="res://.godot/imported/girlSitting.glb-dd5631a49f82c2890c583de14c1c3498.scn"
 
 [deps]
 
-source_file="res://girls/Rinslet Walker/rinslet_rigged.glb"
-dest_files=["res://.godot/imported/rinslet_rigged.glb-2f15b0e33e41b2aa66ddc9d927a1cb87.scn"]
+source_file="res://girls/Rinslet Walker/sitting/girlSitting.glb"
+dest_files=["res://.godot/imported/girlSitting.glb-dd5631a49f82c2890c583de14c1c3498.scn"]
 
 [params]
 

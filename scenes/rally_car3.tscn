@@ -16,10 +16,10 @@
 [ext_resource type="Script" uid="uid://c6m3k7n8v2p4w" path="res://scripts/ui/rally_cockpit.gd" id="14_57nfa"]
 [ext_resource type="Material" uid="uid://46g0xele4pv" path="res://material_cok.tres" id="15_r4n6e"]
 [ext_resource type="Script" uid="uid://c0l7seebprb8u" path="res://scenes/charm_pivot.gd" id="16_6by8r"]
-[ext_resource type="PackedScene" path="res://scenes/charms/charm_library.tscn" id="charm_lib"]
 [ext_resource type="Script" uid="uid://dsqmoyes6p3wi" path="res://scripts/ui/rally_cockpit_radio.gd" id="18_vkq1l"]
 [ext_resource type="PackedScene" uid="uid://bmcd7ia5sn87s" path="res://scenes/effects/windshield_wipers.tscn" id="19_nwyu6"]
-[ext_resource type="PackedScene" path="res://scenes/characters/rinslet_passenger.tscn" id="rinslet_passenger"]
+[ext_resource type="PackedScene" uid="uid://cviv7hgt0e3bm" path="res://scenes/charms/charm_library.tscn" id="charm_lib"]
+[ext_resource type="PackedScene" uid="uid://x8raw477sipa" path="res://scenes/characters/rinslet_passenger.tscn" id="rinslet_passenger"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_37cw1"]
 friction = 0.15
@@ -797,6 +797,34 @@ roughness = 0.6
 material = SubResource("Mat_HarnessRed")
 size = Vector3(0.065, 0.68, 0.018)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yypa1"]
+albedo_color = Color(0.09, 0.09, 0.1, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="BoxMesh_hxpgp"]
+material = SubResource("StandardMaterial3D_yypa1")
+size = Vector3(0.467417, 0.09, 0.52)
+
+[sub_resource type="BoxMesh" id="BoxMesh_xnpka"]
+material = SubResource("StandardMaterial3D_yypa1")
+size = Vector3(0.07, 0.24, 0.52)
+
+[sub_resource type="BoxMesh" id="BoxMesh_qgd5n"]
+material = SubResource("StandardMaterial3D_yypa1")
+size = Vector3(0.46, 0.86, 0.09)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gyf3y"]
+material = SubResource("StandardMaterial3D_yypa1")
+size = Vector3(0.06, 0.22, 0.24)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jykb3"]
+albedo_color = Color(0.82, 0.1, 0.12, 1)
+roughness = 0.6
+
+[sub_resource type="BoxMesh" id="BoxMesh_v6cvo"]
+material = SubResource("StandardMaterial3D_jykb3")
+size = Vector3(0.065, 0.68, 0.018)
+
 [sub_resource type="StandardMaterial3D" id="Mat_SubaruTaillight"]
 resource_name = "Subaru Tail Lamp Lens"
 transparency = 1
@@ -1071,7 +1099,7 @@ charm_library = ExtResource("charm_lib")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.037310183, -0.01331687, 0.014403522)
 mesh = SubResource("CylinderMesh_mgh2m")
 
-[node name="CharmLibrary" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" instance=ExtResource("charm_lib")]
+[node name="CharmLibrary" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/InteriorShell/RearviewMirror/CharmPivot/robe" unique_id=788651521 instance=ExtResource("charm_lib")]
 
 [node name="RoofPanel2" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/InteriorShell" unique_id=258254381]
 transform = Transform3D(1, 0, 0, 0, 0.0073566064, 0.99997294, 0, -0.99997294, 0.0073566064, 0, 0.02076596, -0.86927736)
@@ -1380,43 +1408,44 @@ mesh = SubResource("BoxMesh_4buis")
 transform = Transform3D(1, 0, 0, 0, 0.9791116, 0.20332414, 0, -0.20332414, 0.9791116, -0.099999994, 0.48552996, -0.24749303)
 mesh = SubResource("BoxMesh_4buis")
 
-[node name="CoDriverBucketSeat" type="Node3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats" unique_id=1436661983]
+[node name="CoDriverBucketSeat" type="Node3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats" unique_id=1563890767]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.384, -0.58, -0.04)
 
-[node name="SeatBase" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1629899137]
-mesh = SubResource("BoxMesh_k4ojr")
+[node name="SeatBase" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1078611027]
+transform = Transform3D(1, 0, 0, 0, 1.0000013, 0, 0, 0, 1, -0.006291479, 0.39704323, 0)
+mesh = SubResource("BoxMesh_hxpgp")
 
-[node name="BolsterL" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=533666956]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 0.08, 0)
+[node name="BolsterL" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=346113340]
+transform = Transform3D(1, 0, 0, 0, 1.0000004, 0, 0, 0, 1, 0.2624253, 0.42930853, 0)
 material_override = ExtResource("15_r4n6e")
-mesh = SubResource("BoxMesh_26toa")
+mesh = SubResource("BoxMesh_xnpka")
 
-[node name="BolsterR" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=70492886]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.22, 0.08, 0)
+[node name="BolsterR" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1499273348]
+transform = Transform3D(1, 0, 0, 0, 1.0000002, 0, 0, 0, 1, -0.25639248, 0.3428225, 0)
 material_override = ExtResource("15_r4n6e")
-mesh = SubResource("BoxMesh_26toa")
+mesh = SubResource("BoxMesh_xnpka")
 
-[node name="SeatBack" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1404950750]
-transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0, 0.44, -0.26)
-mesh = SubResource("BoxMesh_7uuxk")
+[node name="SeatBack" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=182650168]
+transform = Transform3D(1, 0, 0, 0, 0.998311, 0.058100183, 0, -0.058100246, 0.9983108, 0, 0.69250125, -0.26286656)
+mesh = SubResource("BoxMesh_qgd5n")
 
-[node name="HeadEarL" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1353097330]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.21, 0.74, -0.22)
-mesh = SubResource("BoxMesh_lbfjx")
+[node name="HeadEarL" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1636143165]
+transform = Transform3D(1, 0, 0, 0, 1.0000001, 0, 0, 0, 1, 0.21000001, 1.0028226, -0.22)
+mesh = SubResource("BoxMesh_gyf3y")
 
-[node name="HeadEarR" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1863972678]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.21, 0.74, -0.22)
-mesh = SubResource("BoxMesh_lbfjx")
+[node name="HeadEarR" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=797289887]
+transform = Transform3D(1, 0, 0, 0, 1.0000001, 0, 0, 0, 1, -0.20999998, 1.0028226, -0.22)
+mesh = SubResource("BoxMesh_gyf3y")
 
-[node name="HarnessL" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1624294010]
-transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0.1, 0.42, -0.21)
-mesh = SubResource("BoxMesh_4buis")
+[node name="HarnessL" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=38097794]
+transform = Transform3D(1, 0, 0, 0, 0.998311, 0.058100183, 0, -0.058100246, 0.9983108, 0.10000005, 0.6879832, -0.20856677)
+mesh = SubResource("BoxMesh_v6cvo")
 
-[node name="HarnessR" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=449074232]
-transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, -0.1, 0.42, -0.21)
-mesh = SubResource("BoxMesh_4buis")
+[node name="HarnessR" type="MeshInstance3D" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=496871584]
+transform = Transform3D(1, 0, 0, 0, 0.998311, 0.058100183, 0, -0.058100246, 0.9983108, -0.099999994, 0.6879832, -0.20856677)
+mesh = SubResource("BoxMesh_v6cvo")
 
-[node name="CoDriverRinslet" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" instance=ExtResource("rinslet_passenger")]
+[node name="CoDriverRinslet" parent="Subaru Impreza Coupe WRX Type R STi2/RallyCockpit/Seats/CoDriverBucketSeat" unique_id=1820954336 instance=ExtResource("rinslet_passenger")]
 
 [node name="WindshieldWipers" parent="Subaru Impreza Coupe WRX Type R STi2" unique_id=453340048 instance=ExtResource("19_nwyu6")]
 transform = Transform3D(0.77220076, 0, 0, 0, 0.43128, 0.50256824, 0, -0.5382114, 0.46186724, -0.22582789, 0.8101778, 0.78513575)
