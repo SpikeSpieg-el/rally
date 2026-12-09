@@ -4387,10 +4387,7 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 					pass_density = cfg.extra_grass_density
 				if GameSettings.is_low_power_runtime():
 					pass_density *= WEB_COVER_DENSITY_SCALE
-				# Низкое scenery_density должно прореживать деревья и декор, но не
-				# сводить видимый травяной слой к нескольким пучкам на всю трассу.
-				var pass_track_density: float = density if cover_pass == 0 else maxf(0.6, density)
-				var scaled_attempts: float = float(cfg.ground_cover_attempts_per_step) * pass_density * pass_track_density * biome_density * (0.2 + 0.8 * cluster)
+				var scaled_attempts: float = float(cfg.ground_cover_attempts_per_step) * pass_density * density * biome_density * (0.2 + 0.8 * cluster)
 				var cover_attempts: int = clampi(ceili(scaled_attempts), 0, cfg.max_attempts_per_step) if not pass_pool.is_empty() else 0
 				var cover_chance: float = clampf(cfg.ground_cover_success_chance * scaled_attempts / float(maxi(1, cover_attempts)), 0.0, 1.0)
 				for _cover_attempt in range(cover_attempts):
@@ -4449,8 +4446,7 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 		if full:
 			break
 		step_count += 1
-		var cover_density_estimate: float = cfg.ground_cover_density * density + (cfg.grass_density + cfg.extra_grass_density) * maxf(0.6, density)
-		attempts_since_yield += attempt_count * 2 + cfg.ground_cover_attempts_per_step * ceili(cover_density_estimate) * 2
+		attempts_since_yield += attempt_count * 2 + cfg.ground_cover_attempts_per_step * ceili((cfg.ground_cover_density + cfg.grass_density + cfg.extra_grass_density) * density) * 2
 		if light and not streamed and attempts_since_yield >= cfg.progress_attempts_per_frame:
 			attempts_since_yield = 0
 			_report_progress(lerpf(0.90, 0.97, minf(1.0, float(step_count) / total_steps)), "Лес, камни и знаки…")

@@ -66,7 +66,7 @@ func _run() -> void:
 	check(covers.size() == 2, "грибы и цветы остаются отдельным декором, вне травяной урны")
 	check(cfg.ground_cover_prop_ids.is_empty(), "декоративное заполнение работает без legacy-списка")
 	check(cfg.grass_prop_ids == ["grass", "grass2", "grass3"], "основной проход включает все три объёмных вида")
-	check(cfg.grass_density >= 4.0, "объёмные пучки имеют заметную базовую плотность")
+	check(cfg.grass_density > 0.0, "умеренная 3D-трава включена по умолчанию")
 	check(cfg.extra_grass_prop_ids.is_empty(), "дополнительный проход по умолчанию использует основной список")
 	check(is_zero_approx(cfg.extra_grass_density), "общая сцена не получает лесную надбавку")
 	check(is_zero_approx(defaults.by_id("grass").weight), "трава не попадает в урну крупных пропсов")

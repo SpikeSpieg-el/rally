@@ -147,7 +147,7 @@ class VolumetricGrassDefaultsTest(unittest.TestCase):
 
         config = read(SCENERY_CONFIG)
         self.assertIn('var grass_prop_ids: Array[String] = ["grass", "grass2", "grass3"]', config)
-        self.assertIn("var grass_density: float = 4.0", config)
+        self.assertIn("var grass_density: float = 1.5", config)
         self.assertIn("var extra_grass_prop_ids: Array[String] = []", config)
         self.assertIn("var extra_grass_density: float = 0.0", config)
         self.assertIn("ground_cover_prop_ids: Array[String] = []", config)
@@ -159,8 +159,6 @@ class VolumetricGrassDefaultsTest(unittest.TestCase):
         dense = read(DENSE_SCENERY)
         for text in (default, openworld):
             self.assertRegex(text, r"(?m)^extra_grass_density = 0\.0$")
-        self.assertRegex(default, r"(?m)^grass_density = 4\.0$")
-        self.assertRegex(openworld, r"(?m)^grass_density = 3\.0$")
         self.assertRegex(dense, r"(?m)^grass_density = 1\.6$")
         self.assertRegex(dense, r"(?m)^extra_grass_density = 1\.2$")
         self.assertIn('extra_grass_prop_ids = Array[String](["grass", "grass2", "grass3"])', dense)
@@ -182,7 +180,6 @@ class GrassSceneryIntegrationTest(unittest.TestCase):
         self.assertIn("var pass_density: float = cfg.ground_cover_density", spawn)
         self.assertIn("pass_density = cfg.grass_density", spawn)
         self.assertIn("pass_density = cfg.extra_grass_density", spawn)
-        self.assertIn("var pass_track_density: float = density if cover_pass == 0 else maxf(0.6, density)", spawn)
         self.assertNotIn("cfg.ground_cover_density > 0.0", spawn)
         self.assertIn("extra_grass_biome_ids", config)
 

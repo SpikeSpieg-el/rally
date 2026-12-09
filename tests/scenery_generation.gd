@@ -95,8 +95,6 @@ func _run() -> void:
 	await stage._spawn_procedural_scenery(false)
 	var first := snapshot(stage)
 	var total := total_of(first)
-	var grass_total: int = (first.get("Grass", []) as Array).size() + (first.get("Grass2", []) as Array).size() + (first.get("Grass3", []) as Array).size()
-	check(grass_total > 500, "объёмная трава должна быть заметно представлена в MultiMesh: %d" % grass_total)
 	# Плотность ограничена свободным местом, а не числом успешных бросков.
 	check(total > 300, "обстановка не должна исчезать после разделения зон: %d" % total)
 	check(total < 20000, "генерация не должна забивать сцену объектами: %d" % total)

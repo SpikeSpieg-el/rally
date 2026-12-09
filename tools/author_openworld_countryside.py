@@ -861,7 +861,7 @@ def emit_scenery_config():
         'biome_spots = ' + spots + '\n'
         'biome_spot_zones = ' + zones + '\n'
         'ground_cover_density = 2.4\n'
-        'grass_density = 3.0\n'
+        'grass_density = 1.0\n'
         'extra_grass_density = 0.0\n'
         'extra_grass_prop_ids = Array[String]([])\n'
         'extra_grass_biome_ids = Array[String](["forest"])\n'
