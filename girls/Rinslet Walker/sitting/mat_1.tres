@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://brihl3blkpvtj"]
+
+[ext_resource type="Texture2D" uid="uid://c20u53evkmrw6" path="res://girls/Rinslet Walker/fullRigGirl.fbm/mat_1_Diffuse.png" id="1_i8dkg"]
+
+[resource]
+resource_name = "mat_1"
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_i8dkg")
+emission_enabled = true
+emission_energy_multiplier = 0.0
