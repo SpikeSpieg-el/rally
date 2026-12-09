@@ -478,10 +478,15 @@ def check_fx_profiles():
 ## uniform без значения по умолчанию остаётся мусором — оба случая видны
 ## только в игре. Поэтому сверяем имена в обе стороны.
 SHADER_CODE_PAIRS = [
-    ("shaders/ground_cover.gdshaderinc", "scripts/track/grass_field.gd"),
+    ("shaders/grass_field.gdshader", "scripts/track/grass_field.gd"),
 ]
-## Размеры uniform-массивов сверяются только для эффектов, которые их используют.
-SHADER_ARRAY_PAIRS = []
+## Размер uniform-массива в шейдере и константа в коде обязаны совпадать:
+## рассинхрон — либо чтение за границей массива, либо «лишние» точки, которые
+## шейдер не увидит. Размер в шейдере пишется литералом (макрос в размере
+## массива компилятор не обязан понимать), поэтому сверяем его здесь.
+SHADER_ARRAY_PAIRS = [
+    ("shaders/grass_field.gdshader", "scripts/track/grass_field.gd", "car_trail", "TRAIL_MAX"),
+]
 
 
 def check_shader_code_pairs():
@@ -530,7 +535,8 @@ def check_shader_code_pairs():
 
 
 ## Скрипты, которые читают настройки сцены по имени поля: (скрипт, настройки).
-## Опечатка в cfg.* не является синтаксической ошибкой GDScript — её ловим здесь.
+## `cfg.grass_field_density` с опечаткой — это не ошибка GDScript (у Resource
+## есть динамические свойства), а молчаливое «ничего не произошло».
 SETTINGS_CONSUMERS = [
     ("scripts/track/grass_field.gd", "scripts/data/rally_stage_settings.gd"),
 ]
