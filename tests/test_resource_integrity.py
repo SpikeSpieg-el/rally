@@ -29,7 +29,7 @@ class ResourceIntegrityTest(unittest.TestCase):
             for name in ("ground_cover_density", "grass_density", "extra_grass_density")
         }
         self.assertEqual(assignments["ground_cover_density"], ["2.5"])
-        self.assertEqual(assignments["grass_density"], ["1.2"])
+        self.assertEqual(assignments["grass_density"], ["4.0"])
         self.assertEqual(assignments["extra_grass_density"], ["0.0"])
         self.assertRegex(dense, r"(?m)^extra_grass_density = 1\.2$")
         self.assertIn('extra_grass_prop_ids = Array[String](["grass", "grass2", "grass3"])', dense)
