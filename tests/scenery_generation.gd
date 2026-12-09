@@ -68,10 +68,8 @@ func _run() -> void:
 	stage.track.scenery_density = 1.0
 	stage.track.terrain_seed = 4711
 	check(stage.s_scenery().density_multiplier <= 6.0, "крупные объекты не должны заполнять каждый свободный метр")
-	check(stage.s_scenery().ground_cover_density <= 2.5, "декоративное заполнение не должно заглушать окружение")
-	check(stage.s_scenery().grass_density > 0.0, "основной объёмный травяной проход включён")
-	check(is_zero_approx(stage.s_scenery().extra_grass_density), "дополнительная трава не включается на всех трассах")
-	check(stage.s_scenery().grass_prop_ids.size() == 3, "основная трава использует три варианта пучков")
+	check(stage.s_scenery().ground_cover_density <= 2.5, "трава не должна заглушать остальное окружение")
+	check(stage.s_scenery().extra_grass_density > 0.0, "дополнительная трава включена по умолчанию")
 	stage.scenery = stage.s_scenery().duplicate(true)
 	stage.scenery.extra_grass_density = 0.0
 	check(stage.s_scenery().roadside_prop_chance < 0.5, "заборы и гоночный реквизит должны быть редкими")
@@ -97,7 +95,7 @@ func _run() -> void:
 	var total := total_of(first)
 	# Плотность ограничена свободным местом, а не числом успешных бросков.
 	check(total > 300, "обстановка не должна исчезать после разделения зон: %d" % total)
-	check(total < 20000, "генерация не должна забивать сцену объектами: %d" % total)
+	check(total < 10000, "генерация не должна забивать сцену объектами: %d" % total)
 	check(group_names(stage).size() >= 8, "видов обстановки должно быть много")
 	var cells := 0
 	for key in first:
@@ -109,11 +107,10 @@ func _run() -> void:
 	check(first == second, "одинаковый сид должен давать одинаковые позиции")
 	stage.generated.get_node("Scenery").free()
 	stage.scenery.extra_grass_density = 2.5
-	stage.scenery.extra_grass_biome_ids.clear()
 	await stage._spawn_procedural_scenery(false)
 	var grassy := snapshot(stage)
-	var base_grass: int = (first.get("Grass", []) as Array).size() + (first.get("Grass2", []) as Array).size() + (first.get("Grass3", []) as Array).size()
-	var extra_grass: int = (grassy.get("Grass", []) as Array).size() + (grassy.get("Grass2", []) as Array).size() + (grassy.get("Grass3", []) as Array).size()
+	var base_grass: int = (first.get("Grass2", []) as Array).size() + (first.get("Grass3", []) as Array).size()
+	var extra_grass: int = (grassy.get("Grass2", []) as Array).size() + (grassy.get("Grass3", []) as Array).size()
 	check(extra_grass > base_grass, "дополнительный слой должен увеличивать количество травы")
 	for prop in stage.s_props().active_props():
 		check(first.get(prop.group_name(), []) == grassy.get(prop.group_name(), []), "дополнительная трава не меняет расстановку крупных пропсов: " + prop.id)
@@ -121,7 +118,7 @@ func _run() -> void:
 	stage.track.scenery_density = 2.0
 	await stage._spawn_procedural_scenery(false)
 	var dense_total := total_of(snapshot(stage))
-	check(dense_total > 300 and dense_total < 25000, "высокая плотность также ограничена свободным местом")
+	check(dense_total > 300 and dense_total < 15000, "высокая плотность также ограничена свободным местом")
 	stage.generated.get_node("Scenery").free()
 	stage.track.scenery_density = 0.0
 	await stage._spawn_procedural_scenery(false)

@@ -358,8 +358,8 @@ var _world_bounds_cooldown: float = 0.0
 var _world_bounds_warn: float = 0.0
 ## Сколько секунд машина упирается в вал — после этого её вернут на трассу.
 var _world_bounds_push_time: float = 0.0
-# Текстурная основа травы (см. _build_grass_field) дополняется низкополигональными
-# MultiMesh-пучками из библиотеки; лесополоса по краю закрывает дальние склоны.
+# Низкий покров в материале холмов (см. _build_grass_field) и лесополоса по
+# краю карты (см. _build_world_edge_forest) закрывают дальние склоны.
 var _grass_field: GrassField = null
 var _edge_forest: Node3D = null
 
@@ -2840,12 +2840,12 @@ func _build_world_barrier(rect: Rect2) -> void:
 	generated.add_child(node)
 
 
-## Настроить базовую фактуру травы в материале рельефа.
+## Сплошной низкий травяной покров — часть материала рельефа.
 ##
-## Вместо прежних перекрёстных alpha-карточек на земле остаётся дешёвый
-## текстурный слой; заметную высоту дают отдельные низкополигональные пучки,
-## которые генератор обстановки объединяет по виду и ячейке в MultiMesh.
-## Фактура мягко отступает от дороги и скал в `forest_ground.gdshader`.
+## Старые карточки создавали сотни тысяч экземпляров, дорогой альфа-овердроу
+## и отдельный поток сборки чанков. Теперь на землю один раз накладывается
+## тайловая фактура: геометрия рельефа уже есть, а слой мягко отступает от
+## дороги и скал в `forest_ground.gdshader`.
 func _build_grass_field() -> void:
 	if _grass_field != null:
 		_grass_field.clear()
@@ -2861,9 +2861,9 @@ func _build_grass_field() -> void:
 		return
 	_grass_field = field
 	if cfg.grass_field_enabled and field.coverage > 0.0:
-		print("GrassField: текстурная основа активна; 3D-пучки идут отдельными MultiMesh, сила %.2f" % field.coverage)
+		print("GrassField: покрытие в материале земли, 0 травяных мешей, сила %.2f" % field.coverage)
 	else:
-		print("GrassField: текстурная основа отключена; 3D-пучки настраиваются отдельно")
+		print("GrassField: отключено, 0 травяных мешей")
 
 
 ## Плотная лесополоса по краю карты: несколько рядов деревьев вдоль вала.
@@ -4064,8 +4064,6 @@ const WEB_COVER_DENSITY_SCALE := 0.5
 ## план. Меньше range = меньше инстансов в кадре, без изменения раскладки леса.
 const WEB_SCENERY_RANGE_SCALE := 0.72
 const WEB_SCENERY_RANGE_SMALL_SCALE := 0.75
-## Невысокая трава не нужна за текстурным горизонтом: MultiMesh отсекается раньше мелкого декора.
-const GRASS_VISIBILITY_SCALE := 0.65
 
 
 ## Дальность прорисовки для текущего рантайма: на ПК — как в ресурсе,
@@ -4109,32 +4107,10 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 			kinds.append(companion)
 		if companion_indices.find(companion_index) < 0:
 			companion_indices.append(companion_index)
-	var grass_props: Array[RallyProp] = []
-	for grass_id in cfg.grass_prop_ids:
-		var main_grass: RallyProp = library.by_id(grass_id)
-		if main_grass != null and main_grass.scene != null and not grass_props.has(main_grass):
-			grass_props.append(main_grass)
-	var extra_ids: Array[String] = cfg.extra_grass_prop_ids.duplicate()
-	if extra_ids.is_empty():
-		extra_ids = cfg.grass_prop_ids.duplicate()
-	var extra_grass_props: Array[RallyProp] = []
-	for grass_id in extra_ids:
-		var extra_grass: RallyProp = library.by_id(grass_id)
-		if extra_grass != null and extra_grass.scene != null and not extra_grass_props.has(extra_grass):
-			extra_grass_props.append(extra_grass)
-	# IDs, явно выделенные под траву, не дублируются в декор-проходе даже если
-	# пользователь оставил на старом ресурсе ground_cover=true или legacy ID.
-	var grass_ids: Array[String] = cfg.grass_prop_ids.duplicate()
-	for grass_id in extra_ids:
-		if not grass_ids.has(grass_id):
-			grass_ids.append(grass_id)
-	var covers: Array[RallyProp] = []
-	for cover in library.ground_cover_props(cfg.ground_cover_prop_ids):
-		if not grass_ids.has(cover.id):
-			covers.append(cover)
-	for prop in covers + grass_props + extra_grass_props:
-		if not kinds.has(prop):
-			kinds.append(prop)
+	var covers: Array[RallyProp] = library.ground_cover_props(cfg.ground_cover_prop_ids)
+	for cover in covers:
+		if not kinds.has(cover):
+			kinds.append(cover)
 	var container := Node3D.new()
 	container.name = "Scenery"
 	var destination: Node3D = generated if chunk_parent == null else chunk_parent
@@ -4153,7 +4129,6 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 	var cover_placement := SceneryPlacement.new()
 	var cover_pools: Array = []
 	var grass_pools: Array = []
-	var extra_grass_pools: Array = []
 	var zone_pools: Array = []
 	# Зоны: базовые четыре + все зоны биомов и пространственных пятен
 	# (пашня, деревня, городок — у конфига открытого мира их семь).
@@ -4180,17 +4155,10 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 				cover_pool.append(candidate)
 		cover_pools.append(cover_pool)
 		var grass_pool: Array[RallyProp] = []
-		for candidate in grass_props:
-			if biome == null or candidate.supports_biome(biome.id):
+		for candidate in cover_pool:
+			if cfg.extra_grass_prop_ids.has(candidate.id):
 				grass_pool.append(candidate)
 		grass_pools.append(grass_pool)
-		var extra_grass_pool: Array[RallyProp] = []
-		var extra_biome_allowed: bool = biome == null or cfg.extra_grass_biome_ids.is_empty() or cfg.extra_grass_biome_ids.has(biome.id)
-		if extra_biome_allowed:
-			for candidate in extra_grass_props:
-				if biome == null or candidate.supports_biome(biome.id):
-					extra_grass_pool.append(candidate)
-		extra_grass_pools.append(extra_grass_pool)
 	var buffer := SceneryBuffer.new()
 	buffer.limit = cfg.max_instances
 	# Коллизии крупных пропсов: по COLLIDER_STRIDE чисел на экземпляр (вид,
@@ -4363,8 +4331,8 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 						_scenery_cell(ux, uz, cell_size),
 						SCENERY_CELL_SPAN
 					)
-			# Декоративное заполнение и объёмная трава идут отдельными проходами:
-			# плотность пучков не вытесняет грибы/цветы и настраивается независимо.
+			# Второй независимый проход добавляет только траву, не меняя урну
+			# крупных пропсов, цветов и грибов.
 			var cover_zone: int = zone
 			if cfg.spatial_biomes:
 				# Трава следует биому точки у кромки коридора; пятна широкие,
@@ -4373,22 +4341,16 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 				cover_zone = cfg.biome_zone_at(cover_probe.x, cover_probe.z, zone)
 			var biome: RallySceneryBiome = cfg.biome_for_zone(cover_zone)
 			var biome_density: float = biome.cover_density if biome != null else 1.0
-			for cover_pass in range(3):
+			for cover_pass in range(2):
 				var cover_rng := RandomNumberGenerator.new()
-				var seed_salt: int = 91753 if cover_pass == 0 else (271091 if cover_pass == 1 else 489127)
+				var seed_salt: int = 91753 if cover_pass == 0 else 489127
 				cover_rng.seed = hash(Vector3i(roundi(distance * 100.0), int(side_sign), track.terrain_seed ^ seed_salt))
-				var pass_pool: Array[RallyProp] = cover_pools[cover_zone]
-				var pass_density: float = cfg.ground_cover_density
-				if cover_pass == 1:
-					pass_pool = grass_pools[cover_zone]
-					pass_density = cfg.grass_density
-				elif cover_pass == 2:
-					pass_pool = extra_grass_pools[cover_zone]
-					pass_density = cfg.extra_grass_density
-				if GameSettings.is_low_power_runtime():
-					pass_density *= WEB_COVER_DENSITY_SCALE
-				var scaled_attempts: float = float(cfg.ground_cover_attempts_per_step) * pass_density * density * biome_density * (0.2 + 0.8 * cluster)
-				var cover_attempts: int = clampi(ceili(scaled_attempts), 0, cfg.max_attempts_per_step) if not pass_pool.is_empty() else 0
+				var cover_pool: Array[RallyProp] = cover_pools[cover_zone] if cover_pass == 0 else grass_pools[cover_zone]
+				var cover_density: float = cfg.ground_cover_density if cover_pass == 0 else (cfg.extra_grass_density if cfg.ground_cover_density > 0.0 else 0.0)
+				if cover_pass == 0 and GameSettings.is_low_power_runtime():
+					cover_density *= WEB_COVER_DENSITY_SCALE
+				var scaled_attempts: float = float(cfg.ground_cover_attempts_per_step) * cover_density * density * biome_density * (0.2 + 0.8 * cluster)
+				var cover_attempts: int = clampi(ceili(scaled_attempts), 0, cfg.max_attempts_per_step) if not cover_pool.is_empty() else 0
 				var cover_chance: float = clampf(cfg.ground_cover_success_chance * scaled_attempts / float(maxi(1, cover_attempts)), 0.0, 1.0)
 				for _cover_attempt in range(cover_attempts):
 					if full:
@@ -4400,7 +4362,7 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 						slice_deadline = Time.get_ticks_usec() + STREAM_SLICE_USEC
 					if cover_rng.randf() > cover_chance:
 						continue
-					var cover: RallyProp = library.pick_cover(pass_pool, cover_rng.randf())
+					var cover: RallyProp = library.pick_cover(cover_pool, cover_rng.randf())
 					if cover == null:
 						continue
 					var near: float = minimum_offset if cover.min_offset < 0.0 else cover.min_offset
@@ -4446,7 +4408,7 @@ func _spawn_procedural_scenery(light: bool = false, distance_start: float = 0.0,
 		if full:
 			break
 		step_count += 1
-		attempts_since_yield += attempt_count * 2 + cfg.ground_cover_attempts_per_step * ceili((cfg.ground_cover_density + cfg.grass_density + cfg.extra_grass_density) * density) * 2
+		attempts_since_yield += attempt_count * 2 + cfg.ground_cover_attempts_per_step * ceili((cfg.ground_cover_density + cfg.extra_grass_density) * density) * 2
 		if light and not streamed and attempts_since_yield >= cfg.progress_attempts_per_frame:
 			attempts_since_yield = 0
 			_report_progress(lerpf(0.90, 0.97, minf(1.0, float(step_count) / total_steps)), "Лес, камни и знаки…")
@@ -4510,11 +4472,6 @@ func _build_scenery_multimeshes(
 	meshes.resize(kinds.size())
 	var roots: Array = []
 	roots.resize(kinds.size())
-	var scenery_cfg := s_scenery()
-	var grass_prop_ids: Array[String] = scenery_cfg.grass_prop_ids.duplicate()
-	for grass_id in scenery_cfg.extra_grass_prop_ids:
-		if not grass_prop_ids.has(grass_id):
-			grass_prop_ids.append(grass_id)
 	for key in groups:
 		if streamed and Time.get_ticks_usec() >= slice_deadline:
 			await stream_clock.tick
@@ -4571,14 +4528,11 @@ func _build_scenery_multimeshes(
 		instance.name = "Cell_%d_%d" % [cell_x, cell_z]
 		instance.position = chunk_origin
 		instance.multimesh = multimesh
-		var kind_prop: RallyProp = kinds[prop_index] as RallyProp
-		var is_grass: bool = grass_prop_ids.has(kind_prop.id)
 		instance.lod_bias = cfg.scenery_lod_bias
-		# Мелочи исчезают раньше крупных, трава — раньше декора: вдали её
-		# фактурный слой уже даёт силуэт, а геометрию не нужно держать в кадре.
-		var small: bool = kind_prop.small or kind_prop.ground_cover or is_grass
+		# Мелочи исчезают раньше крупных, с запасом на радиус ячейки.
+		var small: bool = (kinds[prop_index] as RallyProp).small or (kinds[prop_index] as RallyProp).ground_cover
 		var ranges: Vector2 = _scenery_range(cfg.scenery_range_large, cfg.scenery_range_small)
-		instance.visibility_range_end = ranges.y * GRASS_VISIBILITY_SCALE if is_grass else (ranges.y if small else ranges.x)
+		instance.visibility_range_end = ranges.y if small else ranges.x
 		instance.visibility_range_end_margin = cfg.scenery_range_margin
 		instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		# Дальний лес тень не пишет: за туманом его всё равно не разобрать,
