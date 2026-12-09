@@ -1,13 +1,16 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://textures/environment/grass_blade.png" id="tex_grass_blade"]
+[ext_resource type="Shader" path="res://shaders/grass_clump.gdshader" id="shader_grass"]
 
-[sub_resource type="StandardMaterial3D" id="Mat_grass"]
-albedo_color = Color(0.94, 1, 0.9, 1)
-albedo_texture = ExtResource("tex_grass_blade")
-roughness = 1
-metallic_specular = 0.28
-specular_mode = 2
+[sub_resource type="ShaderMaterial" id="Mat_grass"]
+shader = ExtResource("shader_grass")
+shader_parameter/albedo_texture = ExtResource("tex_grass_blade")
+shader_parameter/alpha_cutoff = 0.35
+shader_parameter/base_color = Vector3(0.12, 0.18, 0.08)
+shader_parameter/tip_color = Vector3(0.27, 0.34, 0.14)
+shader_parameter/dry_color = Vector3(0.30, 0.28, 0.13)
+shader_parameter/color_variation = 0.28
 
 [sub_resource type="CylinderMesh" id="Mesh_blade_a"]
 material = SubResource("Mat_grass")
