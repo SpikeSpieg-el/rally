@@ -13,4 +13,6 @@ biomes = Array[ExtResource("biome_type")]([ExtResource("forest"), ExtResource("r
 biome_spots = PackedVector3Array()
 biome_spot_zones = PackedInt32Array()
 ground_cover_density = 2.5
+grass_density = 1.2
 extra_grass_density = 0.0
+extra_grass_prop_ids = Array[String]([])
