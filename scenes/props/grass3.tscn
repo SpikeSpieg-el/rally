@@ -1,36 +1,29 @@
-[gd_scene load_steps=4 format=3 uid="uid://bbuus4mtwbmd6"]
+[gd_scene format=3 uid="uid://bbuus4mtwbmd6"]
 
 [ext_resource type="Texture2D" uid="uid://brbwg83sw2bi4" path="res://textures/environment/grass_3.png" id="1_lqsl1"]
-[ext_resource type="Shader" path="res://shaders/grass_clump.gdshader" id="1_shader"]
 
 [sub_resource type="QuadMesh" id="QuadMesh_p5ky0"]
 size = Vector2(0.695, 1)
 center_offset = Vector3(0, 0.5, 0)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_grass"]
-shader = ExtResource("1_shader")
-shader_parameter/albedo_texture = ExtResource("1_lqsl1")
-shader_parameter/alpha_cutoff = 0.38
-shader_parameter/base_color = Vector3(0.16, 0.19, 0.10)
-shader_parameter/tip_color = Vector3(0.33, 0.35, 0.17)
-shader_parameter/dry_color = Vector3(0.34, 0.30, 0.15)
-shader_parameter/color_variation = 0.38
-shader_parameter/wind_direction = Vector2(1, 0.35)
-shader_parameter/wind_speed = 1.5
-shader_parameter/wind_strength = 0.30
-shader_parameter/gust_amount = 0.55
-shader_parameter/sway_scale = 0.90
-shader_parameter/translucency = 0.38
-shader_parameter/sun_color = Vector3(1, 0.92, 0.62)
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wiqw4"]
+transparency = 2
+alpha_scissor_threshold = 0.35
+roughness = 1.0
+specular_mode = 2
+cull_mode = 2
+albedo_texture = ExtResource("1_lqsl1")
+texture_repeat = false
 
 [node name="Grass3" type="Node3D" unique_id=1481789048]
 transform = Transform3D(2.035, 0, 0, 0, 2.035, 0, 0, 0, 2.035, 0, 0, 0)
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=979740330]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 mesh = SubResource("QuadMesh_p5ky0")
-surface_material_override/0 = SubResource("ShaderMaterial_grass")
+surface_material_override/0 = SubResource("StandardMaterial3D_wiqw4")
 
 [node name="MeshInstance3D2" type="MeshInstance3D" parent="." unique_id=2118609029]
 transform = Transform3D(-0.070180915, 0, 0.9975344, 0, 1, 0, -0.9975344, 0, -0.070180915, 0, 0, -0.07387915)
 mesh = SubResource("QuadMesh_p5ky0")
-surface_material_override/0 = SubResource("ShaderMaterial_grass")
+surface_material_override/0 = SubResource("StandardMaterial3D_wiqw4")
