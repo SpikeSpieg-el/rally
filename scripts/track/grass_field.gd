@@ -32,7 +32,9 @@ const FALLBACK_TEXTURE := "res://textures/environment/grass_1.png"
 ## совпадать с TRAIL_MAX в grass_field.gdshader — это сверяет тест.
 const TRAIL_MAX := 5
 ## Кустик — столько скрещённых карточек: одна карточка «плоская» сбоку.
-const BLADE_QUADS := 3
+## Было 3 — 6 треугольников на кустик, стало 2 — 4 триса, ~33% экономии
+## на fill-rate и вертексе при той же кроне (угол 90° достаточно).
+const BLADE_QUADS := 2
 ## Отсечка «машина стоит»: на месте колея не тянется, только приминается.
 const TRAIL_MIN_KMH := 3.0
 ## Класть кустик чуть ниже земли: подошва не висит над склоном.
@@ -430,6 +432,13 @@ func _configure_material(cfg: RallyStageSettings) -> void:
 	if texture == null:
 		texture = load(FALLBACK_TEXTURE) as Texture2D
 	_material.set_shader_parameter("albedo_texture", texture)
+	# Второй вид полянок — grass3: ~38% кустиков из него (см. шейдер species-хеш).
+	var texture_alt: Texture2D = null
+	if "grass_field_texture_alt" in cfg and cfg.grass_field_texture_alt != null:
+		texture_alt = cfg.grass_field_texture_alt
+	if texture_alt == null:
+		texture_alt = load("res://textures/environment/grass_3.png") as Texture2D
+	_material.set_shader_parameter("albedo_texture_alt", texture_alt)
 	# Кадр текстуры едет в шейдер как (x0, y_верх, x1, y_низ): Rect2 хранит
 	# ширину/высоту, а vec4 ждёт вторую границу.
 	var frame: Rect2 = cfg.grass_field_texture_rect

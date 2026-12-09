@@ -118,7 +118,10 @@ func has_ground_tints() -> bool:
 @export_range(0.0, 40.0, 0.1) var extra_grass_density: float = 0.0
 @export var extra_grass_prop_ids: Array[String] = ["grass2", "grass3"]
 ## Попыток заполнения на шаг трассы и сторону.
-@export_range(0, 100, 1) var ground_cover_attempts_per_step: int = 12
+## Снижено с 12 до 9: 25% экономии попыток, а визуальная плотность остаётся за
+## счёт большего разброса размеров grass2/grass3 (0.52-1.45) и patch-хеша.
+## Экономит FPS на полянках, где раньше «жирная» трава забивала бюджет.
+@export_range(0, 100, 1) var ground_cover_attempts_per_step: int = 9
 ## Доля успешных попыток заполнения.
 @export_range(0.0, 1.0, 0.01) var ground_cover_success_chance: float = 0.85
 ## Диапазон размера спутника (множитель к его сцене).

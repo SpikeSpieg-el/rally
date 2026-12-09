@@ -244,28 +244,30 @@ extends Resource
 @export var grass_field_enabled: bool = true
 ## Кустиков на квадратный метр: плотность абсолютная, поэтому поле одинаково
 ## густое и у дороги, и на холмах. Плотнее — красивее и дороже.
-@export_range(0.01, 4.0, 0.01) var grass_field_density: float = 1.00
+@export_range(0.01, 4.0, 0.01) var grass_field_density: float = 0.72
 ## Радиус полосы травы от дороги, м: за ним плотность падает до
 ## `grass_field_far_density`, но не в ноль — голых холмов не остаётся.
 @export_range(40.0, 900.0, 5.0) var grass_field_band: float = 420.0
 ## Какая доля плотности остаётся на краю полосы.
-@export_range(0.0, 1.0, 0.01) var grass_field_far_density: float = 0.55
+@export_range(0.0, 1.0, 0.01) var grass_field_far_density: float = 0.38
 ## Во сколько раз дальние кустики крупнее ближних: на 120 м тот же силуэт
 ## не разобрать, а карточек в кадре меньше.
-@export_range(1.0, 3.0, 0.05) var grass_field_clump_growth: float = 1.35
+@export_range(1.0, 3.0, 0.05) var grass_field_clump_growth: float = 1.55
 ## Потолок числа кустиков в видимом круге: если не влезают, растёт шаг сетки.
-@export_range(1000, 400000, 500) var grass_field_max_instances: int = 140000
+@export_range(1000, 400000, 500) var grass_field_max_instances: int = 90000
 ## Сторона чанка MultiMesh, м. Чанк — единица достройки: мельче — ровнее
 ## кадр при переезде, но больше узлов.
-@export_range(20.0, 96.0, 4.0) var grass_field_chunk_size: float = 32.0
+@export_range(20.0, 96.0, 4.0) var grass_field_chunk_size: float = 36.0
 ## Потолок числа чанков в поле: страховка от «поле не успевает за машиной».
-@export_range(8, 512, 8) var grass_field_max_chunks: int = 192
+@export_range(8, 512, 8) var grass_field_max_chunks: int = 144
 ## Высота кустика, м (в сильном пятне трава по пояс, в слабом — по колено).
-@export var grass_field_height: Vector2 = Vector2(0.45, 0.85)
+## Разброс увеличен, чтобы не было «копипасты халтурной»: соседние кустики
+## отличаются по высоте на 40-50% и по гамме (см. patch_strength).
+@export var grass_field_height: Vector2 = Vector2(0.38, 0.82)
 ## Ширина кустика, м: узкая карточка читается травой, широкая — кустом.
-@export var grass_field_width: Vector2 = Vector2(0.35, 0.55)
+@export var grass_field_width: Vector2 = Vector2(0.30, 0.52)
 ## Насколько высота гуляет крупными пятнами (0 — ровный газон).
-@export_range(0.0, 0.9, 0.05) var grass_field_patch_strength: float = 0.25
+@export_range(0.0, 0.9, 0.05) var grass_field_patch_strength: float = 0.35
 ## Отступ травы от коридора дороги, м: полотно и обочина остаются чистыми.
 @export_range(0.0, 20.0, 0.5) var grass_field_road_margin: float = 1.5
 ## Предельный уклон склона для травы, градусы: на скалах кустики не держатся.
@@ -283,6 +285,9 @@ extends Resource
 @export_range(0.05, 0.95, 0.01) var grass_field_alpha_cutoff: float = 0.35
 ## Текстура кустика (силуэт травы с прозрачным фоном).
 @export var grass_field_texture: Texture2D = preload("res://textures/environment/grass_1.png")
+## Вторая текстура полянок (grass3) — 35% кустиков в поле из неё, чтобы
+## использовались ОБА любимых ассета grass2/grass3 и не было однотонного ковра.
+@export var grass_field_texture_alt: Texture2D = preload("res://textures/environment/grass_3.png")
 ## Кадр текстуры: (x0, y_верх, ширина, высота) в долях файла. В файле пучок
 ## нарисован широким «блином» с полями — берём сам пучок.
 @export var grass_field_texture_rect: Rect2 = Rect2(0.02, 0.18, 0.96, 0.62)
@@ -294,17 +299,17 @@ extends Resource
 @export_range(0.01, 1.0, 0.01) var grass_field_wave_scale: float = 0.09
 ## Дальность прорисовки травы, м; дальше кустики вырезаются альфой. Это же
 ## радиус круга, который едет за машиной.
-@export_range(40.0, 400.0, 5.0) var grass_field_draw_distance: float = 180.0
+@export_range(40.0, 400.0, 5.0) var grass_field_draw_distance: float = 165.0
 ## За сколько метров до предела кустик гаснет (0 — исчезает рывком).
-@export_range(1.0, 200.0, 1.0) var grass_field_fade_distance: float = 70.0
+@export_range(1.0, 200.0, 1.0) var grass_field_fade_distance: float = 55.0
 ## Полуширина приминаемой колеи, м.
-@export_range(0.4, 8.0, 0.1) var grass_field_press_radius: float = 2.2
+@export_range(0.4, 8.0, 0.1) var grass_field_press_radius: float = 2.6
 ## Насколько глубоко колея прижимает траву (1 — почти до земли).
-@export_range(0.0, 1.5, 0.05) var grass_field_press_depth: float = 0.75
+@export_range(0.0, 1.5, 0.05) var grass_field_press_depth: float = 0.62
 ## Скорость, с которой примятая трава распрямляется, доля в секунду.
-@export_range(0.0, 1.0, 0.01) var grass_field_trail_recover: float = 0.075
+@export_range(0.0, 1.0, 0.01) var grass_field_trail_recover: float = 0.09
 ## Привязка вершин травы к пиксельной сетке (PS1); 0 — без дрожания.
-@export_range(0.0, 1.0, 0.05) var grass_field_vertex_snap: float = 0.25
+@export_range(0.0, 1.0, 0.05) var grass_field_vertex_snap: float = 0.18
 
 @export_group("Время суток")
 ## Режимы времени суток для выбора в меню (УТРО / ДЕНЬ / ВЕЧЕР / НОЧЬ).
