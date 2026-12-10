@@ -18,6 +18,18 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 //
 // Ветер, влага и снег — те же величины, что у погоды трассы (RallyWeatherConfig),
 // поэтому дождь, штиль и зима меняют поле без единого дополнительного вызова.
+//
+// Вес качания берётся из COLOR.r вершины, а не из UV: поле запекает в цвет
+// вершины нормализованную высоту (0 у корня, 1 у верхушки), поэтому ЛЮБАЯ
+// сцена-объект — карточки, цветы, камень — гнётся ровно так, как нужно, без
+// каких-либо соглашений по развёртке.
+//
+// Два режима, один материал на вид:
+//   * встроенный кустик (tint_gradient = 1, crop_texture = 1): текстура
+//     режется по кадру uv_rect и красится палитрой «корень → верхушка»;
+//   * сцена-объект (tint_gradient = 0, crop_texture = 0): альбедо из самой
+//     сцены (albedo_modulate), альфа — её же (use_scissor повторяет альфа-
+//     вырезание исходного материала).
 
 // Точки недавнего пути машины: (x, z, сила приминания, радиус). Массив без
 // значений по умолчанию — иначе Godot не скомпилирует шейдер (см.
@@ -35,9 +47,19 @@ varying float v_fade;
 uniform sampler2D albedo_texture : source_color, repeat_enable, filter_nearest_mipmap, hint_default_white;
 // Кадр текстуры: в файле пучок нарисован широким «блином» с большими полями.
 // Берём только сам пучок (x0, y_верх, x1, y_низ), иначе карточка читается
-// приплюснутым кустом.
+// приплюснутым кустом. У объектов из сцен crop_texture = false — UV сцены
+// используются как есть.
 uniform vec4 uv_rect = vec4(0.02, 0.18, 0.98, 0.80);
-uniform float alpha_cutoff : hint_range(0.05, 0.95) = 0.35;
+uniform bool crop_texture = true;
+uniform float alpha_cutoff : hint_range(0.0, 0.95) = 0.35;
+// Вырезание по альфе: у сцен с прозрачным фоном — как у их материалов,
+// у непрозрачных (камень, сухая ветка) — выключено.
+uniform bool use_scissor = true;
+// Множитель альбедо: у встроенного кустика — белый, у сцены — её цвет.
+uniform vec3 albedo_modulate : source_color = vec3(1.0, 1.0, 1.0);
+// 1 — палитра «корень → верхушка» поверх текстуры (встроенный кустик),
+// 0 — альбедо сцены как есть (объекты заполнения).
+uniform float tint_gradient : hint_range(0.0, 1.0) = 1.0;
 // Цвет поля: у корня темнее, верхушки светлее и желтее. Палитра подобрана под
 // землю трассы: трава должна читаться поверхностью, а не светлыми пятнами.
 uniform vec3 base_color : source_color = vec3(0.11, 0.16, 0.08);
@@ -88,8 +110,9 @@ float trail_distance(vec2 p, vec2 a, vec2 b, out float t) {
 }
 
 void vertex() {
-	// UV.y = 0 у корня и 1 у верхушки: корень стоит на месте, гнётся верхушка.
-	float weight = clamp(UV.y, 0.0, 1.0);
+	// COLOR.r у корня = 0, у верхушки = 1 (поле запекает туда
+	// нормализованную высоту): корень стоит на месте, гнётся верхушка.
+	float weight = clamp(COLOR.r, 0.0, 1.0);
 	float phase = INSTANCE_CUSTOM.x;
 	float kind = INSTANCE_CUSTOM.y;
 	v_weight = weight;
@@ -168,17 +191,20 @@ void vertex() {
 }
 
 void fragment() {
-	// UV.y = 0 у корня: кадр текстуры едет от низа пучка к верхушке.
-	vec2 tex_uv = vec2(
-		mix(uv_rect.x, uv_rect.z, UV.x),
-		mix(uv_rect.w, uv_rect.y, UV.y)
-	);
+	vec2 raw_uv = UV;
+	vec2 tex_uv = crop_texture
+		? vec2(mix(uv_rect.x, uv_rect.z, raw_uv.x), mix(uv_rect.w, uv_rect.y, raw_uv.y))
+		: raw_uv;
 	vec4 tex = texture(albedo_texture, tex_uv);
-	// Цвет ведёт не текстура, а градиент «корень → верхушка» с сухими пятнами:
-	// одна текстура на всё поле не должна давать одинаковые кустики.
-	vec3 albedo = mix(base_color, tip_color, smoothstep(0.08, 1.0, v_weight));
-	albedo = mix(albedo, dry_color, v_hue * color_variation);
-	albedo *= 0.72 + 0.52 * tex.rgb;
+	// Два режима цвета: палитра поверх текстуры (встроенный кустик) или
+	// альбедо сцены как есть (объекты заполнения).
+	vec3 gradient_albedo = mix(base_color, tip_color, smoothstep(0.08, 1.0, v_weight));
+	gradient_albedo = mix(gradient_albedo, dry_color, v_hue * color_variation);
+	gradient_albedo *= 0.72 + 0.52 * tex.rgb;
+	vec3 object_albedo = tex.rgb * albedo_modulate;
+	// У объектов сухость — лёгкое высушивание, а не перекраска.
+	object_albedo *= 1.0 - v_hue * color_variation * 0.30;
+	vec3 albedo = mix(object_albedo, gradient_albedo, tint_gradient);
 	// Влага: трава темнее и «жирнее»; снег присыпает тем сильнее, чем выше.
 	albedo *= mix(1.0, 0.76, wetness);
 	albedo = mix(albedo, snow_color, clamp(snow_cover * (0.30 + 0.70 * v_weight), 0.0, 1.0));
@@ -186,10 +212,17 @@ void fragment() {
 	albedo *= 1.0 + 0.12 * v_press;
 
 	ALBEDO = ps1_posterize(albedo, color_levels, 0.0, floor(FRAGCOORD.xy));
-	// Альфа — силуэт кустика из текстуры: она же и режется по порогу.
-	ALPHA = tex.a;
-	// Дальний кустик вырезается целиком: без прозрачности не нужна сортировка.
-	ALPHA_SCISSOR_THRESHOLD = mix(0.999, alpha_cutoff, v_fade);
+	if (use_scissor) {
+		// Альфа — силуэт кустика из текстуры: она же и режется по порогу.
+		ALPHA = tex.a;
+		// Дальний кустик вырезается целиком: без прозрачности не нужна сортировка.
+		ALPHA_SCISSOR_THRESHOLD = mix(0.999, alpha_cutoff, v_fade);
+	} else {
+		ALPHA = 1.0;
+		if (v_fade <= 0.01) {
+			discard;
+		}
+	}
 
 	// Свет сквозь лист: светятся верхушки, а не весь кустик.
 	float rim = smoothstep(0.5, 1.0, v_weight);

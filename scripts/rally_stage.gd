@@ -361,6 +361,8 @@ var _world_bounds_push_time: float = 0.0
 # Травяной ковёр на холмах (см. _build_grass_field) и лесополоса по краю
 # карты (см. _build_world_edge_forest): без них дальние склоны — голый рельеф.
 var _grass_field: GrassField = null
+## Есть ли на трассе водные патчи (иначе _lake_blocks не вызываем вовсе).
+var _grass_has_water: bool = true
 var _edge_forest: Node3D = null
 
 
@@ -2851,18 +2853,27 @@ func _build_world_barrier(rect: Rect2) -> void:
 func _build_grass_field() -> void:
 	_grass_field = null
 	var cfg := s_settings()
-	if not cfg.grass_field_enabled or generated == null:
+	var grass_cfg: RallyGrassFieldConfig = cfg.grass_field if cfg != null else null
+	if grass_cfg == null or not grass_cfg.enabled or generated == null:
 		return
+	# Быстрый отказ от дорогих проверок воды, когда на трассе её нет:
+	# _grass_field_at вызывается по тысяче раз на чанк.
+	_grass_has_water = false
+	if track != null:
+		for patch in track.terrain_patches:
+			if patch != null and patch.water:
+				_grass_has_water = true
+				break
 	var field := GrassField.new()
 	field.name = "GrassField"
 	generated.add_child(field)
 	# Слабые машины получают половину кустиков: поле остаётся, кадр дешевле.
-	var budget: int = cfg.grass_field_max_instances
+	var budget: int = grass_cfg.max_instances
 	if GameSettings.is_low_power_runtime():
 		budget = maxi(4000, int(float(budget) * 0.5))
-	if not field.setup(cfg, budget, Callable(self, "ground_height"), Callable(self, "_grass_field_at")):
+	if not field.setup(grass_cfg, budget, Callable(self, "ground_height"), Callable(self, "_grass_field_at"), cfg.ps1_enabled, int(cfg.retro_resolution_height)):
 		push_warning("GrassField: поле не подготовлено (плотность %.2f, бюджет %d)" % [
-			cfg.grass_field_density, budget
+			grass_cfg.density, budget
 		])
 		field.queue_free()
 		return
@@ -2893,21 +2904,24 @@ func _grass_center() -> Vector3:
 ## крупнее. За краем полосы трава есть: голых холмов на карте быть не должно.
 func _grass_field_at(x: float, z: float) -> Vector2:
 	var cfg := s_settings()
-	if _lake_blocks(x, z):
+	var grass_cfg: RallyGrassFieldConfig = cfg.grass_field if cfg != null else null
+	if grass_cfg == null:
+		return Vector2.ONE
+	if _grass_has_water and _lake_blocks(x, z):
 		return Vector2.ZERO
 	# Русло реки: под водой трава не нужна (и не должна торчать из откоса).
 	if river_network != null and river_network.blocks(x, z, 1.0):
 		return Vector2.ZERO
 	if network == null:
 		return Vector2.ONE
-	var clearance: float = corridor_half() + maxf(0.0, cfg.grass_field_road_margin)
-	var band: float = maxf(clearance + 4.0, cfg.grass_field_band)
+	var clearance: float = corridor_half() + maxf(0.0, grass_cfg.road_margin)
+	var band: float = maxf(clearance + 4.0, grass_cfg.band)
 	var distance: float = network.distance_to_road(x, z)
 	# Полотно, обочина и кювет остаются чистыми.
 	if distance < clearance:
 		return Vector2.ZERO
 	var far: float = clampf((distance - clearance) / maxf(band - clearance, 1.0), 0.0, 1.0)
-	var weight: float = lerpf(1.0, clampf(cfg.grass_field_far_density, 0.0, 1.0), far * far)
+	var weight: float = lerpf(1.0, clampf(grass_cfg.far_density, 0.0, 1.0), far * far)
 	return Vector2(weight, far)
 
 

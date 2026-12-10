@@ -535,10 +535,10 @@ def check_shader_code_pairs():
 
 
 ## Скрипты, которые читают настройки сцены по имени поля: (скрипт, настройки).
-## `cfg.grass_field_density` с опечаткой — это не ошибка GDScript (у Resource
+## `cfg.density` с опечаткой — это не ошибка GDScript (у Resource
 ## есть динамические свойства), а молчаливое «ничего не произошло».
 SETTINGS_CONSUMERS = [
-    ("scripts/track/grass_field.gd", "scripts/data/rally_stage_settings.gd"),
+    ("scripts/track/grass_field.gd", "scripts/data/rally_grass_field_config.gd"),
 ]
 
 
@@ -552,7 +552,12 @@ def check_settings_consumers():
             errors.append("%s: нет пары %s ↔ %s" % (code_rel, code_rel, settings_rel))
             continue
         with open(settings_path, encoding="utf-8") as handle:
-            known = set(re.findall(r"^@export[^\n]*?\bvar\s+(\w+)", handle.read(), re.M))
+            settings_text = handle.read()
+        # Поля — @export-переменные, методы — обычные func: обе формы
+        # легальны у cfg.<имя>. Опечатка в динамическом свойстве (у Resource
+        # оно «нашлось» и молча вернуло null) ловится сравнением с exports.
+        known = set(re.findall(r"^@export[^\n]*?\bvar\s+(\w+)", settings_text, re.M))
+        known |= set(re.findall(r"^func\s+(\w+)\s*\(", settings_text, re.M))
         with open(code_path, encoding="utf-8") as handle:
             used = set(re.findall(r"\bcfg\.(\w+)", handle.read()))
         for name in sorted(used - known):
