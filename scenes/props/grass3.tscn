@@ -9,9 +9,9 @@ center_offset = Vector3(0, 0.5, 0)
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wiqw4"]
 transparency = 2
 alpha_scissor_threshold = 0.35
-roughness = 1.0
-specular_mode = 2
+alpha_antialiasing_mode = 0
 cull_mode = 2
+specular_mode = 2
 albedo_texture = ExtResource("1_lqsl1")
 texture_repeat = false
 
@@ -19,11 +19,11 @@ texture_repeat = false
 transform = Transform3D(2.035, 0, 0, 0, 2.035, 0, 0, 0, 2.035, 0, 0, 0)
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=979740330]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+transform = Transform3D(0.99999994, 0, 0, 0, 0.99999994, 0, 0, 0, 0.99999994, 0, -0.122636706, 0)
 mesh = SubResource("QuadMesh_p5ky0")
 surface_material_override/0 = SubResource("StandardMaterial3D_wiqw4")
 
 [node name="MeshInstance3D2" type="MeshInstance3D" parent="." unique_id=2118609029]
-transform = Transform3D(-0.070180915, 0, 0.9975344, 0, 1, 0, -0.9975344, 0, -0.070180915, 0, 0, -0.07387915)
+transform = Transform3D(-0.070180915, 0, 0.99753433, 0, 0.9999998, 0, -0.99753433, 0, -0.070180915, 0, -0.122636706, -0.0075322757)
 mesh = SubResource("QuadMesh_p5ky0")
 surface_material_override/0 = SubResource("StandardMaterial3D_wiqw4")
