@@ -79,16 +79,23 @@ class GrassShaderTest(unittest.TestCase):
         self.assertIn("texture_rect", read(CONFIG))
         self.assertIn('set_shader_parameter("uv_rect"', read(FIELD))
 
-    def test_palette_sits_near_the_ground(self):
-        """Трава — поверхность склона, а не светлые пятна поверх тёмной земли."""
+    def test_texture_is_the_color(self):
+        """Поле траву не красит: цвет — это сама текстура (× albedo_modulate).
+
+        Палитра «корень → верхушка», сухие пятна и множитель «0.72 + 0.52×»
+        портили хорошую текстуру: их быть не должно.
+        """
         shader = read(SHADER)
-        self.assertIn("uniform vec3 base_color", shader)
-        self.assertIn("uniform vec3 tip_color", shader)
-        # Верхушки не улетают в белизну: иначе поле светится шапками.
-        tip = re.search(r"uniform vec3 tip_color[^=]*=\s*vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)", shader)
-        self.assertIsNotNone(tip)
-        for channel in tip.groups():
-            self.assertLess(float(channel), 0.40)
+        for banned in (
+            "tint_gradient",
+            "base_color",
+            "tip_color",
+            "dry_color",
+            "color_variation",
+            "v_hue",
+        ):
+            self.assertNotIn(banned, shader)
+        self.assertIn("vec3 albedo = tex.rgb * albedo_modulate;", shader)
         self.assertIn("uniform float translucency", shader)
 
     def test_wind_runs_as_wave_over_the_world(self):
@@ -107,7 +114,6 @@ class GrassShaderTest(unittest.TestCase):
         text = read(SHADER)
         self.assertIn("clamp(COLOR.r, 0.0, 1.0)", text)
         self.assertIn("ARRAY_COLOR", read(FIELD))
-        self.assertIn('tint_gradient', text)
         self.assertIn('crop_texture', text)
         self.assertIn('use_scissor', text)
 
@@ -115,8 +121,6 @@ class GrassShaderTest(unittest.TestCase):
         text = read(SHADER)
         self.assertIn("INSTANCE_CUSTOM.x", text)
         self.assertIn("INSTANCE_CUSTOM.y", text)
-        self.assertIn("INSTANCE_CUSTOM.w", text)
-        self.assertIn("varying float v_hue;", text)
 
     def test_trail_presses_the_grass(self):
         text = read(SHADER)
@@ -305,7 +309,9 @@ class GrassSettingsTest(unittest.TestCase):
         text = read(CONFIG_TRES)
         self.assertIn("default_grass_field.tres", str(CONFIG_TRES))
         self.assertIn("rally_grass_field_config.gd", text)
-        self.assertIn("density = 0.75", text)
+        # Пресет может перекрывать лишь часть полей; плотности по умолчанию
+        # живут в скрипте (density = 0.75).
+        self.assertIn("var density: float = 0.75", read(CONFIG))
 
     def test_entry_resource_exists_and_is_editable(self):
         text = read(ENTRY)

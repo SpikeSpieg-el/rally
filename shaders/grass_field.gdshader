@@ -11,8 +11,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 // метров. Ему нужны три вещи, которых у пропсов нет:
 //   1) ветер бежит ВОЛНОЙ по миру: фаза берётся от мировой позиции, поэтому
 //      соседние кустики качаются не хором и по полю идут полосы;
-//   2) высота и цвет каждого кустика свои (INSTANCE_CUSTOM), иначе поле
-//      читается обоями;
+//   2) каждому кустику свои высота и фаза качания (INSTANCE_CUSTOM);
 //   3) колея от машины: недавний путь машины приходит массивом точек, трава
 //      вдоль него ложится на землю и медленно распрямляется.
 //
@@ -25,11 +24,10 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 // каких-либо соглашений по развёртке.
 //
 // Два режима, один материал на вид:
-//   * встроенный кустик (tint_gradient = 1, crop_texture = 1): текстура
-//     режется по кадру uv_rect и красится палитрой «корень → верхушка»;
-//   * сцена-объект (tint_gradient = 0, crop_texture = 0): альбедо из самой
-//     сцены (albedo_modulate), альфа — её же (use_scissor повторяет альфа-
-//     вырезание исходного материала).
+//   * встроенный кустик (crop_texture = 1): текстура режется по кадру uv_rect;
+//   * сцена-объект (crop_texture = 0): UV сцены как есть.
+// В обоих случаях цвет — это сама текстура (× albedo_modulate у сцен): поле
+// траву НЕ красит, её задаёт файл текстуры.
 
 // Точки недавнего пути машины: (x, z, сила приминания, радиус). Массив без
 // значений по умолчанию — иначе Godot не скомпилирует шейдер (см.
@@ -40,7 +38,6 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 // check_project.py (SHADER_ARRAY_PAIRS), а не глаз.
 
 varying float v_weight;
-varying float v_hue;
 varying float v_press;
 varying float v_fade;
 
@@ -57,16 +54,6 @@ uniform float alpha_cutoff : hint_range(0.0, 0.95) = 0.35;
 uniform bool use_scissor = true;
 // Множитель альбедо: у встроенного кустика — белый, у сцены — её цвет.
 uniform vec3 albedo_modulate : source_color = vec3(1.0, 1.0, 1.0);
-// 1 — палитра «корень → верхушка» поверх текстуры (встроенный кустик),
-// 0 — альбедо сцены как есть (объекты заполнения).
-uniform float tint_gradient : hint_range(0.0, 1.0) = 1.0;
-// Цвет поля: у корня темнее, верхушки светлее и желтее. Палитра подобрана под
-// землю трассы: трава должна читаться поверхностью, а не светлыми пятнами.
-uniform vec3 base_color : source_color = vec3(0.11, 0.16, 0.08);
-uniform vec3 tip_color : source_color = vec3(0.26, 0.34, 0.15);
-// Сухие пятна: доля кустиков, ушедших в этот цвет.
-uniform vec3 dry_color : source_color = vec3(0.30, 0.28, 0.16);
-uniform float color_variation : hint_range(0.0, 1.0) = 0.25;
 uniform float color_levels : hint_range(2.0, 32.0) = 8.0;
 
 // Ветер. Направление в мировых XZ, сила — в метрах наклона верхушки.
@@ -116,7 +103,6 @@ void vertex() {
 	float phase = INSTANCE_CUSTOM.x;
 	float kind = INSTANCE_CUSTOM.y;
 	v_weight = weight;
-	v_hue = INSTANCE_CUSTOM.w;
 
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Поворот экземпляра — только вокруг Y, поэтому мировое смещение можно
@@ -196,15 +182,9 @@ void fragment() {
 		? vec2(mix(uv_rect.x, uv_rect.z, raw_uv.x), mix(uv_rect.w, uv_rect.y, raw_uv.y))
 		: raw_uv;
 	vec4 tex = texture(albedo_texture, tex_uv);
-	// Два режима цвета: палитра поверх текстуры (встроенный кустик) или
-	// альбедо сцены как есть (объекты заполнения).
-	vec3 gradient_albedo = mix(base_color, tip_color, smoothstep(0.08, 1.0, v_weight));
-	gradient_albedo = mix(gradient_albedo, dry_color, v_hue * color_variation);
-	gradient_albedo *= 0.72 + 0.52 * tex.rgb;
-	vec3 object_albedo = tex.rgb * albedo_modulate;
-	// У объектов сухость — лёгкое высушивание, а не перекраска.
-	object_albedo *= 1.0 - v_hue * color_variation * 0.30;
-	vec3 albedo = mix(object_albedo, gradient_albedo, tint_gradient);
+	// Цвет — сама текстура (× albedo_modulate у сцен): поле траву не красит,
+	// поэтому хорошая текстура видна как есть.
+	vec3 albedo = tex.rgb * albedo_modulate;
 	// Влага: трава темнее и «жирнее»; снег присыпает тем сильнее, чем выше.
 	albedo *= mix(1.0, 0.76, wetness);
 	albedo = mix(albedo, snow_color, clamp(snow_cover * (0.30 + 0.70 * v_weight), 0.0, 1.0));

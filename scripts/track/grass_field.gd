@@ -369,8 +369,6 @@ func _build_chunk(key: Vector2i) -> void:
 			var h3: float = _hash01(x * 1.91 + 9.1, z * 6.43 + 1.7)
 			var far: float = clampf(info.y, 0.0, 1.0)
 			var clump: float = lerpf(1.0, _clump_growth, far)
-			# Сухие пятна кластерами по 12 м: ровный зелёный ковёр скучен.
-			var dry: float = clampf(_patch01(x, z, 12.0, 11.3) * 1.6 - 0.35, 0.0, 1.0)
 			# Вид и размер.
 			var entry_index: int = -1
 			var scale_xz: float
@@ -407,9 +405,9 @@ func _build_chunk(key: Vector2i) -> void:
 				buckets[key_idx] = {"xforms": [] as Array[Transform3D], "customs": [] as Array[Color]}
 				bucket_order.append(key_idx)
 			(buckets[key_idx]["xforms"] as Array[Transform3D]).append(Transform3D(item_basis, origin))
-			# INSTANCE_CUSTOM: (фаза ветра, жёсткость, запас высоты, сухость).
+			# INSTANCE_CUSTOM: (фаза ветра, жёсткость, запас высоты, резерв).
 			(buckets[key_idx]["customs"] as Array[Color]).append(
-				Color(h1, h2, clampf(patch_scale * 0.5, 0.0, 1.0), dry)
+				Color(h1, h2, clampf(patch_scale * 0.5, 0.0, 1.0), 0.0)
 			)
 			low_y = minf(low_y, origin.y)
 			high_y = maxf(high_y, origin.y)
@@ -638,7 +636,6 @@ func _convert_source_material(src) -> ShaderMaterial:
 		# белым и вырезаем по альфе, как карточку.
 		sm.set_shader_parameter("albedo_modulate", Vector3(1.0, 1.0, 1.0))
 	sm.set_shader_parameter("crop_texture", false)
-	sm.set_shader_parameter("tint_gradient", 0.0)
 	sm.set_shader_parameter("use_scissor", scissor)
 	sm.set_shader_parameter("alpha_cutoff", cutoff)
 	_materials.append(sm)
@@ -664,11 +661,8 @@ func _prepare_builtin_material(cfg: RallyGrassFieldConfig) -> void:
 	))
 	_builtin_material.set_shader_parameter("alpha_cutoff", clampf(cfg.alpha_cutoff, 0.05, 0.95))
 	_builtin_material.set_shader_parameter("crop_texture", true)
-	_builtin_material.set_shader_parameter("tint_gradient", 1.0)
 	_builtin_material.set_shader_parameter("use_scissor", true)
 	_builtin_material.set_shader_parameter("albedo_modulate", Vector3(1.0, 1.0, 1.0))
-	_builtin_material.set_shader_parameter("base_color", _vec3(cfg.color))
-	_builtin_material.set_shader_parameter("tip_color", _vec3(cfg.tip_color))
 	_materials.append(_builtin_material)
 
 
@@ -687,8 +681,6 @@ func _snap_resolution(
 		sm.set_shader_parameter("vertex_snap", snap)
 		sm.set_shader_parameter("resolution_y", float(maxi(60, resolution_height)))
 		sm.set_shader_parameter("translucency", clampf(cfg.translucency, 0.0, 1.0))
-		sm.set_shader_parameter("dry_color", _vec3(cfg.dry_color))
-		sm.set_shader_parameter("color_variation", clampf(cfg.color_variation, 0.0, 1.0))
 		sm.set_shader_parameter("wave_scale", clampf(cfg.wave_scale, 0.01, 1.0))
 
 ## Погода трассы: ветер, влага, снег и цвет солнца едут в шейдер поля.
@@ -849,10 +841,6 @@ static func _range(value: Vector2) -> Vector2:
 		maxf(0.05, minf(value.x, value.y)),
 		maxf(0.05, maxf(value.x, value.y))
 	)
-
-
-static func _vec3(color: Color) -> Vector3:
-	return Vector3(color.r, color.g, color.b)
 
 
 ## Детерминированный «белый шум» по координате: поле одинаково от сборки к

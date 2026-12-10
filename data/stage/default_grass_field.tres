@@ -1,12 +1,11 @@
 [gd_resource type="Resource" script_class="RallyGrassFieldConfig" format=3 uid="uid://lm2hhptp80k1"]
 
-[ext_resource type="Script" uid="uid://yoydogm56inn" path="res://scripts/data/rally_grass_field_config.gd" id="1_grass"]
-[ext_resource type="Script" uid="uid://bp5eshq07nwpr" path="res://scripts/data/rally_grass_field_entry.gd" id="1_j550y"]
+[ext_resource type="Script" uid="uid://ubqcbx1vy6vgh" path="res://scripts/data/rally_grass_field_config.gd" id="1_grass"]
+[ext_resource type="Script" uid="uid://u16qqrc91obil" path="res://scripts/data/rally_grass_field_entry.gd" id="1_j550y"]
 [ext_resource type="Texture2D" uid="uid://d058k45dtcubg" path="res://textures/environment/grass_1.png" id="2_tex"]
 
 [resource]
 script = ExtResource("1_grass")
 height = Vector2(1, 1)
 width = Vector2(1, 1)
-color_variation = 1.0
 translucency = 0.6
