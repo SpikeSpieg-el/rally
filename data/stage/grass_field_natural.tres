@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="RallyGrassFieldConfig" format=3 uid="uid://e6gh1x5p1513z"]
+
+[ext_resource type="Script" uid="uid://ubqcbx1vy6vgh" path="res://scripts/data/rally_grass_field_config.gd" id="1_grass"]
+[ext_resource type="Script" uid="uid://u16qqrc91obil" path="res://scripts/data/rally_grass_field_entry.gd" id="2_entry"]
+[ext_resource type="Texture2D" uid="uid://d058k45dtcubg" path="res://textures/environment/grass_1.png" id="3_tex"]
+[ext_resource type="PackedScene" uid="uid://6mbw10od76gr" path="res://scenes/props/grass2.tscn" id="4_grass2"]
+[ext_resource type="PackedScene" uid="uid://bbuus4mtwbmd6" path="res://scenes/props/grass3.tscn" id="5_grass3"]
+[ext_resource type="PackedScene" path="res://scenes/props/wildflowers.tscn" id="6_flowers"]
+[ext_resource type="PackedScene" uid="uid://d26nm0fevmqui" path="res://scenes/props/fern.tscn" id="7_fern"]
+
+[sub_resource type="Resource" id="entry_grass2"]
+script = ExtResource("2_entry")
+id = "grass2"
+display_name = "Кустик (низкий)"
+scene = ExtResource("4_grass2")
+weight = 3.0
+size = Vector2(0.7, 1.2)
+width_jitter = Vector2(0.85, 1.35)
+height_jitter = Vector2(0.9, 1.15)
+
+[sub_resource type="Resource" id="entry_grass3"]
+script = ExtResource("2_entry")
+id = "grass3"
+display_name = "Кустик (редкий)"
+scene = ExtResource("5_grass3")
+weight = 2.0
+size = Vector2(0.8, 1.35)
+width_jitter = Vector2(0.85, 1.3)
+height_jitter = Vector2(0.9, 1.15)
+
+[sub_resource type="Resource" id="entry_flowers"]
+script = ExtResource("2_entry")
+id = "wildflowers"
+display_name = "Луговые цветы"
+scene = ExtResource("6_flowers")
+weight = 0.5
+size = Vector2(0.7, 1.1)
+max_slope = 24.0
+
+[sub_resource type="Resource" id="entry_fern"]
+script = ExtResource("2_entry")
+id = "fern"
+display_name = "Папоротник"
+scene = ExtResource("7_fern")
+weight = 0.4
+size = Vector2(0.6, 1.0)
+max_slope = 28.0
+
+[resource]
+script = ExtResource("1_grass")
+enabled = true
+density = 1.0
+band = 420.0
+far_density = 0.55
+clump_growth = 1.35
+max_instances = 140000
+chunk_size = 32.0
+max_chunks = 192
+patch_strength = 0.25
+road_margin = 1.5
+slope_limit = 34.0
+draw_distance = 180.0
+fade_distance = 70.0
+vertex_snap = 0.25
+objects = Array[ExtResource("2_entry")]([SubResource("entry_grass2"), SubResource("entry_grass3"), SubResource("entry_flowers"), SubResource("entry_fern")])
+texture = ExtResource("3_tex")
+texture_rect = Rect2(0.02, 0.18, 0.96, 0.62)
+dry_color = Color(0.3, 0.28, 0.16, 1.0)
+color_variation = 0.25
+translucency = 0.12
+wind_strength = 1.0
+wave_scale = 0.09
+press_radius = 2.2
+press_depth = 0.75
+trail_recover = 0.075
