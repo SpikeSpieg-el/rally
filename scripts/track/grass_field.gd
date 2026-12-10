@@ -52,7 +52,7 @@ const MAX_CHUNKS_PER_FRAME := 4
 const MAX_STEP := 3.0
 ## Что собрать на экране загрузки, м: остальной круг достроится само за
 ## несколько кадров, пока машина стоит на старте.
-const PRIME_RADIUS := 110.0
+const PRIME_RADIUS := 90.0
 
 ## Сколько кустиков реально стоит в мире (отладка и тесты).
 var instance_count: int = 0
@@ -800,6 +800,10 @@ func _make_blade_mesh() -> ArrayMesh:
 	surface[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface)
+	# Материал ОБЯЗАН быть на поверхности: без него Godot рисует карточки
+	# дефолтным белым материалом (белые карточки, без вырезания и ветра).
+	if _builtin_material != null:
+		mesh.surface_set_material(0, _builtin_material)
 	return mesh
 
 

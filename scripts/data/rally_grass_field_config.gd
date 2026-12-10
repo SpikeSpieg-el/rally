@@ -27,7 +27,7 @@ extends Resource
 @export var enabled: bool = true
 ## Кустиков на квадратный метр: плотность абсолютная, поэтому поле одинаково
 ## густое и у дороги, и на холмах. Плотнее — красивее и дороже.
-@export_range(0.01, 4.0, 0.01) var density: float = 1.00
+@export_range(0.01, 4.0, 0.01) var density: float = 0.75
 ## Радиус полосы травы от дороги, м: за ним плотность падает до
 ## `far_density`, но не в ноль — голых холмов не остаётся.
 @export_range(40.0, 900.0, 5.0) var band: float = 420.0
@@ -37,7 +37,7 @@ extends Resource
 ## не разобрать, а карточек в кадре меньше.
 @export_range(1.0, 3.0, 0.05) var clump_growth: float = 1.35
 ## Потолок числа кустиков в видимом круге: если не влезают, растёт шаг сетки.
-@export_range(1000, 400000, 500) var max_instances: int = 140000
+@export_range(1000, 400000, 500) var max_instances: int = 60000
 ## Сторона чанка MultiMesh, м. Чанк — единица достройки: мельче — ровнее
 ## кадр при переезде, но больше узлов.
 @export_range(20.0, 96.0, 4.0) var chunk_size: float = 32.0
@@ -51,9 +51,9 @@ extends Resource
 @export_range(5.0, 85.0, 1.0) var slope_limit: float = 34.0
 ## Дальность прорисовки травы, м; дальше кустики вырезаются альфой. Это же
 ## радиус круга, который едет за машиной.
-@export_range(40.0, 400.0, 5.0) var draw_distance: float = 180.0
+@export_range(40.0, 400.0, 5.0) var draw_distance: float = 130.0
 ## За сколько метров до предела кустик гаснет (0 — исчезает рывком).
-@export_range(1.0, 200.0, 1.0) var fade_distance: float = 70.0
+@export_range(1.0, 200.0, 1.0) var fade_distance: float = 55.0
 ## Привязка вершин травы к пиксельной сетке (PS1); 0 — без дрожания.
 @export_range(0.0, 1.0, 0.05) var vertex_snap: float = 0.25
 
