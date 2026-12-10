@@ -1,0 +1,121 @@
+[gd_scene load_steps=43 format=3]
+
+[ext_resource type="Script" path="res://scripts/game_manager.gd" id="1"]
+[ext_resource type="Shader" path="res://shaders/magic_sky.gdshader" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/arena.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="4"]
+[ext_resource type="Script" path="res://scripts/spell_manager.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/spawner.gd" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/level_up_menu.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://scenes/xp_gem.tscn" id="10"]
+[ext_resource type="Resource" path="res://resources/spells/fireball.tres" id="11"]
+[ext_resource type="Resource" path="res://resources/spells/frost_shard.tres" id="12"]
+[ext_resource type="Resource" path="res://resources/spells/lightning_bolt.tres" id="13"]
+[ext_resource type="Resource" path="res://resources/spells/earth_spike.tres" id="14"]
+[ext_resource type="Resource" path="res://resources/spells/shadow_orb.tres" id="15"]
+[ext_resource type="Resource" path="res://resources/combos/steam_combo.tres" id="16"]
+[ext_resource type="Resource" path="res://resources/combos/plasma_combo.tres" id="17"]
+[ext_resource type="Resource" path="res://resources/combos/lava_combo.tres" id="18"]
+[ext_resource type="Resource" path="res://resources/combos/dark_flame_combo.tres" id="19"]
+[ext_resource type="Resource" path="res://resources/combos/storm_combo.tres" id="20"]
+[ext_resource type="Resource" path="res://resources/combos/mud_combo.tres" id="21"]
+[ext_resource type="Resource" path="res://resources/combos/frost_mist_combo.tres" id="22"]
+[ext_resource type="Resource" path="res://resources/combos/quake_combo.tres" id="23"]
+[ext_resource type="Resource" path="res://resources/combos/void_strike_combo.tres" id="24"]
+[ext_resource type="Resource" path="res://resources/combos/thorn_combo.tres" id="25"]
+[ext_resource type="Resource" path="res://resources/upgrades/vitality.tres" id="26"]
+[ext_resource type="Resource" path="res://resources/upgrades/swift_boots.tres" id="27"]
+[ext_resource type="Resource" path="res://resources/upgrades/power_rune.tres" id="28"]
+[ext_resource type="Resource" path="res://resources/upgrades/focus_rune.tres" id="29"]
+[ext_resource type="Resource" path="res://resources/upgrades/magnet_charm.tres" id="30"]
+[ext_resource type="Resource" path="res://resources/upgrades/armor_plate.tres" id="31"]
+[ext_resource type="Resource" path="res://resources/upgrades/regen_sigil.tres" id="32"]
+[ext_resource type="Resource" path="res://resources/upgrades/xp_tome.tres" id="33"]
+[ext_resource type="Resource" path="res://resources/upgrades/greed_idol.tres" id="34"]
+[ext_resource type="Resource" path="res://resources/enemies/walker.tres" id="35"]
+[ext_resource type="Resource" path="res://resources/enemies/runner.tres" id="36"]
+[ext_resource type="Resource" path="res://resources/enemies/brute.tres" id="37"]
+[ext_resource type="Resource" path="res://resources/enemies/elite.tres" id="38"]
+[ext_resource type="Resource" path="res://resources/enemies/boss.tres" id="39"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1"]
+shader = ExtResource("2")
+shader_parameter/sky_top_color = Color(0.01, 0.02, 0.07, 1)
+shader_parameter/sky_horizon_color = Color(0.1, 0.07, 0.2, 1)
+shader_parameter/aurora_color = Color(0.35, 0.85, 0.65, 1)
+shader_parameter/aurora_strength = 0.55
+shader_parameter/star_intensity = 1.0
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("ShaderMaterial_1")
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 2
+ambient_light_color = Color(0.35, 0.4, 0.55, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.6
+glow_strength = 1.2
+fog_enabled = true
+fog_light_color = Color(0.12, 0.14, 0.22, 1)
+fog_density = 0.012
+
+[node name="Main" type="Node3D"]
+process_mode = 3
+script = ExtResource("1")
+player_path = NodePath("Player")
+hud_path = NodePath("HUD")
+level_up_menu_path = NodePath("LevelUpMenu")
+spawner_path = NodePath("Spawner")
+spell_manager_path = NodePath("SpellManager")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.9, -0.5, 0)
+light_color = Color(0.75, 0.8, 1, 1)
+light_energy = 1.1
+shadow_enabled = true
+
+[node name="Arena" parent="." instance=ExtResource("3")]
+
+[node name="Player" parent="." instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+
+[node name="SpellManager" type="Node" parent="." groups=["spell_manager"]]
+script = ExtResource("5")
+base_spells = [ExtResource("11"), ExtResource("12"), ExtResource("13"), ExtResource("14"), ExtResource("15")]
+combos = [ExtResource("16"), ExtResource("17"), ExtResource("18"), ExtResource("19"), ExtResource("20"), ExtResource("21"), ExtResource("22"), ExtResource("23"), ExtResource("24"), ExtResource("25")]
+stat_upgrades = [ExtResource("26"), ExtResource("27"), ExtResource("28"), ExtResource("29"), ExtResource("30"), ExtResource("31"), ExtResource("32"), ExtResource("33"), ExtResource("34")]
+max_spells = 8
+default_spell = ExtResource("11")
+player_path = NodePath("../Player")
+projectile_container_path = NodePath("../Projectiles")
+effect_container_path = NodePath("../Effects")
+
+[node name="Spawner" type="Node" parent="."]
+script = ExtResource("6")
+enemy_scene = ExtResource("9")
+enemy_types = [ExtResource("35"), ExtResource("36"), ExtResource("37"), ExtResource("38"), ExtResource("39")]
+gem_scene = ExtResource("10")
+player_path = NodePath("../Player")
+enemy_container_path = NodePath("../Enemies")
+gem_container_path = NodePath("../Gems")
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Projectiles" type="Node3D" parent="."]
+
+[node name="Effects" type="Node3D" parent="."]
+
+[node name="Gems" type="Node3D" parent="."]
+
+[node name="HUD" parent="." instance=ExtResource("7")]
+
+[node name="LevelUpMenu" parent="." instance=ExtResource("8")]

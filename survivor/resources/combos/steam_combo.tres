@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ComboData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combo_data.gd" id="1"]
+[ext_resource type="Resource" path="res://resources/spells/steam.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+combo_name = "Пар"
+element_a = 0
+element_b = 1
+required_level = 3
+description = "Огонь + Вода: облако пара замедляет и жжёт толпу."
+spell = ExtResource("2")

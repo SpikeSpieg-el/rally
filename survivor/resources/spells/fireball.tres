@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/spell_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/projectile.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+spell_name = "Огненный шар"
+element = 0
+description = "Снаряд с взрывом и горением. Классика жанра."
+cast_mode = 0
+damage = 14.0
+cooldown = 1.1
+color = Color(1.0, 0.45, 0.15, 1)
+target_range = 40.0
+projectile_speed = 24.0
+projectile_count = 1
+spread_degrees = 0.0
+pierce = 0
+homing_strength = 0.0
+projectile_lifetime = 3.0
+aoe_radius = 2.5
+slow_factor = 0.0
+slow_duration = 0.0
+knockback = 0.0
+burn_dps = 6.0
+burn_duration = 2.0
+freeze_duration = 0.0
+chain_count = 0
+zone_duration = 0.0
+zone_dps = 0.0
+max_level = 5
+level_damage_mult = 1.35
+level_count_bonus = 0
+level_cooldown_mult = 0.92
+level_aoe_bonus = 0.4
+level_chain_bonus = 0
+projectile_scene = ExtResource("2")

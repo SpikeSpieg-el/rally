@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+upgrade_name = "Амулет притяжения"
+description = "+40% к радиусу сбора опыта."
+kind = 0
+stat = "magnet_radius"
+value = 0.4
+max_stacks = 5
+color = Color(0.3, 1.0, 0.8, 1)

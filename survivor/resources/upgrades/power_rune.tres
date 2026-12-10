@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+upgrade_name = "Руна силы"
+description = "+12% к урону всех заклинаний."
+kind = 0
+stat = "damage_mult"
+value = 0.12
+max_stacks = 8
+color = Color(1.0, 0.6, 0.2, 1)

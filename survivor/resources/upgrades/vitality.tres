@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+upgrade_name = "Живучесть"
+description = "+25 к максимальному здоровью."
+kind = 0
+stat = "max_hp"
+value = 25.0
+max_stacks = 10
+color = Color(1.0, 0.4, 0.4, 1)

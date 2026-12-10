@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ComboData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combo_data.gd" id="1"]
+[ext_resource type="Resource" path="res://resources/spells/void_strike.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+combo_name = "Тёмная молния"
+element_a = 2
+element_b = 4
+required_level = 3
+description = "Молния + Тень: молнии из самой тьмы."
+spell = ExtResource("2")

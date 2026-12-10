@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+enemy_name = "Ходок"
+max_hp = 30.0
+speed = 3.2
+damage = 8.0
+xp_value = 1
+score_value = 10
+attack_cooldown = 0.8
+knockback_resist = 0.0
+body_scale = 1.0
+color = Color(0.45, 0.75, 0.3, 1)
+eye_color = Color(1.0, 0.15, 0.15, 1)
+is_elite = false
+is_boss = false

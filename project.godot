@@ -43,7 +43,8 @@ folder_colors={
 "res://data/": "blue",
 "res://girls/": "purple",
 "res://scenes/": "pink",
-"res://scenes/charms/": "orange"
+"res://scenes/charms/": "orange",
+"res://survivor/": "purple"
 }
 
 [filesystem]

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ComboData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combo_data.gd" id="1"]
+[ext_resource type="Resource" path="res://resources/spells/plasma.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+combo_name = "Плазма"
+element_a = 0
+element_b = 2
+required_level = 3
+description = "Огонь + Молния: взрыв плазмы отбрасывает толпу."
+spell = ExtResource("2")

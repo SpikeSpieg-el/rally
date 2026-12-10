@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/spell_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/beam_effect.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+spell_name = "Тёмная молния"
+element = 2
+description = "Разряды тьмы: урон и короткая заморозка."
+cast_mode = 1
+damage = 26.0
+cooldown = 2.0
+color = Color(0.75, 0.5, 1.0, 1)
+target_range = 40.0
+projectile_speed = 22.0
+projectile_count = 1
+spread_degrees = 0.0
+pierce = 0
+homing_strength = 0.0
+projectile_lifetime = 3.0
+aoe_radius = 0.0
+slow_factor = 0.0
+slow_duration = 0.0
+knockback = 0.0
+burn_dps = 0.0
+burn_duration = 0.0
+freeze_duration = 0.6
+chain_count = 3
+zone_duration = 0.0
+zone_dps = 0.0
+max_level = 5
+level_damage_mult = 1.4
+level_count_bonus = 0
+level_cooldown_mult = 0.9
+level_aoe_bonus = 0.4
+level_chain_bonus = 1
+beam_scene = ExtResource("2")

@@ -1,0 +1,174 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/hud.gd" id="1"]
+[ext_resource type="Shader" path="res://shaders/damage_vignette.gdshader" id="2"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1"]
+shader = ExtResource("2")
+shader_parameter/flash = 0.0
+shader_parameter/flash_color = Color(0.9, 0.1, 0.1, 1)
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1")
+
+[node name="DamageVignette" type="ColorRect" parent="."]
+unique_name_in_owner = true
+material = SubResource("ShaderMaterial_1")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
+
+[node name="TopLeft" type="VBoxContainer" parent="."]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 356.0
+offset_bottom = 130.0
+theme_override_constants/separation = 6
+
+[node name="HPBar" type="ProgressBar" parent="TopLeft"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 26)
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="HPLabel" type="Label" parent="TopLeft"]
+unique_name_in_owner = true
+text = "HP: 100 / 100"
+
+[node name="XPBar" type="ProgressBar" parent="TopLeft"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 16)
+max_value = 5.0
+value = 0.0
+show_percentage = false
+
+[node name="LevelLabel" type="Label" parent="TopLeft"]
+unique_name_in_owner = true
+text = "Уровень 1"
+
+[node name="TopCenter" type="VBoxContainer" parent="."]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -160.0
+offset_top = 12.0
+offset_right = 160.0
+offset_bottom = 90.0
+
+[node name="TimerLabel" type="Label" parent="TopCenter"]
+unique_name_in_owner = true
+text = "00:00"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 34
+
+[node name="ScoreLabel" type="Label" parent="TopCenter"]
+unique_name_in_owner = true
+text = "Счёт: 0   Убийств: 0"
+horizontal_alignment = 1
+
+[node name="TopRight" type="VBoxContainer" parent="."]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 120.0
+theme_override_constants/separation = 6
+
+[node name="SpellSlots" type="HBoxContainer" parent="TopRight"]
+unique_name_in_owner = true
+alignment = 2
+theme_override_constants/separation = 6
+
+[node name="HintLabel" type="Label" parent="TopRight"]
+text = "WASD — движение · мышь — обзор · Esc — пауза"
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 12
+
+[node name="Crosshair" type="Label" parent="."]
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -12.0
+offset_top = -14.0
+offset_right = 12.0
+offset_bottom = 14.0
+text = "+"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 22
+
+[node name="ComboToast" type="Label" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.5
+anchor_top = 0.22
+anchor_right = 0.5
+anchor_bottom = 0.22
+offset_left = -320.0
+offset_top = -40.0
+offset_right = 320.0
+offset_bottom = 40.0
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 28
+
+[node name="GameOverPanel" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="GameOverPanel"]
+
+[node name="VBox" type="VBoxContainer" parent="GameOverPanel/Panel"]
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="GameOverPanel/Panel/VBox"]
+text = "ВЫ ПОГИБЛИ"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 36
+
+[node name="GameOverStats" type="Label" parent="GameOverPanel/Panel/VBox"]
+unique_name_in_owner = true
+text = "..."
+horizontal_alignment = 1
+
+[node name="RestartButton" type="Button" parent="GameOverPanel/Panel/VBox"]
+unique_name_in_owner = true
+text = "Играть снова"
+
+[node name="PausePanel" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="PausePanel"]
+
+[node name="VBox" type="VBoxContainer" parent="PausePanel/Panel"]
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="PausePanel/Panel/VBox"]
+text = "ПАУЗА"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 32
+
+[node name="ResumeButton" type="Button" parent="PausePanel/Panel/VBox"]
+unique_name_in_owner = true
+text = "Продолжить"
+
+[node name="RestartButton2" type="Button" parent="PausePanel/Panel/VBox"]
+unique_name_in_owner = true
+text = "Заново"

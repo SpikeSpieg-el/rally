@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/spell_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/projectile.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+spell_name = "Ледяной осколок"
+element = 1
+description = "Два осколка, замедляющие врагов. Контроль толпы."
+cast_mode = 0
+damage = 10.0
+cooldown = 0.9
+color = Color(0.25, 0.65, 1.0, 1)
+target_range = 40.0
+projectile_speed = 28.0
+projectile_count = 2
+spread_degrees = 0.0
+pierce = 0
+homing_strength = 0.0
+projectile_lifetime = 3.0
+aoe_radius = 0.0
+slow_factor = 0.4
+slow_duration = 1.5
+knockback = 0.0
+burn_dps = 0.0
+burn_duration = 0.0
+freeze_duration = 0.0
+chain_count = 0
+zone_duration = 0.0
+zone_dps = 0.0
+max_level = 5
+level_damage_mult = 1.35
+level_count_bonus = 1
+level_cooldown_mult = 0.92
+level_aoe_bonus = 0.4
+level_chain_bonus = 0
+projectile_scene = ExtResource("2")

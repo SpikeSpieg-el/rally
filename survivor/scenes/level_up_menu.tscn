@@ -1,0 +1,47 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/level_up_menu.gd" id="1"]
+
+[node name="LevelUpMenu" type="CanvasLayer"]
+process_mode = 3
+script = ExtResource("1")
+
+[node name="Root" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="Root"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.65)
+
+[node name="Center" type="CenterContainer" parent="Root"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/Center"]
+theme_override_constants/separation = 20
+
+[node name="Title" type="Label" parent="Root/Center/VBox"]
+text = "УРОВЕНЬ ПОВЫШЕН! Выберите улучшение"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 30
+
+[node name="CardsBox" type="HBoxContainer" parent="Root/Center/VBox"]
+unique_name_in_owner = true
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="Hint" type="Label" parent="Root/Center/VBox"]
+text = "Клавиши 1 / 2 / 3 или клик"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 14

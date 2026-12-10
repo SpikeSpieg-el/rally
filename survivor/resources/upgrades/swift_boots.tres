@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrade_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+upgrade_name = "Сапоги ветра"
+description = "+8% к скорости бега."
+kind = 0
+stat = "move_speed"
+value = 0.08
+max_stacks = 5
+color = Color(0.5, 0.9, 1.0, 1)
