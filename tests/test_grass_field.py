@@ -305,7 +305,7 @@ class GrassSettingsTest(unittest.TestCase):
         text = read(CONFIG_TRES)
         self.assertIn("default_grass_field.tres", str(CONFIG_TRES))
         self.assertIn("rally_grass_field_config.gd", text)
-        self.assertIn("density = 1.0", text)
+        self.assertIn("density = 0.75", text)
 
     def test_entry_resource_exists_and_is_editable(self):
         text = read(ENTRY)
@@ -342,6 +342,19 @@ class GrassSettingsTest(unittest.TestCase):
         self.assertLessEqual(int(values["max_instances"]), 400000)
         self.assertGreaterEqual(float(values["draw_distance"]), 120.0)
         self.assertGreater(int(values["chunk_size"].split(".")[0]), 0)
+
+    def test_builtin_mesh_carries_its_material(self):
+        """Поверхность встроенного кустика обязана нести ShaderMaterial.
+
+        Без surface_set_material Godot рисует карточки дефолтным белым
+        материалом: белые карточки и переполнение филлрейта (жалоба «9 fps,
+        белые ромбики»).
+        """
+        text = read(FIELD)
+        blade = text.index("func _make_blade_mesh")
+        end = text.index("\nfunc ", blade + 10)
+        block = text[blade:end]
+        self.assertIn("surface_set_material(0, _builtin_material)", block)
 
     def test_chunk_is_the_build_unit(self):
         """Чанк — единица достройки в кадре, и он не мельче разумного."""
