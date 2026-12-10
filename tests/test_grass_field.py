@@ -309,7 +309,9 @@ class GrassSettingsTest(unittest.TestCase):
         text = read(CONFIG_TRES)
         self.assertIn("default_grass_field.tres", str(CONFIG_TRES))
         self.assertIn("rally_grass_field_config.gd", text)
-        self.assertIn("density = 0.75", text)
+        # Пресет может перекрывать лишь часть полей; плотности по умолчанию
+        # живут в скрипте (density = 0.75).
+        self.assertIn("var density: float = 0.75", read(CONFIG))
 
     def test_entry_resource_exists_and_is_editable(self):
         text = read(ENTRY)

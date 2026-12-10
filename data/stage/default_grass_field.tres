@@ -1,32 +1,11 @@
-[gd_resource type="Resource" script_class="RallyGrassFieldConfig" format=3 uid="uid://xr290s8c4g84m"]
+[gd_resource type="Resource" script_class="RallyGrassFieldConfig" format=3 uid="uid://lm2hhptp80k1"]
 
 [ext_resource type="Script" uid="uid://ubqcbx1vy6vgh" path="res://scripts/data/rally_grass_field_config.gd" id="1_grass"]
+[ext_resource type="Script" uid="uid://u16qqrc91obil" path="res://scripts/data/rally_grass_field_entry.gd" id="1_j550y"]
 [ext_resource type="Texture2D" uid="uid://d058k45dtcubg" path="res://textures/environment/grass_1.png" id="2_tex"]
 
 [resource]
 script = ExtResource("1_grass")
-enabled = true
-density = 0.75
-band = 420.0
-far_density = 0.55
-clump_growth = 1.35
-max_instances = 60000
-chunk_size = 32.0
-max_chunks = 192
-patch_strength = 0.25
-road_margin = 1.5
-slope_limit = 34.0
-draw_distance = 130.0
-fade_distance = 55.0
-vertex_snap = 0.25
-height = Vector2(0.45, 0.85)
-width = Vector2(0.35, 0.55)
-alpha_cutoff = 0.35
-texture = ExtResource("2_tex")
-texture_rect = Rect2(0.02, 0.18, 0.96, 0.62)
-translucency = 0.12
-wind_strength = 1.0
-wave_scale = 0.09
-press_radius = 2.2
-press_depth = 0.75
-trail_recover = 0.075
+height = Vector2(1, 1)
+width = Vector2(1, 1)
+translucency = 0.6
